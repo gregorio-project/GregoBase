@@ -1,6 +1,7 @@
 <?php
 include('include/db.php');
 include('include/sources.php');
+require_once('include/readonly.php');
 
 if(array_key_exists("id", $_GET)) {
 	$s = ($_GET['id'] === 'none') ? 'none' : intval($_GET['id']);
@@ -57,13 +58,13 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 						if($t[2]) {
 							echo '<a href="chant.php?id='.$c[0].'">'.format_incipit($t[1])."</a>";
 						} else {
-							echo '<span class="todo">'.format_incipit($t[1]).'</span> (<a href="chant_edit.php?id='.$c[0].'">TODO</a>)';
+							echo '<span class="todo">'.format_incipit($t[1]).'</span>'.(GB_READONLY ? '' : ' (<a href="chant_edit.php?id='.$c[0].'">TODO</a>)');
 						}
 						echo "</li>\n";
 					}
 				}
 			}
-			echo '<li class="add-chant"><a href="chant_edit.php?source='.$s.'&amp;page='.$p.'">Add chant</a></li>'."\n";
+			if(!GB_READONLY) echo '<li class="add-chant"><a href="chant_edit.php?source='.$s.'&amp;page='.$p.'">Add chant</a></li>'."\n";
 			echo "</ul>\n";
 			echo "</td>\n";
 			if(is_dir('./sources/'.$s)) {

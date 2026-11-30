@@ -1,5 +1,6 @@
 <?php
 include('include/functions.php');
+require_once('include/readonly.php');
 header('Content-Type: text/html; charset=utf-8');
 echo <<<HEADER1
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
@@ -54,4 +55,5 @@ echo <<<HEADER3
 
 <div id="content">
 HEADER3;
+echo readonly_notice();
 ?>

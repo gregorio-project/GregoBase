@@ -2,6 +2,7 @@
 include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
+require_once('include/readonly.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -42,11 +43,11 @@ $custom_header = <<<HEADER
 HEADER;
 include('include/header.php');
 
-if(isset($_POST['proofread']) && $_POST['proofread'] == 'Me') {
+if(!GB_READONLY && isset($_POST['proofread']) && $_POST['proofread'] == 'Me') {
 	$mysqli->query('INSERT into '.db('proofreading').' VALUES ('.$id.','.$current_user->ID.','.time().')') or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
 }
 
-if(isset($_POST['pleasefix']) && $_POST['pleasefix'] > '') {
+if(!GB_READONLY && isset($_POST['pleasefix']) && $_POST['pleasefix'] > '') {
 	$mysqli->query('INSERT into '.db('pleasefix').' (chant_id,pleasefix,time,'.($logged_in ? 'user_id' : 'ip').') VALUES ('.$id.',"'.$mysqli->real_escape_string($_POST['pleasefix']).'",'.time().',"'.($logged_in ? $current_user->ID : $_SERVER['REMOTE_ADDR']).'")') or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
 }
 
@@ -99,7 +100,8 @@ if($c['copyrighted']) {
 	echo '<img src="chant_img.php?id='.$id.'" alt="" />';
 } else {
 	echo 'Yet to be transcribed. ';
-	if($logged_in) {
+	if(GB_READONLY) {
+	} elseif($logged_in) {
 		echo 'Please do it !';
 	} else {
 		echo 'Please log-in or register if you would like to do it.';
@@ -114,7 +116,7 @@ echo '<h3>'.format_incipit($title);
 if($req->num_rows > 0) {
 	echo '<span id="push2"> <a href="#"><img src="warning.png" alt="Warning!" /></a></span>';
 }
-if($logged_in) {
+if($logged_in && !GB_READONLY) {
 	echo ' <span class="edit"><a href="chant_edit.php?id='.$id.'">Edit</a></span>';
 }
 echo '</h3>
@@ -230,7 +232,7 @@ while ($r = $req1->fetch_assoc()) {
 if(count($proof) > 0 || $logged_in) {
 	echo "<h4>Proofread by:</h4>\n<ul>\n";
 }
-if($logged_in && !$proof_done) {
+if($logged_in && !$proof_done && !GB_READONLY) {
 	echo '<li><form action="'.$_SERVER['PHP_SELF'].($_SERVER['QUERY_STRING']?'?'.$_SERVER['QUERY_STRING']:'').'" method="post"><input type="submit" name="proofread" value="Me" /></form></li>'."\n";
 }
 foreach($proof as $r) {
@@ -239,7 +241,7 @@ foreach($proof as $r) {
 if(count($proof) > 0 || $logged_in) {
 	echo "</ul>\n";
 }
-if($logged_in) {
+if($logged_in && !GB_READONLY) {
 	echo '<p id="push1"><a href="#">Report a problem</a></p>';
 	$report_form = 	'<form action="'.$_SERVER['PHP_SELF'].($_SERVER['QUERY_STRING']?'?'.$_SERVER['QUERY_STRING']:'').'" method="post"><textarea name="pleasefix" class="gabc"></textarea><br /><input type="submit" /></form>';
 

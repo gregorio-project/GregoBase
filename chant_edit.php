@@ -6,6 +6,7 @@ $_POST = array();
 include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
+require_once('include/readonly.php');
 
 if(array_key_exists("id", $_GET)||array_key_exists("id", $mypost)) {
 	$id = array_key_exists("id", $_GET)?intval($_GET['id']):intval($mypost['id']);
@@ -61,7 +62,9 @@ $('a.add').relCopy({ append: removeLink});
 HEADER;
 include('include/header.php');
 
-if(!$logged_in) {
+if(GB_READONLY) {
+	echo '<p><a href="'.($id ? 'chant.php?id='.$id : 'scores.php').'">Back</a></p>';
+} elseif(!$logged_in) {
 	echo '<p>Please <a href="wp-login.php?redirect_to='.urlencode('http'.(empty($_SERVER['HTTPS'])?'':'s').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI']).'&amp;reauth=1">login</a></p>';
 } elseif($id == '0' && count($mypost) > 0) {
 	$gabc = array();

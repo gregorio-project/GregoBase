@@ -1,5 +1,6 @@
 <?php
 include('include/db.php');
+require_once('include/readonly.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -197,7 +198,7 @@ function makeimgfiles($id, $tex, $suffix = '') {
 }
 
 $uri = __DIR__.'/scores/svg/'.$id.'.svg';
-if(!is_file($uri) || (array_key_exists("force", $_GET) && $_GET["force"] == "1")) {
+if(!is_file($uri) || (!GB_READONLY && array_key_exists("force", $_GET) && $_GET["force"] == "1")) {
 	$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
 	$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
 	$c = $req1->fetch_assoc();
