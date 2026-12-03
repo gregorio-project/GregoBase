@@ -3,6 +3,7 @@ include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
 require_once('include/readonly.php');
+require_once('include/gregorio.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -97,7 +98,15 @@ echo '<div id="score"><br />';
 if($c['copyrighted']) {
 	echo 'This tune is still under copyright.';
 } elseif($c['gabc'] > '') {
-	echo '<img src="chant_img.php?id='.$id.'" alt="" />';
+	$gv = $c['gregorio_version'] ?? null;
+	# The version in the URL makes the browser fetch the image again after a re-rendering
+	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').'" alt="" />';
+	$current = gregorio_current_version();
+	echo '<br /><small style="color:#888;">Rendered with gregorio '.($gv ? htmlspecialchars($gv) : '(unknown version)');
+	if($logged_in && !GB_READONLY && $current > '' && $gv != $current) {
+		echo ' · <a href="chant_img.php?id='.$id.'&amp;force=1&amp;back=1">render again with '.htmlspecialchars($current).'</a>';
+	}
+	echo '</small>';
 } else {
 	echo 'Yet to be transcribed. ';
 	if(GB_READONLY) {
