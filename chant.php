@@ -3,6 +3,7 @@ include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
 require_once('include/readonly.php');
+require_once('include/gregorio.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -97,7 +98,9 @@ echo '<div id="score"><br />';
 if($c['copyrighted']) {
 	echo 'This tune is still under copyright.';
 } elseif($c['gabc'] > '') {
-	echo '<img src="chant_img.php?id='.$id.'" alt="" />';
+	$gv = $c['gregorio_version'] ?? null;
+	# The version in the URL makes the browser fetch the image again after a re-rendering
+	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').'" alt="" />';
 } else {
 	echo 'Yet to be transcribed. ';
 	if(GB_READONLY) {
@@ -134,6 +137,15 @@ if($req->num_rows > 0) {
 if($c['cantusid'] > '') echo '<h4>Cantus ID</h4><ul><li><a target="_blank" href="http://cantusindex.org/id/'.$c['cantusid'].'">'.$c['cantusid']."</a></li></ul>\n";
 
 if($c['version'] > '') echo '<h4>Version</h4><ul><li>'.$c['version']."</li></ul>\n";
+
+if($c['gabc'] > '' && !$c['copyrighted']) {
+	$current = gregorio_current_version();
+	echo '<h4>Rendering</h4><ul><li>gregorio '.($gv ? htmlspecialchars($gv) : 'version unknown');
+	if($logged_in && !GB_READONLY && $current > '' && $gv != $current) {
+		echo ' <span class="edit"><a href="chant_img.php?id='.$id.'&amp;force=1&amp;back=1">Render again with gregorio '.htmlspecialchars($current).'</a></span>';
+	}
+	echo "</li></ul>\n";
+}
 
 if($c['office-part'] > '') echo '<h4>Usage</h4><ul><li><span class="usage '.$c['office-part'].'">'.$txt['usage'][$c['office-part']]."</span></li></ul>\n";
 

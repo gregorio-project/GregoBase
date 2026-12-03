@@ -217,6 +217,11 @@ if(!is_file($uri) || (!GB_READONLY && array_key_exists("force", $_GET) && $_GET[
 		$sql2 = 'UPDATE '.db('chants').' SET `gregorio_version` = "'.$mysqli->real_escape_string($gregorio_version).'" WHERE id = '.$id;
 		$mysqli->query($sql2);
 	}
+	# Re-rendering requested from the chant page: go back to it
+	if(array_key_exists("back", $_GET) && $_GET["back"] == "1") {
+		header('Location: chant.php?id='.$id);
+		exit;
+	}
 }
 header('Content-Disposition: inline; filename='.$id.'.svg');
 header("Content-type: image/svg+xml");
