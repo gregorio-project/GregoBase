@@ -88,3 +88,6 @@ body {
 {
 	visibility:hidden;
 }
+.menu-toggle {
+	display: none;
+}
