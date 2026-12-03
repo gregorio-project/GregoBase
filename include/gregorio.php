@@ -3,29 +3,25 @@
  * Version of gregorio installed on the server, compared with the version
  * stored in gregobase_chants.gregorio_version to offer a re-rendering.
  *
- * Detected with `gregorio -V` and cached for 10 minutes in temp/.
+ * chant_img.php writes it to scores/gregorio_version at each rendering, so after
+ * an upgrade of gregorio it is up to date from the next rendering on.
  * It can be forced with define('GREGORIO_CURRENT_VERSION', '6.2.0'); in include/db.php.
  */
 
+function gregorio_version_file() {
+	return dirname(__DIR__).'/scores/gregorio_version';
+}
+
 function gregorio_current_version() {
-	static $version = null;
 	if(defined('GREGORIO_CURRENT_VERSION')) return GREGORIO_CURRENT_VERSION;
-	if($version !== null) return $version;
-	$cache = dirname(__DIR__).'/temp/gregorio_version';
-	if(is_file($cache) && filemtime($cache) > time() - 600) {
-		$version = trim(file_get_contents($cache));
-		return $version;
+	$f = gregorio_version_file();
+	return is_readable($f) ? trim(file_get_contents($f)) : '';
+}
+
+function gregorio_set_current_version($version) {
+	if($version > '' && $version != gregorio_current_version()) {
+		@file_put_contents(gregorio_version_file(), $version."\n");
 	}
-	$out = array();
-	exec('gregorio -V 2>/dev/null', $out);
-	# "Gregorio 6.2.0 (kpathsea version 6.4.0)." or "Gregorio 6.2.0."
-	if(isset($out[0]) && preg_match('/^Gregorio ([0-9][0-9A-Za-z.\-]*[0-9A-Za-z])/', $out[0], $m)) {
-		$version = $m[1];
-		@file_put_contents($cache, $version);
-	} else {
-		$version = '';
-	}
-	return $version;
 }
 
 ?>

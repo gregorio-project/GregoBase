@@ -101,6 +101,12 @@ if($c['copyrighted']) {
 	$gv = $c['gregorio_version'] ?? null;
 	# The version in the URL makes the browser fetch the image again after a re-rendering
 	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').'" alt="" />';
+	$current = gregorio_current_version();
+	echo '<br /><small style="color:#888;">Rendered with gregorio '.($gv ? htmlspecialchars($gv) : '(unknown version)');
+	if($logged_in && !GB_READONLY && $current > '' && $gv != $current) {
+		echo ' · <a href="chant_img.php?id='.$id.'&amp;force=1&amp;back=1">render again with '.htmlspecialchars($current).'</a>';
+	}
+	echo '</small>';
 } else {
 	echo 'Yet to be transcribed. ';
 	if(GB_READONLY) {
@@ -137,15 +143,6 @@ if($req->num_rows > 0) {
 if($c['cantusid'] > '') echo '<h4>Cantus ID</h4><ul><li><a target="_blank" href="http://cantusindex.org/id/'.$c['cantusid'].'">'.$c['cantusid']."</a></li></ul>\n";
 
 if($c['version'] > '') echo '<h4>Version</h4><ul><li>'.$c['version']."</li></ul>\n";
-
-if($c['gabc'] > '' && !$c['copyrighted']) {
-	$current = gregorio_current_version();
-	echo '<h4>Rendering</h4><ul><li>gregorio '.($gv ? htmlspecialchars($gv) : 'version unknown');
-	if($logged_in && !GB_READONLY && $current > '' && $gv != $current) {
-		echo ' <span class="edit"><a href="chant_img.php?id='.$id.'&amp;force=1&amp;back=1">Render again with gregorio '.htmlspecialchars($current).'</a></span>';
-	}
-	echo "</li></ul>\n";
-}
 
 if($c['office-part'] > '') echo '<h4>Usage</h4><ul><li><span class="usage '.$c['office-part'].'">'.$txt['usage'][$c['office-part']]."</span></li></ul>\n";
 

@@ -39,8 +39,9 @@ The version of gregorio used to render each score is stored in `gregobase_chants
 
     ALTER TABLE gregobase_chants ADD `gregorio_version` varchar(32) COLLATE utf8_unicode_ci DEFAULT NULL;
 
-The chant page shows this version and, to logged-in users, offers to render the score again when it differs
-from the gregorio installed on the server (detected with `gregorio -V`, see `include/gregorio.php`).
+The chant page shows this version under the score and, to logged-in users, offers to render it again when it differs
+from the current version: the one used by the latest rendering, stored in `scores/gregorio_version`
+(see `include/gregorio.php`).
 
 ### Read-only mode
 Create a file named `READONLY` next to `scores.php` to switch GregoBase to read-only, and delete it to switch back.

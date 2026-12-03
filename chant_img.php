@@ -1,6 +1,7 @@
 <?php
 include('include/db.php');
 require_once('include/readonly.php');
+require_once('include/gregorio.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -214,6 +215,7 @@ if(!is_file($uri) || (!GB_READONLY && array_key_exists("force", $_GET) && $_GET[
 	makeimg($c);
 	# Version of gregorio used for this rendering (NULL: rendered before it was recorded)
 	if($gregorio_version) {
+		gregorio_set_current_version($gregorio_version);
 		$sql2 = 'UPDATE '.db('chants').' SET `gregorio_version` = "'.$mysqli->real_escape_string($gregorio_version).'" WHERE id = '.$id;
 		$mysqli->query($sql2);
 	}
