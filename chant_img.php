@@ -205,6 +205,17 @@ function mgabc2tex($c, $firstverse = False) {
 	return $tex;
 }
 
+// Recent mutool versions give the SVG size without unit (px) where older ones used pt,
+// which makes the scores 25% smaller in the browser: put the pt back.
+function svg_pt_units($file) {
+	$svg = @file_get_contents($file);
+	if($svg === false) return;
+	$svg = preg_replace_callback('/<svg\b[^>]*>/', function($m) {
+		return preg_replace('/\b(width|height)="([0-9.]+)"/', '$1="$2pt"', $m[0]);
+	}, $svg, 1);
+	file_put_contents($file, $svg);
+}
+
 function makeimgfiles($id, $tex, $suffix = '') {
 	$path = __DIR__.'/scores/';
 	$id = intval($id);
@@ -224,6 +235,7 @@ function makeimgfiles($id, $tex, $suffix = '') {
 	# Recent mutool versions append the page number to SVG file names: name the page explicitly
 	exec('mutool draw -F svg -o '.escapeshellarg($path.'svg/'.$id.$suffix.'.%d.svg').' '.$pdf.' 1');
 	@rename($path.'svg/'.$id.$suffix.'.1.svg', $path.'svg/'.$id.$suffix.'.svg');
+	svg_pt_units($path.'svg/'.$id.$suffix.'.svg');
 	chmod($path.'svg/'.$id.$suffix.'.svg', 0666);
 	exec('gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=eps2write -dCompatibilityLevel=1.3 -dEmbedAllFonts=true -dSubsetFonts=true -sOutputFile='.escapeshellarg($path.'eps/'.$id.$suffix.'.eps').' '.$pdf);
 	chmod($path.'eps/'.$id.$suffix.'.eps', 0666);
