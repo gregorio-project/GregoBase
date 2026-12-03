@@ -10,11 +10,11 @@ if(array_key_exists("id", $_GET)) {
 }
 
 $sql1 = 'SELECT * FROM '.db('tags').' WHERE `id` = '.$s;
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 
 $t = $req1->fetch_assoc();
 
-$title = 'Tag - '.($t['tag'] ?? '');
+$title = 'Tag - '.h($t['tag'] ?? '');
 
 include('include/header.php');
 
@@ -32,7 +32,7 @@ $sql1 = 'SELECT c.*
 	  AND c.duplicateof IS NULL'
 	.mode_where_clause($mode);
 
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 
 while($c = $req1->fetch_assoc()) {
 	$chants[] = $c;
@@ -47,7 +47,7 @@ echo "<ul class=\"incipit\">\n";
 foreach($chants as $c) {
 	$incipit = $c['incipit']?format_incipit($c['incipit']):'░░'.$c['id'].'░░';
 
-	echo '<li class="usage-marker '.$c['office-part'].'">';
+	echo '<li class="usage-marker '.h($c['office-part']).'">';
 
 	if($c['gabc'] > '') {
 		echo '<a href="chant.php?id='.$c['id'].'">'.$incipit."</a>";
@@ -55,7 +55,7 @@ foreach($chants as $c) {
 		echo '<span class="todo">'.$incipit.'</span>';
 	}
 
-	echo ' <span class="version">('.$c['version'].")</span></li>\n";
+	echo ' <span class="version">('.h($c['version']).")</span></li>\n";
 }
 
 echo "</ul>\n";

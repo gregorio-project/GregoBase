@@ -16,7 +16,7 @@ if(array_key_exists('1verse', $_GET) && $_GET['1verse'] == '1') {
 }
 
 $sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 $c = $req1->fetch_assoc();
 if(!$c) {
 	die('Wrong id');
@@ -31,7 +31,7 @@ function cleanString($string) {
 	$string = str_replace(" ","_", trim($string));         
 	$string = str_replace(",","", trim($string));         
 	$string = strtolower($string);
-	return $string;
+	return preg_replace('/[^a-z0-9_.\-]/', '', $string);
 }
 
 $formats = array('png' => 'image/png', 'pdf' => 'application/pdf', 'svg' => 'image/svg+xml', 'eps' => 'image/x-eps');
@@ -49,16 +49,17 @@ if(array_key_exists('format', $_GET)) {
 			foreach($content as $e) {
 				if($e[0] == 'gabc') $gabcs[] = $e[1];
 			}
-			if(array_key_exists('elem', $_GET) && (int)$_GET['elem'] < count($gabcs)+1) {
-				$gabc = $gabcs[(int)$_GET['elem']-1];
-				$suffix = '.'.$_GET['elem'];
+			$elem = array_key_exists('elem', $_GET) ? (int)$_GET['elem'] : 0;
+			if($elem >= 1 && $elem <= count($gabcs)) {
+				$gabc = $gabcs[$elem-1];
+				$suffix = '.'.$elem;
 			} else {
 				die();
 			}
 		}
 		$c_p = array();
 		$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.$id;
-		$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+		$req1 = $mysqli->query($sql1) or sql_error($sql1);
 		while ($s = $req1->fetch_assoc()) {
 			$c_p[] = array($s['source'], $s['page']);
 		}

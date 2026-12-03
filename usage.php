@@ -5,7 +5,7 @@ include('include/txt.php');
 $mode = $_GET['mode'] ?? '';
 
 if(array_key_exists("id", $_GET)) {
-	$id = $_GET['id'];
+	$id = (string)$_GET['id'];
 } else {
 	die('No id');
 }
@@ -27,7 +27,7 @@ $sql1 = 'SELECT * FROM '.db('chants')
 	.mode_where_clause($mode)
 	.' ORDER BY incipit ASC';
 
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 
 $chants = array();
 
@@ -51,7 +51,7 @@ foreach($chants as $c) {
 	} else {
 		echo '<span class="todo">'.$incipit.'</span>';
 	}
-	echo " <span class=\"version\">(".$c['version'].")</span></li>\n";
+	echo " <span class=\"version\">(".h($c['version']).")</span></li>\n";
 }
 
 echo "</ul>\n";

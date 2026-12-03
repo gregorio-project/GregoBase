@@ -5,7 +5,7 @@ $title = 'Reported problems';
 include('include/header.php');
 echo "<h2>$title</h2>\n";
 $sql = 'SELECT * FROM '.db('pleasefix').' WHERE fixed = 0 ORDER BY `time`';
-$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+$req = $mysqli->query($sql) or sql_error($sql);
 if($req->num_rows > 0) {
 	while($fix = $req->fetch_assoc()) {
 		$t = chant_from_id($fix['chant_id']);

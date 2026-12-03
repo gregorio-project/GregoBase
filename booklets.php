@@ -7,7 +7,7 @@ echo "<h2>$title</h2>\n";
 
 $sql1 = 'SELECT * FROM '.db('booklets').' ORDER BY filename';
 
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 echo "<ul class=\"incipit\">\n";
 while($b = $req1->fetch_assoc()) {
 	echo '<li>'.$b['title']; //<tt>'.$b['id'].'</tt> 
@@ -17,7 +17,7 @@ while($b = $req1->fetch_assoc()) {
 		if($l[0] == 'score') {
 			if(is_int($l[1])) {
 				$t = chant_from_id($l[1]);
-				$e = array($t[0],'<a href="chant.php?id='.$l[1].'">'.format_incipit($t[1]).'</a> <span class="version">('.$t[3].')</span>');
+				$e = array($t[0],'<a href="chant.php?id='.$l[1].'">'.format_incipit($t[1]).'</a> <span class="version">('.h($t[3]).')</span>');
 				if(array_key_exists("annotation_prefix",$l[2])) {
 					$e[1] = $l[2]["annotation_prefix"].' '.$e[1];
 				}

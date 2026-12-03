@@ -11,13 +11,13 @@ if(array_key_exists("id", $_GET)) {
 $chants = array();
 if($s == "none") {
 	$sql1 = 'SELECT * FROM '.db('chants').' c WHERE NOT EXISTS (SELECT * FROM '.db('chant_sources').' cs WHERE c.id = cs.chant_id)';
-	$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+	$req1 = $mysqli->query($sql1) or sql_error($sql1);
 	while($c = $req1->fetch_assoc()) {
 		$chants[''][] = array($c['id'],1,1);
 	}
 } else {
 	$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE `source` = "'.$s.'" ORDER BY sequence ASC';
-	$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+	$req1 = $mysqli->query($sql1) or sql_error($sql1);
 	while($c = $req1->fetch_assoc()) {
 		$chants[$c['page']][] = array($c['chant_id'],$c['sequence'],$c['extent']);
 	}
@@ -47,14 +47,14 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 		echo "<table>\n<tr><th>Page</th><th>Incipit</th></tr>";
 		for($i = $start; $i < min($start+$ipp, $np); $i++) {
 			$p = $sources[$s]['pages'][$i];
-			echo "<tr><td>$p</td><td>";
+			echo "<tr><td>".h($p)."</td><td>";
 			echo "<ul class=\"incipit\">\n";
 			if(array_key_exists($p,$chants)) {
 				$ch = $chants[$p];
 				foreach($ch as $c) {
 					$t = chant_from_id($c[0]);
 					if($t) {
-						echo '<li class="usage-marker '.$t[0].'">';
+						echo '<li class="usage-marker '.h($t[0]).'">';
 						if($t[2]) {
 							echo '<a href="chant.php?id='.$c[0].'">'.format_incipit($t[1])."</a>";
 						} else {
@@ -64,7 +64,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 					}
 				}
 			}
-			if(!GB_READONLY) echo '<li class="add-chant"><a href="chant_edit.php?source='.$s.'&amp;page='.$p.'">Add chant</a></li>'."\n";
+			if(!GB_READONLY) echo '<li class="add-chant"><a href="chant_edit.php?source='.$s.'&amp;page='.urlencode($p).'">Add chant</a></li>'."\n";
 			echo "</ul>\n";
 			echo "</td>\n";
 			if(is_dir('./sources/'.$s)) {
@@ -86,14 +86,14 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 	if(is_array($sources[$s]['pages'] ?? null)) {
 		foreach($sources[$s]['pages'] as $p) {
 			if(array_key_exists($p,$chants)) {
-				echo "<tr>".($s == "none"?"":"<td>$p</td>")."<td>";
+				echo "<tr>".($s == "none"?"":"<td>".h($p)."</td>")."<td>";
 				echo "<ul class=\"incipit\">\n";
 				$ch = $chants[$p];
 				unset($chants[$p]);
 				foreach($ch as $c) {
 					$t = chant_from_id($c[0]);
 					if($t) {
-						echo '<li class="usage-marker '.$t[0].'">';
+						echo '<li class="usage-marker '.h($t[0]).'">';
 						if($t[2]) {
 							echo '<a href="chant.php?id='.$c[0].'">'.format_incipit($t[1])."</a>";
 						} else {
@@ -109,7 +109,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 	}
 	uksort($chants, 'strnatcmp');
 	foreach($chants as $p => $ch) {
-		echo "<tr>".($s == "none"?"":"<td>$p</td>")."<td><ul class=\"incipit\">";
+		echo "<tr>".($s == "none"?"":"<td>".h($p)."</td>")."<td><ul class=\"incipit\">";
 		$l = array();
 		foreach($ch as $c) {
 			$t = chant_from_id($c[0]);
@@ -119,7 +119,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 		natcasesort($l);
 		foreach($l as $ll) {
 			$ll = explode('=-=',$ll);
-			echo '<li class="usage-marker '.$ll[1].'"><a href="chant.php?id='.$ll[2].'">'.$ll[0]."</a></li>\n";
+			echo '<li class="usage-marker '.h($ll[1]).'"><a href="chant.php?id='.intval($ll[2]).'">'.format_incipit($ll[0])."</a></li>\n";
 		}
 		echo "</ul></td></tr>\n";
 	}

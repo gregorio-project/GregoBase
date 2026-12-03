@@ -21,7 +21,7 @@ On Ubuntu 26.04 these come with:
 
 ### Install
 * Copy all GregoBase files into the WordPress directory
-* Make sure directories `temp`, `scores`, `scores/pdf`, `scores/png`, `scores/svg` and `scores/eps` are writeable by the server
+* Make sure directories `scores`, `scores/pdf`, `scores/png`, `scores/svg` and `scores/eps` are writeable by the server
 * Make sure the user running PHP can write the LuaTeX font cache
   (`kpsewhich -var-value TEXMFVAR`, run as that user, gives its location).
   Otherwise LuaLaTeX can't load any font and the scores are rendered as empty staves.
@@ -46,6 +46,24 @@ from the current version: the one used by the latest rendering, stored in `score
 ### Read-only mode
 Create a file named `READONLY` next to `scores.php` to switch GregoBase to read-only, and delete it to switch back.
 See `include/readonly.php`.
+
+### Security of score rendering
+Scores may contain TeX (TeX elements, hymn verses, `<v>` in GABC), so any contributor can run TeX code,
+including Lua code through `\directlua`, on the server. `chant_img.php` therefore:
+* renders each score in its own directory under the system temporary directory (or `GB_TEX_TMPDIR`), removed afterwards;
+* runs the TeX tools without shell escape and with kpathsea in paranoid mode (`openin_any=p`, `openout_any=p`);
+* loads `include/tex_sandbox.lua` before any score content, which forbids running commands, loading native code
+  and reading or writing files of the site (`wp-config.php`...).
+
+This is a defence in depth, not a perfect sandbox. On a server with [bubblewrap](https://github.com/containers/bubblewrap)
+(`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/db.php`
+(adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
+
+    define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
+        .' --tmpfs '.escapeshellarg(dirname(__DIR__))
+        .' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
+        .' --bind "$PWD" "$PWD" --bind /var/www/.texlive2025 /var/www/.texlive2025'
+        .' --unshare-all --die-with-parent --new-session');
 
 ### Limitations
 * There's no interface for sources edition yet so you need to add them directly into the database

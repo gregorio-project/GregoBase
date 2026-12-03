@@ -1,5 +1,46 @@
 <?php
+// HTML-escape a value coming from the database or the request
+function h($s) {
+	return htmlspecialchars((string)($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+// Remarks may contain a few formatting tags (<i>, <b>, links...): escape everything,
+// then restore only these tags. Anything else (<script>, <eu>, <nlba>...) is shown as text.
+function safe_remarks($s) {
+	$s = h($s);
+	$s = preg_replace('#&lt;(/?)(i|b|em|strong|sup|sub|u)&gt;#i', '<$1$2>', $s);
+	$s = preg_replace('#&lt;br ?/?&gt;#i', '<br />', $s);
+	$s = preg_replace('#&lt;a href=&quot;(https?://[^\s"<>]*?)&quot;(?: target=&quot;_blank&quot;)?&gt;#i', '<a href="$1" rel="nofollow noopener">', $s);
+	$s = preg_replace('#&lt;/a&gt;#i', '</a>', $s);
+	return nl2br($s);
+}
+
+// Protection against cross-site request forgery for the forms that change data
+function csrf_field($action) {
+	return '<input type="hidden" name="gb_nonce" value="'.h(wp_create_nonce('gregobase-'.$action)).'" />';
+}
+
+function csrf_check($post, $action) {
+	return isset($post['gb_nonce']) && wp_verify_nonce($post['gb_nonce'], 'gregobase-'.$action);
+}
+
+// Fields of the edit form that can only take a few values
+function validate_chant_fields($post) {
+	global $txt;
+	if(isset($post['office-part']) && !array_key_exists((string)$post['office-part'], $txt['usage'])) {
+		$post['office-part'] = '';
+	}
+	if(isset($post['mode']) && !array_key_exists((string)$post['mode'], modes())) {
+		$post['mode'] = '';
+	}
+	if(isset($post['initial']) && !in_array((string)$post['initial'], array('0', '1', '2'), true)) {
+		$post['initial'] = '1';
+	}
+	return $post;
+}
+
 function format_incipit($incipit) {
+	$incipit = h($incipit);
 	return $incipit = strtr($incipit, array(' Ps.' => ' <i>Ps.</i>',' cum Alleluia' => ' <i>cum</i> Alleluia',' sine Alleluia' => ' <i>sine</i> Alleluia','('=>'<i>(',')'=>')</i>'));
 }
 
@@ -126,7 +167,7 @@ function print_mode_filter($current, $params) { // dropdown used in incipit.php,
 		.'>No mode</option>';
 
 	foreach(modes() as $k => $v) {
-		echo '<option value="'.$k.'"'
+		echo '<option value="'.h($k).'"'
 			.($current == (string)$k ? ' selected="selected"' : '')
 			.'>'.$v.'</option>';
 	}
