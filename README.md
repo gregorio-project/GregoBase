@@ -33,6 +33,12 @@ If you want to have a local copy of http://gregobase.selapa.net
 
 * Import `gregobase_online.sql` into your db (of course the user data aren't in that file so you won't see who made the changes)
 
+### Upgrading an existing database
+The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
+(`NULL` for scores rendered before it was recorded). Add the column with:
+
+    ALTER TABLE gregobase_chants ADD `gregorio_version` varchar(32) COLLATE utf8_unicode_ci DEFAULT NULL;
+
 ### Read-only mode
 Create a file named `READONLY` next to `scores.php` to switch GregoBase to read-only, and delete it to switch back.
 See `include/readonly.php`.

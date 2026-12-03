@@ -68,7 +68,8 @@ CREATE TABLE `gregobase_chants` (
   `tex_verses` text COLLATE utf8_unicode_ci DEFAULT NULL,
   `remarks` text COLLATE utf8_unicode_ci DEFAULT NULL,
   `copyrighted` tinyint(1) NOT NULL DEFAULT 0,
-  `duplicateof` int(11) DEFAULT NULL
+  `duplicateof` int(11) DEFAULT NULL,
+  `gregorio_version` varchar(32) COLLATE utf8_unicode_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
 -- --------------------------------------------------------
