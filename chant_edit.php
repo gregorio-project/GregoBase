@@ -14,7 +14,7 @@ if(array_key_exists("id", $_GET)||array_key_exists("id", $mypost)) {
 	$id = '0';
 }
 $sql = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
-$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+$req = $mysqli->query($sql) or sql_error($sql);
 $c = $req->fetch_assoc();
 if(!$c && $id != '0') {
 	die('Wrong id');
@@ -24,19 +24,19 @@ if(!$c) { // new score: empty fields
 }
 $c_s = array();
 $sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.$id;
-$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+$req = $mysqli->query($sql) or sql_error($sql);
 while ($s = $req->fetch_assoc()) {
 	$c_s[] = $s;
 }
 if($id == 0 && array_key_exists('source', $_GET) && array_key_exists('page', $_GET)) {
-	$c_s[] = ['source' => intval($_GET['source']), 'page' => $_GET['page'], 'sequence' => 0, 'extent' => 1];
+	$c_s[] = ['source' => intval($_GET['source']), 'page' => (string)$_GET['page'], 'sequence' => 0, 'extent' => 1];
 }
 $tags = array();
 $sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = '.$id;
-$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+$req = $mysqli->query($sql) or sql_error($sql);
 while ($t = $req->fetch_assoc()) {
-	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.$t['tag_id'];
-	$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.intval($t['tag_id']);
+	$req1 = $mysqli->query($sql1) or sql_error($sql1);
 	$tt = $req1->fetch_assoc();
 	$tags[] = $tt['tag'];
 }
@@ -66,6 +66,8 @@ if(GB_READONLY) {
 	echo '<p><a href="'.($id ? 'chant.php?id='.$id : 'scores.php').'">Back</a></p>';
 } elseif(!$logged_in) {
 	echo '<p>Please <a href="wp-login.php?redirect_to='.urlencode('http'.(empty($_SERVER['HTTPS'])?'':'s').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI']).'&amp;reauth=1">login</a></p>';
+} elseif(count($mypost) > 0 && !csrf_check($mypost, 'edit-'.$id)) {
+	echo '<p>Your session has expired or the form is invalid. Please <a href="chant_edit.php?id='.$id.'">try again</a>.</p>';
 } elseif($id == '0' && count($mypost) > 0) {
 	$gabc = array();
 	for($i=0;$i<count($mypost['type'] ?? array());$i++) {
@@ -84,60 +86,64 @@ if(GB_READONLY) {
 	unset($mypost['content']);
 	$s_p = array();
 	for($i=0;$i<count($mypost['source'] ?? array());$i++) {
-		if($mypost['source'][$i] != '0') {
-			$s_p[] = array("chant_id" => (string)$id, "source" => $mypost['source'][$i], "page" => $mypost['page'][$i], "sequence" => $mypost['sequence'][$i], "extent" => $mypost['extent'][$i]);
+		if(intval($mypost['source'][$i]) != 0) {
+			$s_p[] = array("chant_id" => (string)$id, "source" => (string)intval($mypost['source'][$i]), "page" => $mypost['page'][$i], "sequence" => $mypost['sequence'][$i], "extent" => $mypost['extent'][$i]);
 		}
 	}
 	unset($mypost['source']);
 	unset($mypost['page']);
 	unset($mypost['sequence']);
 	unset($mypost['extent']);
-	$mypost['gabc_verses'] = str_replace("\r","",$mypost['gabc_verses']);
-	$mypost['tex_verses'] = str_replace("\r","",$mypost['tex_verses']);
+	$mypost['gabc_verses'] = str_replace("\r","",$mypost['gabc_verses'] ?? '');
+	$mypost['tex_verses'] = str_replace("\r","",$mypost['tex_verses'] ?? '');
+	$mypost = validate_chant_fields($mypost);
 
-	$sql = 'INSERT into '.db('chants').' (`incipit`) VALUES ("'.$mysqli->real_escape_string($mypost['incipit']).'")';
-	$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+	$sql = 'INSERT into '.db('chants').' (`incipit`) VALUES ("'.$mysqli->real_escape_string($mypost['incipit'] ?? '').'")';
+	$mysqli->query($sql) or sql_error($sql);
 	$id = $mysqli->insert_id;
 	$mypost['id'] = $id;
 	foreach(array('cantusid','version','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks') as $k) {
-		if($mypost[$k] > '' && $mypost[$k] != "(c4)") {
+		if(($mypost[$k] ?? '') > '' && $mypost[$k] != "(c4)") {
 			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = "'.$mysqli->real_escape_string($mypost[$k]).'" WHERE `id` = '.$id;
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 		}
 	}
 	foreach($mypost['tags'] ?? array() as $t) {
 		if($t > '') {
-			$sql1 = 'SELECT * FROM '.db('tags').' WHERE tag LIKE "'.$mysqli->real_escape_string($t).'"';
-			$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+			$sql1 = 'SELECT * FROM '.db('tags').' WHERE tag = "'.$mysqli->real_escape_string($t).'"';
+			$req1 = $mysqli->query($sql1) or sql_error($sql1);
 			$tt = $req1->fetch_assoc();
 			if($tt) {
 				$tid = $tt['id'];
 			} else {
 				$sql2 = 'INSERT into '.db('tags').' (`tag`) VALUES ("'.$mysqli->real_escape_string($t).'")';
-				$mysqli->query($sql2) or die('Erreur SQL !<br />'.$sql2.'<br />'.$mysqli->error);
+				$mysqli->query($sql2) or sql_error($sql2);
 				$tid = $mysqli->insert_id;
 			}
 			$sql3 = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
-			$mysqli->query($sql3) or die('Erreur SQL !<br />'.$sql3.'<br />'.$mysqli->error);
+			$mysqli->query($sql3) or sql_error($sql3);
 		}
 	}
 	foreach($s_p as $s) {
-		$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$id.','.$s['source'].',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.max(1,intval($s['extent'])).')';
-		$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+		$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$id.','.intval($s['source']).',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.max(1,intval($s['extent'])).')';
+		$mysqli->query($sql) or sql_error($sql);
 	}
 	$t = time();
-	$uid = $current_user->ID;
-	$chgset = $t.'-'.$id.'-'.$uid;
+	$uid = intval($current_user->ID);
 	$sql = 'INSERT into '.db('changesets').' VALUES ('.$uid.','.$id.','.$t.', "Added to the database")';
-	$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+	$mysqli->query($sql) or sql_error($sql);
 	header('Location: chant.php?id='.$id);
 } elseif(array_key_exists('comment',$mypost)) {
-	$chgset = explode('|',$mypost['changeset']);
+	$chgset = array_map('intval', explode('|',(string)($mypost['changeset'] ?? '')) + array(0, 0, 0));
+	// Only the author of a changeset can describe it, for the chant being edited
+	if($chgset[1] != $id || $chgset[2] != intval($current_user->ID)) {
+		die('Wrong changeset');
+	}
 	$sql = 'UPDATE '.db('changesets').' SET `comment` = "'.$mysqli->real_escape_string($mypost['comment']).'"  WHERE `user_id` = '.intval($chgset[2]).' AND `chant_id` = '.intval($chgset[1]).' AND `time` = '.intval($chgset[0]);
-	$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+	$mysqli->query($sql) or sql_error($sql);
 	foreach($mypost['fix'] ?? array() as $fix) {
-		$sql = 'UPDATE '.db('pleasefix').' SET `fixed` = 1, `fixed_by` = '.intval($chgset[2]).', `fixed_time` = '.intval($chgset[0]).'  WHERE `id` = '.intval($fix);
-		$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+		$sql = 'UPDATE '.db('pleasefix').' SET `fixed` = 1, `fixed_by` = '.intval($chgset[2]).', `fixed_time` = '.intval($chgset[0]).'  WHERE `id` = '.intval($fix).' AND `chant_id` = '.$id;
+		$mysqli->query($sql) or sql_error($sql);
 	}
 	header('Location: chant.php?id='.$id);
 } elseif(count($mypost) > 0) {
@@ -158,14 +164,15 @@ if(GB_READONLY) {
 	unset($mypost['content']);
 	$s_p = array();
 	for($i=0;$i<count($mypost['source'] ?? array());$i++) {
-		if($mypost['source'][$i] != '0') {
-			$s_p[] = array("chant_id" => (string)$id, "source" => $mypost['source'][$i], "page" => $mypost['page'][$i], "sequence" => $mypost['sequence'][$i], "extent" => $mypost['extent'][$i]);
+		if(intval($mypost['source'][$i]) != 0) {
+			$s_p[] = array("chant_id" => (string)$id, "source" => (string)intval($mypost['source'][$i]), "page" => $mypost['page'][$i], "sequence" => $mypost['sequence'][$i], "extent" => $mypost['extent'][$i]);
 		}
 	}
 	unset($mypost['source']);
 	unset($mypost['page']);
 	unset($mypost['sequence']);
 	unset($mypost['extent']);
+	$mypost = validate_chant_fields($mypost);
 
 	$new_tags = [];
 	foreach($mypost['tags'] ?? array() as $t) {
@@ -178,7 +185,7 @@ if(GB_READONLY) {
 	$old = array();
 	$new = array();
 	foreach($fields as $f) {
-		$myfield = str_replace('",[]]','",{}]', str_replace("\r","",$mypost[$f]));
+		$myfield = str_replace('",[]]','",{}]', str_replace("\r","",(string)($mypost[$f] ?? '')));
 		if((string)$c[$f] !== (string)$myfield) {
 			$old[$f] = $c[$f];
 			$new[$f] = $myfield;
@@ -186,66 +193,66 @@ if(GB_READONLY) {
 	}
 	if($c_s != $s_p || $new_tags != $tags || count($old) > 0) {
 		$t = time();
-		$uid = $current_user->ID;
+		$uid = intval($current_user->ID);
 		$chgset = $t.'|'.$id.'|'.$uid;
 		$sql = 'INSERT into '.db('changesets').' VALUES ('.$uid.','.$id.','.$t.', NULL)';
-		$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+		$mysqli->query($sql) or sql_error($sql);
 		$mod = False;
 		foreach($old as $k => $v) {
 			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","'.$k.'","'.$mysqli->real_escape_string($v ?? '').'")';
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = "'.$mysqli->real_escape_string($new[$k]).'" WHERE `id` = '.$id;
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 			if(in_array($k, array('office-part','mode','mode_var','commentary','initial','gabc','gabc_verses','tex_verses'))) {
 				$mod = True;
 			}
 		}
 		if($new_tags != $tags) {
 			$sql = 'DELETE FROM  '.db('chant_tags').' WHERE `chant_id` = '.$id;
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 			foreach($new_tags as $t) {
-				$sql1 = 'SELECT * FROM '.db('tags').' WHERE tag LIKE "'.$mysqli->real_escape_string($t).'"';
-				$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+				$sql1 = 'SELECT * FROM '.db('tags').' WHERE tag = "'.$mysqli->real_escape_string($t).'"';
+				$req1 = $mysqli->query($sql1) or sql_error($sql1);
 				$tt = $req1->fetch_assoc();
 				if($tt) {
 					$tid = $tt['id'];
 				} else {
 					$sql2 = 'INSERT into '.db('tags').' (`tag`) VALUES ("'.$mysqli->real_escape_string($t).'")';
-					$mysqli->query($sql2) or die('Erreur SQL !<br />'.$sql2.'<br />'.$mysqli->error);
+					$mysqli->query($sql2) or sql_error($sql2);
 					$tid = $mysqli->insert_id;
 				}
 				$sql3 = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
-				$mysqli->query($sql3) or die('Erreur SQL !<br />'.$sql3.'<br />'.$mysqli->error);
+				$mysqli->query($sql3) or sql_error($sql3);
 			}
 			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","tags","'.$mysqli->real_escape_string(json_encode($tags, JSON_UNESCAPED_SLASHES)).'")';
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 		}
 		if($c_s != $s_p) {
 			$sql = 'DELETE FROM  '.db('chant_sources').' WHERE `chant_id` = '.$id;
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 			foreach($s_p as $s) {
-				$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$s['chant_id'].','.$s['source'].',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.intval($s['extent']).')';
-				$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+				$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$id.','.intval($s['source']).',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.intval($s['extent']).')';
+				$mysqli->query($sql) or sql_error($sql);
 			}
 			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","sources","'.$mysqli->real_escape_string(json_encode($c_s, JSON_UNESCAPED_SLASHES)).'")';
-			$mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+			$mysqli->query($sql) or sql_error($sql);
 		}
-		echo '<form action="'.$_SERVER['REQUEST_URI'].'" method="post"><input type="hidden" name="changeset" value="'.$chgset.'" />';
+		echo '<form action="chant_edit.php?id='.$id.'" method="post">'.csrf_field('edit-'.$id).'<input type="hidden" name="changeset" value="'.h($chgset).'" />';
 		echo "<h4>Please describe your changes</h4>\n".'<input name="comment" style="width:640px" />'."<br />\n";
 		$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = '.$id.' AND fixed = 0';
-		$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+		$req = $mysqli->query($sql) or sql_error($sql);
 		if($req->num_rows > 0) {
 			echo "<h4>Does it fix one of these problems?</h4>\n";
 			$count = 0;
 			while ($fix = $req->fetch_assoc()) {
 				if($count > 0) echo "<hr />";
-				echo '<p><input type="checkbox" name="fix[]" value="'.$fix['id'].'"> '.nl2br(htmlspecialchars($fix['pleasefix']))."</p>\n";
+				echo '<p><input type="checkbox" name="fix[]" value="'.intval($fix['id']).'"> '.nl2br(htmlspecialchars($fix['pleasefix']))."</p>\n";
 				$count++;
 			}
 		}
 		echo '<input type="submit" /></form>';
 		if($mod) {
-			echo '<img src="chant_img.php?id='.$id.'&force=1" width="1" height="1" alt="" />';
+			echo '<img src="chant_img.php?id='.$id.'&amp;force=1" width="1" height="1" alt="" />';
 		}
 	} else {
 		echo "<p>No changes made</p>";
@@ -257,7 +264,7 @@ if(GB_READONLY) {
 	} elseif(empty($gabc)) {
 		$gabc = array(array('gabc', "(c4)", array()),);
 	}
-	echo '<form action="'.$_SERVER['REQUEST_URI'].'" method="post">';
+	echo '<form action="chant_edit.php'.($id ? '?id='.$id : '').'" method="post">'.csrf_field('edit-'.$id);
 	echo '<div id="score">';
 	echo "<h4>Score</h4>";
 	$i = 0;
@@ -267,22 +274,22 @@ if(GB_READONLY) {
 		echo '<option value="gabc"'.($g[0]=='gabc'?' selected="selected"':'').">GABC</option>\n";
 		echo '<option value="tex"'.($g[0]=='tex'?' selected="selected"':'').">TeX</option>\n";
 		echo "</select>\n";
-		echo '<textarea name="content[]" class="gabc">'.$g[1].'</textarea>';
+		echo '<textarea name="content[]" class="gabc">'.h($g[1]).'</textarea>';
 		echo ($i>0?' <a class="remove" href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>':'');
 		echo '</p>';
 		$i++;
 	}
 	echo '<a href="#" class="add" rel=".clone1"><img src="list-add.png" alt="Add more" /></a>';
 	echo "<h4>Hymn verses (GABC)</h4>\n";
-	echo '<textarea name="gabc_verses" class="gabc">'.$c['gabc_verses']."</textarea>\n";
+	echo '<textarea name="gabc_verses" class="gabc">'.h($c['gabc_verses'])."</textarea>\n";
 	echo "<h4>Hymn verses (TeX)</h4>\n";
-	echo '<textarea name="tex_verses" class="gabc">'.$c['tex_verses']."</textarea>\n";
+	echo '<textarea name="tex_verses" class="gabc">'.h($c['tex_verses'])."</textarea>\n";
 	echo '<br />&nbsp;</div>'."\n";
 	echo '<div id="info">
 	';
-	echo '<h4>Incipit</h4><input name="incipit" value="'.$c['incipit'].'" />'."\n";
-	echo '<h4>Cantus ID</h4><input name="cantusid" value="'.$c['cantusid'].'" />'."\n";
-	echo '<h4>Version</h4><input name="version" value="'.$c['version'].'" />'."\n";
+	echo '<h4>Incipit</h4><input name="incipit" value="'.h($c['incipit']).'" />'."\n";
+	echo '<h4>Cantus ID</h4><input name="cantusid" value="'.h($c['cantusid']).'" />'."\n";
+	echo '<h4>Version</h4><input name="version" value="'.h($c['version']).'" />'."\n";
 	echo '<h4>Usage</h4><select name="office-part">'."\n";
 	echo '<option value="">Choose usage</option>'."\n";
 	foreach($txt['usage'] as $k => $v) {
@@ -297,8 +304,8 @@ if(GB_READONLY) {
 		echo '<option value="'.$k.'"'.($c['mode']==$k?' selected="selected"':'').'>'.$v.'</option>'."\n";
 	}
 	echo "</select>\n";
-	echo ' - Ending <input name="mode_var" value="'.$c['mode_var'].'" size="3" />'."\n";
-	echo '<h4>Commentary</h4><input name="commentary" value="'.$c['commentary'].'" />';
+	echo ' - Ending <input name="mode_var" value="'.h($c['mode_var']).'" size="3" />'."\n";
+	echo '<h4>Commentary</h4><input name="commentary" value="'.h($c['commentary']).'" />';
 	echo "<h4>Initial style</h4>\n";
 	echo '<select name="initial">'."\n";
 	echo '<option value="0"'.($c['initial']== '0' ?' selected="selected"':'').'>No initial</option>'."\n";
@@ -306,13 +313,13 @@ if(GB_READONLY) {
 	echo '<option value="2"'.($c['initial']== '2' ?' selected="selected"':'').'>2-lines initial</option>'."\n";
 	echo "</select>\n";
 
-	echo '<h4>Original transcriber</h4><input name="transcriber" value="'.$c['transcriber'].'" />'."\n";
+	echo '<h4>Original transcriber</h4><input name="transcriber" value="'.h($c['transcriber']).'" />'."\n";
 
 	echo "<h4>Tags</h4>\n";
 	$i = 0;
 	foreach ($tags as $t) {
 		echo '<p class="clone3'.($i>0?' copy'.$i:'').'">';
-		echo '<input name="tags[]" value="'.$t.'" />';
+		echo '<input name="tags[]" value="'.h($t).'" />';
 		echo ($i>0?' <a class="remove" href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>':'');
 		echo '</p>';
 		$i++;
@@ -325,7 +332,7 @@ if(GB_READONLY) {
 	echo '<a href="#" class="add" rel=".clone3"><img src="list-add.png" alt="Add more" /></a>';
 	
 	echo "<h4>Remarks</h4>\n";
-	echo '<textarea name="remarks" class="gabc">'.$c['remarks']."</textarea>\n";
+	echo '<textarea name="remarks" class="gabc">'.h($c['remarks'])."</textarea>\n";
 
 	function sources_box($so) {
 		global $sources;
@@ -343,9 +350,9 @@ if(GB_READONLY) {
 	foreach ($c_s as $s) {
 		echo '<p class="clone2'.($i>0?' copy'.$i:'').'">';
 		sources_box($s['source']);
-		echo '<input class="sourcesi" name="page[]" value="'.$s['page'].'" />';
-		echo '<input class="sourcesi" name="sequence[]" value="'.$s['sequence'].'" />';
-		echo '<input class="sourcesi" name="extent[]" value="'.$s['extent'].'" />';
+		echo '<input class="sourcesi" name="page[]" value="'.h($s['page']).'" />';
+		echo '<input class="sourcesi" name="sequence[]" value="'.h($s['sequence']).'" />';
+		echo '<input class="sourcesi" name="extent[]" value="'.h($s['extent']).'" />';
 		echo ($i>0?' <a class="remove" href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>':'');
 		echo '</p>';
 		$i++;
@@ -364,7 +371,7 @@ if(GB_READONLY) {
 
 	foreach ($c_s as $s) {
 		if(is_dir('./sources/'.$s['source']) && !(is_array($sources[$s['source']]['pages']) && !in_array($s['page'],$sources[$s['source']]['pages']))) {
-			$source_label = "<i>".$sources[$s['source']]['title'].", ".$sources[$s['source']]['editor'].", ".$sources[$s['source']]['year']."</i>".($s['page']>''?", p. ".$s['page']:'');
+			$source_label = "<i>".$sources[$s['source']]['title'].", ".$sources[$s['source']]['editor'].", ".$sources[$s['source']]['year']."</i>".($s['page']>''?", p. ".h($s['page']):'');
 			echo '<p>'.$source_label."<br />\n";
 			for($i = 0; $i < max(1,$s['extent']); $i++) {
 				echo '<img src="sources/'.$s['source'].'/'.((is_array($sources[$s['source']]['pages']) ? array_search($s['page'],$sources[$s['source']]['pages']) : null)+$i).'.png" alt="" /><br />'."\n";

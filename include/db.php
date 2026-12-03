@@ -1,9 +1,20 @@
 <?php
 
+// SQL errors: details in the server's error log (or on the page with WP_DEBUG), not shown to visitors
+function sql_error($sql) {
+	global $mysqli;
+	error_log('GregoBase SQL error: '.$mysqli->error.' in: '.$sql);
+	if(defined('WP_DEBUG') && WP_DEBUG) {
+		die('Erreur SQL !<br />'.htmlspecialchars($sql).'<br />'.htmlspecialchars($mysqli->error));
+	}
+	if(!headers_sent()) http_response_code(500);
+	die('Erreur SQL !');
+}
+
 function chant_from_id($c) {
 	global $mysqli;
 	$sql1 = 'SELECT `office-part`,incipit,gabc,version,duplicateof FROM '.db('chants').' WHERE id = '.$c;
-	$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+	$req1 = $mysqli->query($sql1) or sql_error($sql1);
 	$chants = array();
 	$ch = $req1->fetch_assoc();
 	if(!$ch) $ch = array('office-part' => null, 'incipit' => null, 'gabc' => null, 'version' => null, 'duplicateof' => null);
@@ -31,13 +42,14 @@ function db($s) {
 }
 
 require_once('./wp-blog-header.php');
+require_once(__DIR__.'/functions.php');
 $current_user = wp_get_current_user();
 $logged_in = is_user_logged_in();
 
-// Display name of a WordPress user, or '' if the account doesn't exist (anymore)
+// Display name of a WordPress user (HTML-escaped), or '' if the account doesn't exist (anymore)
 function user_display_name($id) {
 	$user_info = get_userdata($id);
-	return $user_info ? $user_info->display_name : '';
+	return $user_info ? esc_html($user_info->display_name) : '';
 }
 
 ?>

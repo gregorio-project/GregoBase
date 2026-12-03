@@ -2,7 +2,7 @@
 $sources = array();
 
 $sql1 = 'SELECT * FROM '.db('sources').' ORDER BY year,editor,title';
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 while ($s = $req1->fetch_assoc()) {
 	$pages = json_decode($s['pages'] ?? '');
 	if($pages) $pages = array_map('strval', $pages);

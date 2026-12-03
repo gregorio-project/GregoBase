@@ -1,5 +1,5 @@
 <?php
-include('include/functions.php');
+require_once('include/functions.php');
 require_once('include/readonly.php');
 header('Content-Type: text/html; charset=utf-8');
 echo <<<HEADER1
@@ -19,7 +19,7 @@ if(isset($custom_header)) {
 }
 $login = $logged_in ? '<li class="page_item"><a href="'.wp_logout_url('http'.(empty($_SERVER['HTTPS'])?'':'s').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI']).'">Logout</a></li>' : '<li class="page_item"><a href="./wp-login.php?redirect_to='.urlencode('http'.(empty($_SERVER['HTTPS'])?'':'s').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI']).'&amp;reauth=1">Login</a></li>';
 $sql = 'SELECT * FROM '.db('pleasefix').' WHERE fixed = 0';
-$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+$req = $mysqli->query($sql) or sql_error($sql);
 if($req->num_rows > 0) {
 	$pleasefix = '<li class="page_item'.(basename($_SERVER['REQUEST_URI']) == "pleasefix.php" ? ' current_page_item' : '').'"><a href="pleasefix.php" style="color:red;">Please fix</a></li>';
 } else {

@@ -8,37 +8,37 @@ if(array_key_exists("changeset", $_GET)) {
 	die('No changeset');
 }
 $sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.intval($chgset[1]);
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 $c = $req1->fetch_assoc();
 $sql1 = 'SELECT * FROM '.db('changesets').' WHERE `chant_id` = '.intval($chgset[1]).' AND `time` > '.intval($chgset[0]).' ORDER BY `time` DESC';
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 while($n = $req1->fetch_assoc()) {
 	$sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = "'.$n['time'].'|'.$n['chant_id'].'|'.$n['user_id'].'" ORDER BY field';
-	$req2 = $mysqli->query($sql2) or die('Erreur SQL !<br />'.$sql2.'<br />'.$mysqli->error);
+	$req2 = $mysqli->query($sql2) or sql_error($sql2);
 	while($o = $req2->fetch_assoc()) {
 		$c[$o['field']] = $o['changed'];
 	}
 }
 
-$title = 'History - '.$c['incipit'];
+$title = 'History - '.h($c['incipit'] ?? '');
 include('include/header.php');
 echo "<h2>$title</h2>\n";
 $sql1 = 'SELECT * FROM '.db('changesets').' WHERE `user_id` = '.intval($chgset[2]).' AND `chant_id` = '.intval($chgset[1]).' AND `time` = '.intval($chgset[0]);
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 $m = $req1->fetch_assoc();
 if($m) {
 	echo "<h4>".date("M d, Y",$m['time'])." (".user_display_name($m['user_id']).")</h4>\n";
-	echo "<p>".$m['comment']."</p>\n";
+	echo "<p>".h($m['comment'])."</p>\n";
 }
 $sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = "'.$mysqli->real_escape_string($_GET['changeset']).'" ORDER BY field';
-$req2 = $mysqli->query($sql2) or die('Erreur SQL !<br />'.$sql2.'<br />'.$mysqli->error);
+$req2 = $mysqli->query($sql2) or sql_error($sql2);
 while($f = $req2->fetch_assoc()) {
-	echo '<p><i>'.$f['field']."</i><br />\n";
+	echo '<p><i>'.h($f['field'])."</i><br />\n";
 	$from_text = $f['changed'];
 	if($f['field'] == 'sources') {
 		$c_s = array();
 		$sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.intval($chgset[1]);
-		$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+		$req = $mysqli->query($sql) or sql_error($sql);
 		while ($s = $req->fetch_assoc()) {
 			$c_s[] = $s;
 		}
@@ -46,17 +46,17 @@ while($f = $req2->fetch_assoc()) {
 	} elseif($f['field'] == 'tags') {
 		$tags = array();
 		$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = '.intval($chgset[1]);
-		$req = $mysqli->query($sql) or die('Erreur SQL !<br />'.$sql.'<br />'.$mysqli->error);
+		$req = $mysqli->query($sql) or sql_error($sql);
 		while ($t = $req->fetch_assoc()) {
-			$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.$t['tag_id'];
-			$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+			$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.intval($t['tag_id']);
+			$req1 = $mysqli->query($sql1) or sql_error($sql1);
 			$tt = $req1->fetch_assoc();
 			$tags[] = $tt['tag'];
 		}
 		natcasesort($tags);
 		$to_text = json_encode($tags);
 	} else {
-		$to_text = $c[$f['field']];
+		$to_text = $c[$f['field']] ?? '';
 	}
 	$diff = new FineDiff($from_text, $to_text, FineDiff::$wordGranularity);
 	$opcodes = FineDiff::getDiffOpcodes($from_text, $to_text);

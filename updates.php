@@ -17,7 +17,7 @@ $title = 'Updates in the last '.$l.' days'.($u?' by '.user_display_name($u):'');
 include('include/header.php');
 echo "<h2>$title</h2>\n";
 $sql1 = 'SELECT * FROM '.db('changesets').' WHERE `time` > '.(time() - ($l*24*60*60)).($u?' AND user_id = '.$u:'').' ORDER BY `time` DESC';
-$req1 = $mysqli->query($sql1) or die('Erreur SQL !<br />'.$sql1.'<br />'.$mysqli->error);
+$req1 = $mysqli->query($sql1) or sql_error($sql1);
 $mod = array();
 while($m = $req1->fetch_assoc()) {
 	$d = date("Y-m-d",$m['time']);
@@ -31,7 +31,7 @@ foreach($mod as $d => $ml) {
 		$t = chant_from_id($m['chant_id']);
 		if($t) {
 			echo "<li>".' <a href="chant.php?id='.$m['chant_id'].'">'.format_incipit($t[1])."</a><br />\n";
-			echo "<i>".htmlspecialchars($m['comment'] ?? '').'</i>'.($u > ''?"":' <span class="version">(<a href="'.$_SERVER['PHP_SELF'].'?user='.$m['user_id'].'">'.user_display_name($m['user_id'])."</a>)</span>")."</li>\n";
+			echo "<i>".htmlspecialchars($m['comment'] ?? '').'</i>'.($u > ''?"":' <span class="version">(<a href="updates.php?user='.intval($m['user_id']).'">'.user_display_name($m['user_id'])."</a>)</span>")."</li>\n";
 		}
 	}
 	echo "</ul>\n";
