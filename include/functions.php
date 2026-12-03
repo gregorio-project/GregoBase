@@ -107,7 +107,7 @@ function custom_cmp($a,$b) {
 	if($v[0] != $v[1]) { // if office-parts are the same, compare versions
 		return ($v[0] < $v[1]) ? -1 : 1;
 	}
-	return 1;
+	return 0;
 }
 
 function print_mode_filter($current, $params) { // dropdown used in incipit.php, usage.php and tag.php
@@ -115,7 +115,7 @@ function print_mode_filter($current, $params) { // dropdown used in incipit.php,
 	echo '<form class="mode-filter" method="get">';
 
 	foreach($params as $k => $v) {
-		echo '<input type="hidden" name="'.$k.'" value="'.$v.'" />';
+		echo '<input type="hidden" name="'.htmlspecialchars($k).'" value="'.htmlspecialchars($v).'" />';
 	}
 
 	echo '<select name="mode" onchange="this.form.submit()">';
