@@ -65,5 +65,11 @@ This is a defence in depth, not a perfect sandbox. On a server with [bubblewrap]
         .' --bind "$PWD" "$PWD" --bind /var/www/.texlive2025 /var/www/.texlive2025'
         .' --unshare-all --die-with-parent --new-session');
 
+### Troubleshooting score rendering
+When a score can't be rendered, `chant_img.php` writes the reason to PHP's error log (with PHP-FPM, usually the
+site's Apache error log): the failing command with its exit code and output, or the errors of the LuaLaTeX log.
+
+    sudo grep -A15 "GregoBase rendering" /var/log/apache2/gregobase-error.log | tail -40
+
 ### Limitations
 * There's no interface for sources edition yet so you need to add them directly into the database
