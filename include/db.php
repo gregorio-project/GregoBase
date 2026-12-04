@@ -22,10 +22,14 @@ function chant_from_id($c) {
 	return array($ch['office-part'], $ch['incipit'] > ''?$ch['incipit']:'░░'.$c.'░░', $ch['gabc'] > '', $ch['version']);
 }
 
-define("HOST", ""); // The host you want to connect to.
-define("USER", ""); // The database username.
-define("PASSWORD", ""); // The database password. 
-define("DATABASE", ""); // The database name.
+// Local settings (database connection, rendering sandbox...): include/config.php,
+// not versioned, made from include/config.sample.php
+if(!is_file(__DIR__.'/config.php')) {
+	error_log('GregoBase: include/config.php is missing (copy include/config.sample.php)');
+	if(!headers_sent()) http_response_code(500);
+	die('GregoBase is not configured.');
+}
+require_once(__DIR__.'/config.php');
  
 // PHP 8.1+ throws exceptions on mysqli errors by default; keep the former behaviour
 // so that the existing `or die(...)` error handling keeps working.

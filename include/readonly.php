@@ -10,7 +10,7 @@
  *   rm READONLY      -> normal
  *
  * If the file isn't empty, its text replaces the default notice shown on every page.
- * The mode can also be forced with define('GB_READONLY', true); in include/db.php.
+ * The mode can also be forced with define('GB_READONLY', true); in include/config.php.
  */
 
 if(!defined('GB_READONLY')) {

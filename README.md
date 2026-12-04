@@ -25,13 +25,18 @@ On Ubuntu 26.04 these come with:
 * Make sure the user running PHP can write the LuaTeX font cache
   (`kpsewhich -var-value TEXMFVAR`, run as that user, gives its location).
   Otherwise LuaLaTeX can't load any font and the scores are rendered as empty staves.
-* Set your database connection data in `include/db.php`
+* Copy `include/config.sample.php` to `include/config.php` and set your database connection data in it
 * Import `gregobase_structure.sql` into your db
 * Add an item to your menu linking to`your_wordpress_install/scores.php` or access it directly
 
 If you want to have a local copy of http://gregobase.selapa.net
 
 * Import `gregobase_online.sql` into your db (of course the user data aren't in that file so you won't see who made the changes)
+
+### Updating
+`include/config.php` isn't versioned, so an installation made with `git clone` is updated with `git pull`.
+Installations made before `include/config.php` existed: move the four `define` of the database connection
+(and `GB_TEX_*`, if any) from `include/db.php` to `include/config.php` before updating.
 
 ### Upgrading an existing database
 The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
@@ -58,7 +63,7 @@ including Lua code through `\directlua`, on the server. `chant_img.php` therefor
 
 This is a defence in depth, not a perfect sandbox. In particular TeX's `\input` can still read files of the site by their
 absolute path: on a server with [bubblewrap](https://github.com/containers/bubblewrap)
-(`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/db.php`
+(`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/config.php`
 (adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
 
     define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'

@@ -68,7 +68,7 @@ function mkstemp($suffix) {
 // Reading is only "restricted" (openin_any=r), not "paranoid": the paranoid mode refuses the absolute
 // paths that luaotfload uses for its own data files (ScriptExtensions.txt), and LuaLaTeX can't start.
 // The site's files are hidden from TeX's \input by GB_TEX_WRAPPER (bubblewrap), see README.md.
-// GB_TEX_WRAPPER (in include/db.php) can prefix the commands, e.g. to run them in a bubblewrap sandbox.
+// GB_TEX_WRAPPER (in include/config.php) can prefix the commands, e.g. to run them in a bubblewrap sandbox.
 function tex_exec($cmd, &$out = null, $log_failure = true) {
 	$dir = workdir();
 	chdir($dir);
