@@ -318,7 +318,8 @@ if(!is_file($uri) || (!GB_READONLY && $logged_in && array_key_exists("force", $_
 }
 if(!is_file($uri)) {
 	render_error('no score to show ('.$uri.' is missing)');
-	http_response_code(500);
+	# WordPress has already set the status with header('HTTP/1.1 200 OK'): replace that line
+	header(($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1').' 500 Internal Server Error', true, 500);
 	exit;
 }
 header('Content-Disposition: inline; filename='.$id.'.svg');
