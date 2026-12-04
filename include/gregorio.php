@@ -5,7 +5,7 @@
  *
  * chant_img.php writes it to scores/gregorio_version at each rendering, so after
  * an upgrade of gregorio it is up to date from the next rendering on.
- * It can be forced with define('GREGORIO_CURRENT_VERSION', '6.2.0'); in include/db.php.
+ * It can be forced with define('GREGORIO_CURRENT_VERSION', '6.2.0'); in include/config.php.
  */
 
 function gregorio_version_file() {

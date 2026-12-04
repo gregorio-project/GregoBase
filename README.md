@@ -25,13 +25,18 @@ On Ubuntu 26.04 these come with:
 * Make sure the user running PHP can write the LuaTeX font cache
   (`kpsewhich -var-value TEXMFVAR`, run as that user, gives its location).
   Otherwise LuaLaTeX can't load any font and the scores are rendered as empty staves.
-* Set your database connection data in `include/db.php`
+* Copy `include/config.sample.php` to `include/config.php` and set your database connection data in it
 * Import `gregobase_structure.sql` into your db
 * Add an item to your menu linking to`your_wordpress_install/scores.php` or access it directly
 
 If you want to have a local copy of http://gregobase.selapa.net
 
 * Import `gregobase_online.sql` into your db (of course the user data aren't in that file so you won't see who made the changes)
+
+### Updating
+`include/config.php` isn't versioned, so an installation made with `git clone` is updated with `git pull`.
+Installations made before `include/config.php` existed: move the four `define` of the database connection
+(and `GB_TEX_*`, if any) from `include/db.php` to `include/config.php` before updating.
 
 ### Upgrading an existing database
 The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
@@ -51,12 +56,14 @@ See `include/readonly.php`.
 Scores may contain TeX (TeX elements, hymn verses, `<v>` in GABC), so any contributor can run TeX code,
 including Lua code through `\directlua`, on the server. `chant_img.php` therefore:
 * renders each score in its own directory under the system temporary directory (or `GB_TEX_TMPDIR`), removed afterwards;
-* runs the TeX tools without shell escape and with kpathsea in paranoid mode (`openin_any=p`, `openout_any=p`);
+* runs the TeX tools without shell escape, with kpathsea in paranoid mode for writing (`openout_any=p`)
+  and in restricted mode for reading (`openin_any=r`: the paranoid mode stops luaotfload from loading its data files);
 * loads `include/tex_sandbox.lua` before any score content, which forbids running commands, loading native code
   and reading or writing files of the site (`wp-config.php`...).
 
-This is a defence in depth, not a perfect sandbox. On a server with [bubblewrap](https://github.com/containers/bubblewrap)
-(`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/db.php`
+This is a defence in depth, not a perfect sandbox. In particular TeX's `\input` can still read files of the site by their
+absolute path: on a server with [bubblewrap](https://github.com/containers/bubblewrap)
+(`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/config.php`
 (adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
 
     define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
@@ -64,6 +71,21 @@ This is a defence in depth, not a perfect sandbox. On a server with [bubblewrap]
         .' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
         .' --bind "$PWD" "$PWD" --bind /var/www/.texlive2025 /var/www/.texlive2025'
         .' --unshare-all --die-with-parent --new-session');
+
+### Troubleshooting score rendering
+When a score can't be rendered, `chant_img.php` writes the reason to PHP's error log (with PHP-FPM, usually the
+site's Apache error log): the failing command with its exit code and output, or the errors of the LuaLaTeX log.
+
+    sudo grep -A15 "GregoBase rendering" /var/log/apache2/gregobase-error.log | tail -40
+
+On Ubuntu 26.04, AppArmor confines Ghostscript (used by PDFCrop and for the EPS files) and doesn't let it write
+outside the usual directories: if the PHP user's `TMPDIR` or the site is elsewhere (here `/srv/www/gregobase`), allow them
+in the local part of its profile, then reload it:
+
+    echo 'owner /srv/www/gregobase/{tmp,public/scores}/** rw,' | sudo tee /etc/apparmor.d/local/gs
+    sudo apparmor_parser -r /etc/apparmor.d/gs
+
+`sudo journalctl -k | grep DENIED` shows what AppArmor refuses.
 
 ### Limitations
 * There's no interface for sources edition yet so you need to add them directly into the database
