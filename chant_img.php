@@ -63,13 +63,16 @@ function mkstemp($suffix) {
 }
 
 // Run a command of the TeX toolchain in the working directory, with restrictions:
-// no shell escape, no reading or writing outside the working directory and the TeX trees
-// (kpathsea "paranoid" mode) and, for lualatex, the Lua restrictions of include/tex_sandbox.lua.
+// no shell escape, no writing outside the working directory (kpathsea "paranoid" mode for output),
+// no reading of hidden files and, for lualatex, the Lua restrictions of include/tex_sandbox.lua.
+// Reading is only "restricted" (openin_any=r), not "paranoid": the paranoid mode refuses the absolute
+// paths that luaotfload uses for its own data files (ScriptExtensions.txt), and LuaLaTeX can't start.
+// The site's files are hidden from TeX's \input by GB_TEX_WRAPPER (bubblewrap), see README.md.
 // GB_TEX_WRAPPER (in include/db.php) can prefix the commands, e.g. to run them in a bubblewrap sandbox.
 function tex_exec($cmd, &$out = null, $log_failure = true) {
 	$dir = workdir();
 	chdir($dir);
-	$env = 'shell_escape=f openin_any=p openout_any=p TEXMFOUTPUT='.escapeshellarg($dir)
+	$env = 'shell_escape=f openin_any=r openout_any=p TEXMFOUTPUT='.escapeshellarg($dir)
 		.' GB_SANDBOX_SITE='.escapeshellarg(__DIR__)
 		.' GB_SANDBOX_TEMP='.escapeshellarg($dir)
 		.' GB_SANDBOX_LUA='.escapeshellarg(__DIR__.'/include/tex_sandbox.lua');
