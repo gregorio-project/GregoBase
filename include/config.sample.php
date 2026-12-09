@@ -19,3 +19,4 @@ define('DATABASE', '');      // The database name.
 // Other optional settings
 // define('GB_READONLY', true);                  // see include/readonly.php
 // define('GREGORIO_CURRENT_VERSION', '6.2.0');  // see include/gregorio.php
+// define('GB_SITE_NOTICE', 'This is a test instance.'); // banner on every page

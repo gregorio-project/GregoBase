@@ -56,4 +56,8 @@ echo <<<HEADER3
 <div id="content">
 HEADER3;
 echo readonly_notice();
+// Banner of a test instance, for example (define('GB_SITE_NOTICE', '...'); in include/config.php)
+if(defined('GB_SITE_NOTICE') && GB_SITE_NOTICE > '') {
+	echo '<p class="site-notice" style="border:1px solid #c80;background:#ffd;padding:.5em 1em;">'.htmlspecialchars(GB_SITE_NOTICE)."</p>\n";
+}
 ?>
