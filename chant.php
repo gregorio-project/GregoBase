@@ -17,11 +17,31 @@ if(!$c) {
 	die('Wrong id');
 }
 
+// Duplicates redirect to the chant they duplicate, following a chain of duplicates to its end.
+// A chant marked as a duplicate of itself, or a loop of duplicates, is shown as it is
+// (it used to redirect endlessly).
 if($c['duplicateof'] > 0) {
-	header('HTTP/1.1 301 Moved Permanently');
-	header('Location: chant.php?id='.intval($c['duplicateof']));
-	header('Connection: close');
-	exit;
+	$target = $id;
+	$next = intval($c['duplicateof']);
+	$seen = array($id => true);
+	while($next > 0 && !isset($seen[$next]) && count($seen) < 20) {
+		$seen[$next] = true;
+		$target = $next;
+		$sql2 = 'SELECT duplicateof FROM '.db('chants').' WHERE id = '.$next;
+		$req2 = $mysqli->query($sql2) or sql_error($sql2);
+		$d = $req2->fetch_assoc();
+		$next = $d ? intval($d['duplicateof']) : 0;
+	}
+	if($next > 0 && isset($seen[$next])) {
+		error_log('GregoBase: loop of duplicates from chant '.$id.' ('.implode(', ', array_keys($seen)).')');
+		$target = $id;
+	}
+	if($target != $id) {
+		header('HTTP/1.1 301 Moved Permanently');
+		header('Location: chant.php?id='.$target);
+		header('Connection: close');
+		exit;
+	}
 } elseif($c['duplicateof']) {
 	header('HTTP/1.1 301 Moved Permanently');
 	header('Location: ./scores.php');
