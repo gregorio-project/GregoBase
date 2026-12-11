@@ -23,7 +23,7 @@ function readonly_notice() {
 	if($message == '') {
 		$message = 'GregoBase is temporarily in read-only mode: scores can be browsed and downloaded, but not edited.';
 	}
-	return '<p class="readonly-notice" style="border:1px solid #c00;background:#fee;padding:.5em 1em;">'.nl2br(htmlspecialchars($message))."</p>\n";
+	return '<p class="readonly-notice">'.nl2br(htmlspecialchars($message))."</p>\n";
 }
 
 ?>
