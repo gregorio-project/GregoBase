@@ -1,0 +1,66 @@
+#!/bin/bash
+# Nightly backup of a GregoBase installation with restic, to one or several repositories.
+#
+#   sudo deploy/backup.sh gregobase            back up (run every night by gregobase-backup@gregobase.timer)
+#   sudo deploy/backup.sh gregobase init       create the repositories that don't exist yet
+#   sudo deploy/backup.sh gregobase snapshots  list the snapshots of each repository
+#   sudo deploy/backup.sh gregobase check      check each repository, reading 5% of the data
+#
+# Each repository is described by a file /etc/gregobase-backup/repos/<name>.env, for example:
+#   RESTIC_REPOSITORY=sftp:gregobase-backup@backup.example.org:/srv/backup/gregobase
+#   RESTIC_PASSWORD_FILE=/etc/gregobase-backup/password
+# See deploy/README.md. The backups contain personal data (e-mails and password hashes): they are
+# encrypted by restic, and the password must also be kept somewhere else than on this server.
+set -uo pipefail
+
+SITE=${1:?usage: backup.sh <site> [init|snapshots|check]}
+ACTION=${2:-backup}
+CONF=/etc/gregobase-backup
+HOME_DIR=/srv/www/$SITE
+DUMPS=/var/backups/gregobase/$SITE
+# shellcheck source=/dev/null
+. "$HOME_DIR/.gregobase-install"
+
+shopt -s nullglob
+REPOS=("$CONF"/repos/*.env)
+[ ${#REPOS[@]} -gt 0 ] || { echo "No repository in $CONF/repos/*.env" >&2; exit 1; }
+
+dump_databases() {
+	install -d -m 700 "$DUMPS"
+	local db
+	for db in "$DB" "$DB_WP"; do
+		mariadb -N -e "SHOW DATABASES LIKE '$db'" | grep -q . || continue
+		# Plain SQL, not compressed: restic compresses and deduplicates it between nights
+		mariadb-dump --single-transaction --routines --triggers --default-character-set=utf8mb4 \
+			--databases "$db" > "$DUMPS/$db.sql.new" && mv "$DUMPS/$db.sql.new" "$DUMPS/$db.sql" || return 1
+	done
+}
+
+FAILED=0
+if [ "$ACTION" = backup ]; then
+	dump_databases || { echo "Database dump failed" >&2; exit 1; }
+fi
+for env in "${REPOS[@]}"; do
+	name=$(basename "$env" .env)
+	(
+		set -a; # shellcheck source=/dev/null
+		. "$env"; set +a
+		export RESTIC_CACHE_DIR=/var/cache/restic
+		case $ACTION in
+			init) restic cat config >/dev/null 2>&1 && echo "$name: already initialised" || restic init ;;
+			snapshots) restic snapshots --tag "$SITE" ;;
+			check) restic check --read-data-subset=5% ;;
+			backup)
+				restic backup --quiet --tag "$SITE" --host "$(hostname -f)" \
+					--exclude "$HOME_DIR/tmp" --exclude "$HOME_DIR/.texlive*" --exclude "$HOME_DIR/.cache" \
+					"$HOME_DIR" "$DUMPS" \
+					/etc/apache2/sites-available /etc/php /etc/apparmor.d/local /etc/gregobase-backup/repos \
+				&& restic forget --quiet --tag "$SITE" --group-by host,tags \
+					--keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+				;;
+			*) echo "Unknown action $ACTION" >&2; exit 2 ;;
+		esac
+	) || { echo "$name: $ACTION FAILED" >&2; FAILED=1; continue; }
+	[ "$ACTION" = backup ] && echo "$name: backup done"
+done
+exit $FAILED

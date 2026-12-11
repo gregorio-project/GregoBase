@@ -1,0 +1,464 @@
+#!/bin/bash
+# Install GregoBase on Ubuntu (26.04, also works on 24.04): production, test instance or new server.
+#
+#   sudo deploy/install.sh --site gregobase-test --domain test.gregobase.net --branch master \
+#        --data public --test --thematic-from /srv/www/gregobase/public/wp-content/themes/thematic
+#
+# The script can be run again: what is already in place is kept (database, config.php, WordPress).
+# It never touches another site of the server. See deploy/README.md.
+set -euo pipefail
+
+REPO_URL=https://github.com/gregorio-project/gregobase.git
+SITE=
+DOMAIN=
+ALIASES=()
+BRANCH=master
+BRANCH_SET=0
+DATA=public          # public: gregobase_online.sql, empty: structure only, none: nothing (restore a backup)
+TEST=0
+TLS=0
+BACKUP=0
+BACKUP_ONLY=0
+DB=
+DB_WP=
+SKIP_TEX=0
+SKIP_WORDPRESS=0
+THEMATIC_FROM=
+GREGORIO_VERSION=${GREGORIO_VERSION:-6.2.0}
+WWW_ROOT=/srv/www
+
+usage() {
+	sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+	cat <<USAGE
+
+Options:
+  --site NAME            system user, database and file names (required), e.g. gregobase or gregobase-test
+  --domain NAME          Apache ServerName (required)
+  --alias NAME           extra ServerAlias (repeatable)
+  --branch NAME          git branch to deploy (default: master)
+  --repo URL             git repository (default: $REPO_URL)
+  --data public|empty|none
+                         public: import gregobase_online.sql (default); empty: tables only;
+                         none: no data, to restore a backup afterwards with deploy/restore.sh
+  --test                 test instance: banner, noindex, test accounts, automatic update from the branch
+  --backup               nightly restic backup (deploy/backup.sh); repositories in /etc/gregobase-backup/repos
+  --backup-only          only set up the nightly backup of an existing installation
+  --db NAME, --db-wp NAME
+                         database names (default: <site> and <site>_wp, with _ for -)
+  --tls                  get a Let's Encrypt certificate with certbot (the DNS must point here)
+  --thematic-from DIR    copy the Thematic parent theme from DIR (it is not on wordpress.org anymore)
+  --gregorio VERSION     gregorio version to build if missing (default: $GREGORIO_VERSION)
+  --skip-tex             don't install TeX Live and gregorio (development without score rendering)
+  --skip-wordpress       don't install WordPress (only for tests of this script)
+USAGE
+	exit "${1:-0}"
+}
+
+while [ $# -gt 0 ]; do
+	case $1 in
+		--site) SITE=$2; shift ;;
+		--domain) DOMAIN=$2; shift ;;
+		--alias) ALIASES+=("$2"); shift ;;
+		--branch) BRANCH=$2; BRANCH_SET=1; shift ;;
+		--repo) REPO_URL=$2; shift ;;
+		--data) DATA=$2; shift ;;
+		--test) TEST=1 ;;
+		--tls) TLS=1 ;;
+		--backup) BACKUP=1 ;;
+		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
+		--db) DB=$2; shift ;;
+		--db-wp) DB_WP=$2; shift ;;
+		--thematic-from) THEMATIC_FROM=$2; shift ;;
+		--gregorio) GREGORIO_VERSION=$2; shift ;;
+		--skip-tex) SKIP_TEX=1 ;;
+		--skip-wordpress) SKIP_WORDPRESS=1 ;;
+		-h|--help) usage ;;
+		*) echo "Unknown option: $1" >&2; usage 1 ;;
+	esac
+	shift
+done
+
+if [ -z "$SITE" ] || [ -z "$DOMAIN" ]; then usage 1; fi
+[[ $SITE =~ ^[a-z][a-z0-9-]{1,30}$ ]] || { echo "--site: lowercase letters, digits and dashes" >&2; exit 1; }
+case $DATA in public|empty|none) ;; *) usage 1 ;; esac
+[ "$(id -u)" = 0 ] || { echo "Run as root (sudo)." >&2; exit 1; }
+
+HOME_DIR=$WWW_ROOT/$SITE
+PUBLIC=$HOME_DIR/public
+DB=${DB:-${SITE//-/_}}
+DB_WP=${DB_WP:-${DB}_wp}
+DB_USER=${DB}
+STATE=$HOME_DIR/.gregobase-install   # settings of this installation, read by update.sh and backup.sh
+
+log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+as_site() { sudo -u "$SITE" -H "$@"; }
+# Without systemd (container used to test this script): start the services with service(8), skip the timers
+service_ctl() {
+	if [ -d /run/systemd/system ]; then systemctl "$@"; return; fi
+	local action=$1; shift
+	case $action in
+		enable) [ "${1:-}" = --now ] && shift; for u in "$@"; do [[ $u == *.timer ]] || service "$u" start; done ;;
+		reload) for u in "$@"; do service "$u" reload || service "$u" restart; done ;;
+		*) echo "(no systemd: skipped systemctl $action $*)" ;;
+	esac
+}
+
+# ---------------------------------------------------------------- settings of this installation
+write_state() {
+	# A branch chosen since in the file (to test a pull request) is kept, unless --branch is given
+	if [ $BRANCH_SET = 0 ] && [ -f "$STATE" ]; then
+		BRANCH=$(sed -n 's/^BRANCH=//p' "$STATE")
+	fi
+	cat > "$STATE" <<STATE
+# Written by deploy/install.sh on $(date -u +%F), read by update.sh, backup.sh and restore.sh
+SITE=$SITE
+DOMAIN=$DOMAIN
+BRANCH=$BRANCH
+DB=$DB
+DB_WP=$DB_WP
+TEST=$TEST
+STATE
+	chmod 644 "$STATE"
+}
+
+# ---------------------------------------------------------------- nightly backup (deploy/backup.sh)
+setup_backup() {
+	[ $TEST = 1 ] && echo "(--backup on a test instance: its data is the public dump, a backup is rarely useful)"
+	log "Nightly backup of $SITE"
+	command -v restic >/dev/null || apt-get install -y -q restic
+	install -m 755 "$PUBLIC/deploy/backup.sh" /usr/local/sbin/gregobase-backup
+	install -m 755 "$PUBLIC/deploy/restore.sh" /usr/local/sbin/gregobase-restore
+	install -d -m 700 /etc/gregobase-backup /etc/gregobase-backup/repos
+	if [ ! -f /etc/gregobase-backup/password ]; then
+		head -c 32 /dev/urandom | base64 > /etc/gregobase-backup/password
+		chmod 600 /etc/gregobase-backup/password
+		echo "New restic password in /etc/gregobase-backup/password: KEEP A COPY OUTSIDE THIS SERVER"
+	fi
+	cat > "/etc/systemd/system/gregobase-backup@.service" <<UNIT
+[Unit]
+Description=Back up GregoBase %i with restic
+After=mariadb.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/gregobase-backup %i
+UNIT
+	cat > "/etc/systemd/system/gregobase-backup@.timer" <<UNIT
+[Unit]
+Description=Back up GregoBase %i every night
+
+[Timer]
+OnCalendar=*-*-* 03:30
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-backup@$SITE.timer"
+	ls /etc/gregobase-backup/repos/*.env >/dev/null 2>&1 \
+		|| echo "No repository yet: add /etc/gregobase-backup/repos/<name>.env, then: sudo gregobase-backup $SITE init"
+}
+
+if [ $BACKUP_ONLY = 1 ]; then
+	# Existing installation (made before these scripts, e.g. ks4): only the nightly backup
+	[ -d "$PUBLIC/deploy" ] || { echo "$PUBLIC/deploy is missing: update the code first" >&2; exit 1; }
+	[ -f "$STATE" ] || write_state
+	setup_backup
+	exit 0
+fi
+
+# ---------------------------------------------------------------- packages
+log "Packages"
+export DEBIAN_FRONTEND=noninteractive
+PKGS=(apache2 mariadb-server php-fpm php-mysql php-mbstring php-xml php-curl php-zip php-intl
+      git curl rsync ca-certificates unzip sudo bubblewrap restic certbot python3-certbot-apache)
+if [ $SKIP_TEX = 0 ]; then
+	PKGS+=(texlive-luatex texlive-latex-extra texlive-music texlive-lang-european texlive-fonts-extra
+	       texlive-extra-utils fonts-lmodern mupdf-tools ghostscript build-essential)
+fi
+apt-get update -q
+# --no-upgrade: packages already there (on a server with other sites) are left as they are
+apt-get install -y -q --no-upgrade "${PKGS[@]}"
+PHPV=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+FPM_SERVICE=php$PHPV-fpm
+a2enmod -q proxy_fcgi setenvif rewrite headers >/dev/null
+service_ctl enable --now mariadb "$FPM_SERVICE" apache2
+
+# ---------------------------------------------------------------- gregorio
+if [ $SKIP_TEX = 0 ]; then
+	log "gregorio $GREGORIO_VERSION"
+	if gregorio --version 2>/dev/null | head -3 | grep -qF "$GREGORIO_VERSION"; then
+		echo "already installed"
+	else
+		BUILD=$(mktemp -d)
+		curl -fsSL "https://github.com/gregorio-project/gregorio/releases/download/v$GREGORIO_VERSION/gregorio-$GREGORIO_VERSION.tar.bz2" \
+			| tar -xj -C "$BUILD"
+		( cd "$BUILD/gregorio-$GREGORIO_VERSION" && ./build.sh && ./install.sh )
+		rm -rf "$BUILD"
+		mktexlsr >/dev/null 2>&1 || true
+	fi
+	gregorio --version | head -2
+fi
+
+# ---------------------------------------------------------------- system user and files
+log "User $SITE and $HOME_DIR"
+if ! id "$SITE" >/dev/null 2>&1; then
+	mkdir -p "$WWW_ROOT"
+	useradd --system --home-dir "$HOME_DIR" --create-home --shell /usr/sbin/nologin --user-group "$SITE"
+fi
+chmod 750 "$HOME_DIR"
+usermod -a -G "$SITE" www-data              # Apache serves the static files
+install -d -o "$SITE" -g "$SITE" -m 700 "$HOME_DIR/tmp"
+
+if [ ! -d "$PUBLIC/.git" ]; then
+	as_site git clone --branch "$BRANCH" "$REPO_URL" "$PUBLIC"
+else
+	echo "git checkout already there: $(as_site git -C "$PUBLIC" rev-parse --abbrev-ref HEAD)"
+fi
+for d in scores scores/pdf scores/png scores/svg scores/eps; do
+	install -d -o "$SITE" -g "$SITE" -m 2775 "$PUBLIC/$d"
+done
+chmod 750 "$PUBLIC"
+
+# ---------------------------------------------------------------- database
+log "Databases $DB and $DB_WP"
+CONFIG=$PUBLIC/include/config.php
+if [ -f "$CONFIG" ]; then
+	# shellcheck disable=SC2016
+	DB_PASS=$(php -r 'include $argv[1]; echo PASSWORD;' "$CONFIG")
+else
+	DB_PASS=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)
+fi
+mariadb <<SQL
+CREATE DATABASE IF NOT EXISTS \`$DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS \`$DB_WP\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+GRANT ALL PRIVILEGES ON \`$DB\`.* TO '$DB_USER'@'localhost';
+GRANT ALL PRIVILEGES ON \`$DB_WP\`.* TO '$DB_USER'@'localhost';
+SQL
+TABLES=$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB'")
+if [ "$TABLES" = 0 ]; then
+	case $DATA in
+		public) echo "importing gregobase_online.sql"; mariadb "$DB" < "$PUBLIC/gregobase_online.sql" ;;
+		empty) echo "importing gregobase_structure.sql"; mariadb "$DB" < "$PUBLIC/gregobase_structure.sql" ;;
+		none) echo "no data imported: restore a backup with deploy/restore.sh" ;;
+	esac
+else
+	echo "$DB already has $TABLES tables: kept"
+fi
+
+# ---------------------------------------------------------------- PHP-FPM pool
+log "PHP-FPM pool ($FPM_SERVICE)"
+SOCK=/run/php/$SITE.sock
+POOL_FILE=/etc/php/$PHPV/fpm/pool.d/$SITE.conf
+cat > "$POOL_FILE.new" <<POOL
+; GregoBase ($SITE), written by deploy/install.sh
+[$SITE]
+user = $SITE
+group = $SITE
+listen = $SOCK
+listen.owner = www-data
+listen.group = www-data
+pm = ondemand
+pm.max_children = 10
+pm.process_idle_timeout = 30s
+env[HOME] = $HOME_DIR
+env[TMPDIR] = $HOME_DIR/tmp
+env[PATH] = /usr/local/bin:/usr/bin:/bin
+php_admin_value[upload_max_filesize] = 8M
+php_admin_value[max_execution_time] = 120
+POOL
+if [ -f "$POOL_FILE" ] && ! grep -q "written by deploy/install.sh" "$POOL_FILE"; then
+	echo "$POOL_FILE exists and wasn't written by this script: new version left in $POOL_FILE.new"
+else
+	mv "$POOL_FILE.new" "$POOL_FILE"
+fi
+service_ctl reload "$FPM_SERVICE"
+
+# ---------------------------------------------------------------- AppArmor (Ghostscript, see README.md)
+if [ -d /etc/apparmor.d ] && [ -f /etc/apparmor.d/gs ]; then
+	log "AppArmor: Ghostscript may write in $HOME_DIR"
+	RULE="owner $HOME_DIR/{tmp,public/scores}/** rw,"
+	touch /etc/apparmor.d/local/gs
+	grep -qxF "$RULE" /etc/apparmor.d/local/gs || echo "$RULE" >> /etc/apparmor.d/local/gs
+	apparmor_parser -r /etc/apparmor.d/gs 2>/dev/null || echo "(apparmor_parser failed: reload it by hand)"
+fi
+
+# ---------------------------------------------------------------- Apache
+log "Apache vhost $DOMAIN"
+VHOST=/etc/apache2/sites-available/$SITE.conf
+{
+	echo "# GregoBase ($SITE), written by deploy/install.sh"
+	echo "<VirtualHost *:80>"
+	echo "	ServerName $DOMAIN"
+	for a in "${ALIASES[@]}"; do echo "	ServerAlias $a"; done
+	echo "	DocumentRoot $PUBLIC"
+	echo "	<Directory $PUBLIC>"
+	echo "		Options FollowSymLinks"
+	echo "		AllowOverride All"
+	echo "		Require all granted"
+	echo "	</Directory>"
+	echo "	<FilesMatch \"\\.php\$\">"
+	echo "		SetHandler \"proxy:unix:$SOCK|fcgi://localhost\""
+	echo "	</FilesMatch>"
+	echo "	# git metadata isn't for the web"
+	echo "	RedirectMatch 404 /\\.git"
+	[ $TEST = 1 ] && echo "	Header always set X-Robots-Tag \"noindex, nofollow\""
+	echo "	ErrorLog \${APACHE_LOG_DIR}/$SITE-error.log"
+	echo "	CustomLog \${APACHE_LOG_DIR}/$SITE-access.log combined"
+	echo "</VirtualHost>"
+} > "$VHOST.new"
+# certbot adds its own *-le-ssl.conf and a redirect to this file: don't overwrite a vhost changed since
+if [ -f "$VHOST" ] && ! grep -q "written by deploy/install.sh" "$VHOST"; then
+	echo "$VHOST exists and wasn't written by this script: new version left in $VHOST.new"
+elif [ -f "$VHOST" ] && grep -q "RewriteEngine" "$VHOST"; then
+	echo "$VHOST already has certbot's redirect: kept (new version in $VHOST.new)"
+else
+	mv "$VHOST.new" "$VHOST"
+fi
+a2ensite -q "$SITE" >/dev/null
+apache2ctl configtest
+service_ctl reload apache2
+
+# ---------------------------------------------------------------- TeX font cache and sandbox
+TEX_WRAPPER_LINE="// define('GB_TEX_WRAPPER', 'bwrap ...'); // TeX not installed"
+if [ $SKIP_TEX = 0 ]; then
+	log "LuaTeX font cache of $SITE"
+	TEXMFVAR=$(as_site env HOME="$HOME_DIR" kpsewhich -var-value TEXMFVAR)
+	as_site env HOME="$HOME_DIR" luaotfload-tool --update >/dev/null 2>&1 || echo "(luaotfload-tool --update failed; the first rendering will build the cache)"
+	FONT_CACHE=$(dirname "$TEXMFVAR")     # ~/.texliveYYYY
+	install -d -o "$SITE" -g "$SITE" "$FONT_CACHE"
+	TEX_WRAPPER_LINE="define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
+	.' --tmpfs '.escapeshellarg(dirname(__DIR__))
+	.' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
+	.' --bind \"\$PWD\" \"\$PWD\" --bind $FONT_CACHE $FONT_CACHE'
+	.' --unshare-all --die-with-parent --new-session');"
+fi
+
+# ---------------------------------------------------------------- include/config.php
+if [ ! -f "$CONFIG" ]; then
+	log "include/config.php"
+	NOTICE="// define('GB_SITE_NOTICE', '...');"
+	[ $TEST = 1 ] && NOTICE="define('GB_SITE_NOTICE', 'This is the test instance of GregoBase: changes made here are not kept. The real site is https://gregobase.selapa.net');"
+	cat > "$CONFIG" <<PHP
+<?php
+// Local settings of $SITE, written by deploy/install.sh (see include/config.sample.php)
+
+define('HOST', 'localhost');
+define('USER', '$DB_USER');
+define('PASSWORD', '$DB_PASS');
+define('DATABASE', '$DB');
+
+define('GB_TEX_TMPDIR', '$HOME_DIR/tmp');
+$TEX_WRAPPER_LINE
+
+$NOTICE
+PHP
+	chown "$SITE:$SITE" "$CONFIG"
+	chmod 640 "$CONFIG"
+fi
+
+# ---------------------------------------------------------------- WordPress (until phase 1 of the modernisation)
+TEST_PASS=
+if [ $SKIP_WORDPRESS = 0 ]; then
+	log "WordPress"
+	WP=/usr/local/bin/wp
+	if [ ! -x $WP ]; then
+		curl -fsSL -o $WP https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+		chmod 755 $WP
+	fi
+	wp() { as_site env HOME="$HOME_DIR" $WP --path="$PUBLIC" --quiet "$@"; }
+	[ -f "$PUBLIC/wp-includes/version.php" ] || wp core download --skip-content
+	if [ ! -f "$PUBLIC/wp-config.php" ]; then
+		wp config create --dbname="$DB_WP" --dbuser="$DB_USER" --dbpass="$DB_PASS" --dbprefix=wp_ \
+			--dbcharset=utf8mb4 --extra-php <<'WPPHP'
+define('DISALLOW_FILE_EDIT', true);
+WPPHP
+		chmod 640 "$PUBLIC/wp-config.php"
+	fi
+	if [ -n "$THEMATIC_FROM" ] && [ ! -d "$PUBLIC/wp-content/themes/thematic" ]; then
+		cp -a "$THEMATIC_FROM" "$PUBLIC/wp-content/themes/thematic"
+		chown -R "$SITE:$SITE" "$PUBLIC/wp-content/themes/thematic"
+	fi
+	if ! wp core is-installed 2>/dev/null; then
+		ADMIN_PASS=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
+		SCHEME=http; [ $TLS = 1 ] && SCHEME=https
+		wp core install --url="$SCHEME://$DOMAIN" --title=GregoBase --admin_user=admin \
+			--admin_password="$ADMIN_PASS" --admin_email="admin@$DOMAIN" --skip-email
+		wp option update users_can_register 0
+		wp option update blogdescription "A database of gregorian scores"
+		# Pages and menu of gregobase.selapa.net (the real content of the pages is only on the production site)
+		MENU=$(as_site env HOME="$HOME_DIR" $WP --path="$PUBLIC" menu create "Main" --porcelain)
+		wp menu item add-custom "$MENU" Scores "$SCHEME://$DOMAIN/scores.php"
+		for t in Participate Todo About "Summary of GABC"; do
+			P=$(as_site env HOME="$HOME_DIR" $WP --path="$PUBLIC" post create --post_type=page --post_status=publish \
+				--post_title="$t" --post_content="Page of the production site (not copied to this installation)." --porcelain)
+			wp menu item add-post "$MENU" "$P"
+		done
+		if [ -d "$PUBLIC/wp-content/themes/thematic" ]; then
+			wp theme activate gregobase
+		else
+			echo "Thematic isn't installed (--thematic-from): the WordPress pages use the default theme"
+		fi
+		wp menu location assign "$MENU" primary-menu 2>/dev/null || true
+		echo "WordPress administrator: admin / $ADMIN_PASS" > "$HOME_DIR/wordpress-admin.txt"
+		chmod 600 "$HOME_DIR/wordpress-admin.txt"; chown "$SITE:$SITE" "$HOME_DIR/wordpress-admin.txt"
+		if [ $TEST = 1 ]; then
+			TEST_PASS=$(head -c 12 /dev/urandom | base64 | tr -d '/+=')
+			wp user create tester "tester@$DOMAIN" --role=subscriber --display_name="Test contributor" --user_pass="$TEST_PASS"
+			echo "Test account: tester / $TEST_PASS" >> "$HOME_DIR/wordpress-admin.txt"
+		fi
+	fi
+fi
+
+# ---------------------------------------------------------------- test instance: update from the branch
+if [ $TEST = 1 ]; then
+	log "Automatic update of $SITE from $BRANCH"
+	install -m 755 "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update
+	cat > "/etc/systemd/system/gregobase-update@.service" <<UNIT
+[Unit]
+Description=Update GregoBase %i from its git branch
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gregobase-update %i
+UNIT
+	cat > "/etc/systemd/system/gregobase-update@.timer" <<UNIT
+[Unit]
+Description=Update GregoBase %i from its git branch every 10 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-update@$SITE.timer"
+fi
+
+write_state
+
+[ $BACKUP = 1 ] && setup_backup
+
+# ---------------------------------------------------------------- TLS
+if [ $TLS = 1 ]; then
+	log "Let's Encrypt"
+	DOMAINS=(-d "$DOMAIN"); for a in "${ALIASES[@]}"; do DOMAINS+=(-d "$a"); done
+	certbot --apache --non-interactive --agree-tos --register-unsafely-without-email --redirect "${DOMAINS[@]}"
+fi
+
+log "Done"
+echo "Site:       http$([ $TLS = 1 ] && echo s)://$DOMAIN/scores.php"
+echo "Files:      $HOME_DIR (user $SITE)"
+echo "Databases:  $DB (GregoBase), $DB_WP (WordPress)"
+[ -f "$HOME_DIR/wordpress-admin.txt" ] && echo "Accounts:   sudo cat $HOME_DIR/wordpress-admin.txt"
+[ $TEST = 1 ] && echo "Updates:    every 10 min from $BRANCH (systemctl list-timers 'gregobase-update@*')"
+exit 0

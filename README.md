@@ -20,6 +20,9 @@ On Ubuntu 26.04 these come with:
         texlive-fonts-extra texlive-extra-utils fonts-lmodern mupdf-tools ghostscript
 
 ### Install
+On Ubuntu, `deploy/install.sh` does all of this (and the nightly backups): see [deploy/README.md](deploy/README.md).
+By hand:
+
 * Copy all GregoBase files into the WordPress directory
 * Make sure directories `scores`, `scores/pdf`, `scores/png`, `scores/svg` and `scores/eps` are writeable by the server
 * Make sure the user running PHP can write the LuaTeX font cache
