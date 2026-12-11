@@ -1,10 +1,9 @@
 # Gregobase
 
 ### Prerequisites
-* A working installation of [WordPress](https://wordpress.org/) (used for user management only).
-  WordPress 6.9 or later is needed with PHP 8.5.
 * PHP 8.x with the `mysqli` and `mbstring` extensions, and `exec()` allowed
 * MariaDB or MySQL
+* A `sendmail` command (e.g. `msmtp-mta` relaying to an SMTP service) for the registration and password e-mails
 * Score rendering (`chant_img.php`):
   * [gregorio](https://gregorio-project.github.io/) and GregorioTeX, both of the same version
   * [LuaLaTeX](https://www.tug.org/texlive/) with the packages `geometry`, `fullpage`, `multicol`, `paracol`,
@@ -23,23 +22,34 @@ On Ubuntu 26.04 these come with:
 On Ubuntu, `deploy/install.sh` does all of this (and the nightly backups): see [deploy/README.md](deploy/README.md).
 By hand:
 
-* Copy all GregoBase files into the WordPress directory
+* Copy all GregoBase files into the directory served by the web server
 * Make sure directories `scores`, `scores/pdf`, `scores/png`, `scores/svg` and `scores/eps` are writeable by the server
 * Make sure the user running PHP can write the LuaTeX font cache
   (`kpsewhich -var-value TEXMFVAR`, run as that user, gives its location).
   Otherwise LuaLaTeX can't load any font and the scores are rendered as empty staves.
 * Copy `include/config.sample.php` to `include/config.php` and set your database connection data in it
-* Import `gregobase_structure.sql` into your db
-* Add an item to your menu linking to`your_wordpress_install/scores.php` or access it directly
+* Import `gregobase_structure.sql` into your db, then create the other tables with `php deploy/migrate.php`
+* Create an administrator with `php deploy/adduser.php --login admin --email you@example.org --role admin`
+  (it prints the password)
 
 If you want to have a local copy of http://gregobase.selapa.net
 
 * Import `gregobase_online.sql` into your db (of course the user data aren't in that file so you won't see who made the changes)
 
 ### Updating
-`include/config.php` isn't versioned, so an installation made with `git clone` is updated with `git pull`.
+`include/config.php` isn't versioned, so an installation made with `git clone` is updated with `git pull`,
+followed by `php deploy/migrate.php` (new tables). `deploy/update.sh` does both.
 Installations made before `include/config.php` existed: move the four `define` of the database connection
 (and `GB_TEX_*`, if any) from `include/db.php` to `include/config.php` before updating.
+
+### Accounts
+Accounts are in the table `gregobase_users` (`include/auth.php`). Until December 2026 GregoBase used WordPress
+for them: `deploy/migrate.php --wp-db <WordPress database>` copies once the accounts that contributed, with their ID
+and their password hash (checked in the WordPress format, then rehashed at the first login), and archives the blog
+posts and comments in `archive/wordpress.json` (`archive.php`). The text pages are Markdown files in `pages/`.
+
+New accounts are confirmed by e-mail; the forms are protected by a hidden field, a minimum delay, a small proof of
+work computed by the browser (`antibot.js`) and rate limits.
 
 ### Upgrading an existing database
 The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
@@ -62,7 +72,7 @@ including Lua code through `\directlua`, on the server. `chant_img.php` therefor
 * runs the TeX tools without shell escape, with kpathsea in paranoid mode for writing (`openout_any=p`)
   and in restricted mode for reading (`openin_any=r`: the paranoid mode stops luaotfload from loading its data files);
 * loads `include/tex_sandbox.lua` before any score content, which forbids running commands, loading native code
-  and reading or writing files of the site (`wp-config.php`...).
+  and reading or writing files of the site (`include/config.php`...).
 
 This is a defence in depth, not a perfect sandbox. In particular TeX's `\input` can still read files of the site by their
 absolute path: on a server with [bubblewrap](https://github.com/containers/bubblewrap)

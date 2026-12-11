@@ -1,0 +1,8 @@
+<!-- title: News -->
+**GregoBase** is a database of Gregorian chant scores, edited by its community: browse the [scores](scores.php), download them in GABC, PDF, PNG, SVG or EPS, and [participate](page.php?p=participate) by adding or proofreading scores. All transcriptions are in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+
+Discussions take place on the [GregoBase forum](https://gregobase.discourse.group), and the code is on [GitHub](https://github.com/gregorio-project/gregobase).
+
+### December 2026: a new home for accounts
+
+GregoBase no longer runs on WordPress. Accounts of contributors were kept with their password: just log in again. Registration is open again, with a confirmation by e-mail. The former blog posts and their comments are kept in the [archive](archive.php).

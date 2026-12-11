@@ -1,7 +1,7 @@
 html, body {
 	margin: 0px;
 	background: #fff;
-	background-image: url("wp-content/themes/gregobase/bg.png");
+	background-image: url("images/bg.png");
 	background-repeat: repeat-x;
 	background-position: top;
 	color: #000;
@@ -99,7 +99,7 @@ code {
 	top: 0px;
 	width: 190px;
 	height: 150px;
-	background-image: url("wp-content/themes/gregobase/monks.png");
+	background-image: url("images/monks.png");
 	background-repeat: no-repeat;
 	background-position: right;
 	left: 50%;
@@ -488,4 +488,66 @@ ul.sf-menu li li li.sfHover ul {
 #notices .site-notice {
 	background: #ffd;
 	border-top: 1px solid #c80;
+}
+
+/* Text pages (pages/*.md), archive and account forms */
+.page {
+	max-width: 46em;
+	padding-bottom: 2em;
+}
+.page code {
+	display: inline;
+}
+.page pre code {
+	display: block;
+	padding: .5em;
+	overflow: auto;
+}
+.page img {
+	max-width: 100%;
+	height: auto;
+}
+.page ul {
+	margin-bottom: 1em;
+}
+.archive-note, .archive-link {
+	color: #666;
+	font-style: italic;
+}
+ul.comments {
+	list-style: none;
+	padding-left: 0;
+}
+ul.comments ul.comments {
+	padding-left: 2em;
+	border-left: 1px solid #e6e6e6;
+}
+ul.comments li {
+	margin-top: 1em;
+}
+.comment-meta {
+	margin-bottom: 0;
+}
+.comment-text p {
+	margin: .3em 0;
+}
+.account-form input[type="text"], .account-form input[type="email"], .account-form input[type="password"] {
+	width: 20em;
+	max-width: 100%;
+}
+.form-errors {
+	color: #a00;
+	border-left: 3px solid #c00;
+	padding-left: 1em;
+}
+.form-message {
+	border-left: 3px solid #393;
+	padding-left: 1em;
+}
+.hp-field {
+	position: absolute;
+	left: -10000px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
 }

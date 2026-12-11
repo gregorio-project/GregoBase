@@ -20,3 +20,11 @@ define('DATABASE', '');      // The database name.
 // define('GB_READONLY', true);                  // see include/readonly.php
 // define('GREGORIO_CURRENT_VERSION', '6.2.0');  // see include/gregorio.php
 // define('GB_SITE_NOTICE', 'This is a test instance.'); // banner on every page
+
+// Accounts (include/auth.php)
+// define('GB_MAIL_FROM', 'noreply@example.org');   // sender of the registration and password e-mails
+// define('GB_CONTACT_EMAIL', 'contact@example.org'); // shown in the privacy policy (default: the forum)
+// define('GB_REGISTRATION', false);                 // close the registrations
+// define('GB_BASE_URL', 'https://gregobase.example.org/'); // for the links in e-mails (default: from the request)
+// define('GB_SESSION_PATH', '/path/to/sessions');   // default: $HOME/sessions if it exists
+// define('GB_DEBUG', true);                         // show SQL errors on the page
