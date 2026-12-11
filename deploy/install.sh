@@ -285,6 +285,15 @@ if [ -d /etc/apparmor.d ] && [ -f /etc/apparmor.d/gs ]; then
 	grep -qxF "$RULE" /etc/apparmor.d/local/gs || echo "$RULE" >> /etc/apparmor.d/local/gs
 	apparmor_parser -r /etc/apparmor.d/gs 2>/dev/null || echo "(apparmor_parser failed: reload it by hand)"
 fi
+# msmtp (e-mails, see deploy/README.md) may only read ~/.msmtprc under /home: allow the site's one
+for prof in msmtp usr.bin.msmtp; do
+	[ -f "/etc/apparmor.d/$prof" ] || continue
+	log "AppArmor: msmtp may read $HOME_DIR/.msmtprc"
+	RULE="owner $HOME_DIR/.msmtprc r,"
+	touch "/etc/apparmor.d/local/$prof"
+	grep -qxF "$RULE" "/etc/apparmor.d/local/$prof" || echo "$RULE" >> "/etc/apparmor.d/local/$prof"
+	apparmor_parser -r "/etc/apparmor.d/$prof" 2>/dev/null || echo "(apparmor_parser failed: reload it by hand)"
+done
 
 # ---------------------------------------------------------------- Apache
 log "Apache vhost $DOMAIN"

@@ -57,8 +57,16 @@ reset a password (logging in still works). The simplest setup is `msmtp-mta`, wh
     user ...
     password ...
 
-The sender's domain needs SPF and DKIM records for the provider, or the messages end up in spam folders.
-Test with `echo test | sudo -u gregobase sendmail -f noreply@gregobase.net you@example.org`.
+With Gmail (a Gmail account dedicated to the site): `host smtp.gmail.com`, `port 587`, `user` and `from` = the
+address, `password` = an app password (https://myaccount.google.com/apppasswords, needs 2-Step Verification).
+With another domain, the sender's domain needs SPF and DKIM records for the provider, or the messages end up in spam.
+
+Ubuntu confines msmtp with AppArmor, whose profile only lets it read `~/.msmtprc` under `/home`: `install.sh` allows
+the site's file (`owner /srv/www/<site>/.msmtprc r,` in `/etc/apparmor.d/local/msmtp`; reload with
+`sudo apparmor_parser -r /etc/apparmor.d/msmtp`). Otherwise sendmail says "no configuration file available" and
+`sudo journalctl -k | grep DENIED` shows the refusal.
+Test with `echo test | sudo -u gregobase -H sendmail -f noreply@gregobase.net you@example.org`
+(errors: `sudo journalctl -t msmtp`).
 
 ## Leaving WordPress (December 2026)
 
