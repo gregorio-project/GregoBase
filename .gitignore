@@ -1,3 +1,4 @@
 READONLY
 include/config.php
 archive/
+scores/software_versions.md

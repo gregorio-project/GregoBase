@@ -8,7 +8,8 @@
 # the rendered scores and the archive of the former site aren't versioned and are kept.
 # After the update, deploy/migrate.php brings the database up to date.
 #
-# Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it:
+# Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it
+# (run this new version of the script, not the one of the installed code, see deploy/README.md):
 # the WordPress files are moved to /srv/www/<site>/wordpress-retired (wp-content/uploads stays in place),
 # the contributors' accounts are copied from the WordPress database (which is kept, not modified) and
 # the blog is archived. To go back: restore these files and deploy the previous commit.
@@ -40,13 +41,18 @@ if [ -f "$PUBLIC/wp-includes/version.php" ] && git_site cat-file -e "$NEW:includ
 		WP_PREFIX=$(sed -n "s/^[[:space:]]*\$table_prefix[[:space:]]*=[[:space:]]*['\"]\([A-Za-z0-9_]*\)['\"].*/\1/p" "$PUBLIC/wp-config.php" | head -1)
 	fi
 	install -d -o "$SITE" -g "$SITE" -m 750 "$RETIRED" "$RETIRED/wp-content"
+	retire() { # file or directory, destination directory (an interrupted run can be run again)
+		[ -e "$1" ] || return 0
+		if [ -e "$2/$(basename "$1")" ]; then echo "NOTE: $2/$(basename "$1") already exists, $1 left in place"; return 0; fi
+		mv "$1" "$2/"
+	}
 	shopt -s nullglob
 	for f in "$PUBLIC"/wp-*.php "$PUBLIC"/index.php "$PUBLIC"/xmlrpc.php "$PUBLIC"/license.txt "$PUBLIC"/readme.html \
 			"$PUBLIC"/wp-admin "$PUBLIC"/wp-includes; do
-		mv "$f" "$RETIRED/"
+		retire "$f" "$RETIRED"
 	done
 	for f in "$PUBLIC"/wp-content/*; do
-		[ "$(basename "$f")" = uploads ] || mv "$f" "$RETIRED/wp-content/"
+		[ "$(basename "$f")" = uploads ] || retire "$f" "$RETIRED/wp-content"
 	done
 	shopt -u nullglob
 	echo "WP_PREFIX=${WP_PREFIX:-wp_}" > "$RETIRED/wordpress.env"
@@ -73,4 +79,9 @@ if [ -f "$PUBLIC/deploy/migrate.php" ]; then
 	[ -d "$PUBLIC/archive" ] && chown -R "$SITE:$SITE" "$PUBLIC/archive"
 	grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
 		|| echo "NOTE: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent (deploy/README.md)"
+fi
+
+# The copy run by the timer follows the versioned script
+if [ -f /usr/local/sbin/gregobase-update ] && ! cmp -s "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update; then
+	install -m 755 "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update
 fi

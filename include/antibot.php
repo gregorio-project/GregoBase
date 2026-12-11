@@ -9,7 +9,7 @@
  * Rate limits per IP address and per e-mail address come on top (gb_throttled()).
  */
 
-const GB_POW_BITS = 16;
+const GB_POW_BITS = 18;
 const GB_FORM_MIN_SECONDS = 3;
 
 function antibot_fields($form) {
