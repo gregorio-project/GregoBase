@@ -48,16 +48,18 @@ $menu_options = array('container_class' => 'menu',
                       'menu_class' => 'sf-menu',
                       'items_wrap' => '<ul class="sf-menu">%3$s'.$pleasefix.'</ul>');
 wp_nav_menu($menu_options);
+// Notices (read-only mode, test instance banner) in a bar at the bottom of the window: #content and
+// the score and info columns are positioned absolutely, so a notice inside them would cover the score
+$notices = array_filter(array(readonly_notice(),
+	defined('GB_SITE_NOTICE') && GB_SITE_NOTICE > '' // e.g. define('GB_SITE_NOTICE', '...'); in include/config.php
+		? '<p class="site-notice">'.htmlspecialchars(GB_SITE_NOTICE)."</p>\n" : ''));
+$notices_bar = $notices ? '<div id="notices" style="height:'.(3*count($notices)).'em;">'.implode('', $notices)."</div>\n"
+	.'<style type="text/css">#content { bottom: '.(3*count($notices))."em; }</style>\n" : '';
 echo <<<HEADER3
 </div><!-- #access -->
 </div>
 <div id="header_overlay"></div>
-
+$notices_bar
 <div id="content">
 HEADER3;
-echo readonly_notice();
-// Banner of a test instance, for example (define('GB_SITE_NOTICE', '...'); in include/config.php)
-if(defined('GB_SITE_NOTICE') && GB_SITE_NOTICE > '') {
-	echo '<p class="site-notice" style="border:1px solid #c80;background:#ffd;padding:.5em 1em;">'.htmlspecialchars(GB_SITE_NOTICE)."</p>\n";
-}
 ?>

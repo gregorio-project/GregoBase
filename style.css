@@ -460,3 +460,32 @@ ul.sf-menu li li li.sfHover ul {
     float: right;
     margin-right: 20px;
 }
+
+/* Read-only mode and test instance notices (include/header.php) */
+#notices {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 10;
+	overflow: auto;
+}
+#notices p {
+	box-sizing: border-box;
+	height: 3em;
+	margin: 0;
+	padding: .3em 1em;
+	overflow: auto;
+	text-align: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+#notices .readonly-notice {
+	background: #fee;
+	border-top: 1px solid #c00;
+}
+#notices .site-notice {
+	background: #ffd;
+	border-top: 1px solid #c80;
+}
