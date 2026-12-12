@@ -45,23 +45,23 @@ function gb_render_page($name) {
 
 // Markdown list of the programs used for rendering, refreshed once a day
 function gb_software_versions() {
-	$cache = dirname(__DIR__).'/scores/software_versions.md';
+	$cache = dirname(__DIR__).'/scores/software.md';
 	if(is_readable($cache) && filemtime($cache) > time() - 86400) return file_get_contents($cache);
+	require_once(__DIR__.'/gregorio.php');
+	$list = gregorio_current_version() > '' ? '* Gregorio '.gregorio_current_version()."\n" : '';
+	// command => array(pattern of its output, format of the line)
 	$cmds = array(
-		'gregorio --version' => '/^(gregorio\s.*)$/mi',
-		'luatex --version' => '/^(LuaTeX.*)$/m',
-		'gs --version' => '/^(\S+)$/m',
-		'pdfcrop --version' => '/^(PDFCROP.*)$/m',
-		'mutool -v' => '/(mutool version \S+)/',
+		'luatex --version' => array('/(LuaTeX, Version \S+)(?: \((TeX Live [^)]*)\))?/', '%1$s (%2$s)'),
+		'gs --version' => array('/^(\d\S*)/m', 'Ghostscript %1$s'),
+		'pdfcrop --version' => array('/pdfcrop (\S+) v(\S+)/i', 'PDFCROP %2$s (%1$s)'),
+		'mutool -v' => array('/mutool version (\S+)/', 'mutool %1$s'),
 	);
-	$list = '';
-	foreach($cmds as $cmd => $re) {
+	foreach($cmds as $cmd => $c) {
 		$out = array();
-		@exec($cmd.' 2>&1 < /dev/null', $out, $status);
-		if(preg_match($re, implode("\n", $out), $m)) {
-			$v = trim($m[1]);
-			if($cmd === 'gs --version') $v = 'Ghostscript '.$v;
-			$list .= '* '.$v."\n";
+		@exec($cmd.' 2>&1 < /dev/null', $out);
+		if(preg_match($c[0], implode("\n", $out), $m)) {
+			$line = vsprintf($c[1], array_pad(array_slice($m, 1), 2, ''));
+			$list .= '* '.str_replace(' ()', '', $line)."\n";
 		}
 	}
 	if($list === '') $list = "* (unknown)\n";
