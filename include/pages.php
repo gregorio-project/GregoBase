@@ -7,7 +7,7 @@
 
 require_once(__DIR__.'/vendor/Parsedown.php');
 
-// Name in the URL => former WordPress page ID (?page_id=), for redirections and archived comments
+// Name in the URL => former WordPress page ID (?page_id=), for the redirections
 const GB_PAGES = array(
 	'participate' => 18,
 	'todo' => 5,
@@ -67,28 +67,6 @@ function gb_software_versions() {
 	if($list === '') $list = "* (unknown)\n";
 	@file_put_contents($cache, $list);
 	return $list;
-}
-
-// ---------------------------------------------------------------- archive of the former WordPress site
-
-/*
- * deploy/wp-archive.php writes archive/wordpress.json from the WordPress database when WordPress is
- * removed: the blog posts and the comments of the posts and pages (only approved comments, without
- * e-mail or IP addresses).
- */
-function gb_wp_archive() {
-	static $archive = null;
-	if($archive === null) {
-		$f = dirname(__DIR__).'/archive/wordpress.json';
-		$archive = is_readable($f) ? json_decode(file_get_contents($f), true) : null;
-		if(!is_array($archive)) $archive = array('posts' => array(), 'pages' => array());
-	}
-	return $archive;
-}
-
-function gb_format_date($datetime) {
-	$t = strtotime($datetime.' UTC');
-	return $t ? gmdate('F j, Y', $t) : h($datetime);
 }
 
 ?>

@@ -5,14 +5,13 @@
 #
 # The branch is BRANCH= in /srv/www/<site>/.gregobase-install: change it there to test another branch,
 # e.g. the branch of a pull request. Local changes to versioned files are discarded; include/config.php,
-# the rendered scores and the archive of the former site aren't versioned and are kept.
+# and the rendered scores aren't versioned and are kept.
 # After the update, deploy/migrate.php brings the database up to date.
 #
 # Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it
 # (run this new version of the script, not the one of the installed code, see deploy/README.md):
 # the WordPress files are moved to /srv/www/<site>/wordpress-retired (with wp-content: the Summary of GABC is now in docs/),
-# the contributors' accounts are copied from the WordPress database (which is kept, not modified) and
-# the blog is archived. To go back: restore these files and deploy the previous commit.
+# and the contributors' accounts are copied from the WordPress database (which is kept, not modified). To go back: restore these files and deploy the previous commit.
 set -euo pipefail
 
 SITE=${1:?usage: update.sh <site>}
@@ -77,7 +76,6 @@ if [ -f "$PUBLIC/deploy/migrate.php" ]; then
 		[ "$TEST" = 1 ] && ARGS+=(--all-accounts)
 	fi
 	php "$PUBLIC/deploy/migrate.php" "${ARGS[@]}"
-	[ -d "$PUBLIC/archive" ] && chown -R "$SITE:$SITE" "$PUBLIC/archive"
 	grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
 		|| echo "NOTE: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent (deploy/README.md)"
 fi

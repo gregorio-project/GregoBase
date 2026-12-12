@@ -15,13 +15,6 @@ if(!$page) {
 list($title, $html) = $page;
 include('include/header.php');
 echo '<div class="page">'."\n<h2>".h($title)."</h2>\n".$html."\n";
-// Comments left on the page when it was on WordPress
-$archive = gb_wp_archive();
-$wp_id = GB_PAGES[$name];
-if($wp_id && !empty($archive['pages'][$wp_id]['comments'])) {
-	$n = count($archive['pages'][$wp_id]['comments']);
-	echo '<p class="archive-link"><a href="archive.php?page='.$wp_id.'">'.$n.' comment'.($n > 1 ? 's' : '').' from the former site</a></p>'."\n";
-}
 echo "</div>\n";
 include('include/footer.php');
 ?>

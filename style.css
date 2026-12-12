@@ -490,7 +490,7 @@ ul.sf-menu li li li.sfHover ul {
 	border-top: 1px solid #c80;
 }
 
-/* Text pages (pages/*.md), archive and account forms */
+/* Text pages (pages/*.md) and account forms */
 .page {
 	max-width: 46em;
 	padding-bottom: 2em;
@@ -509,27 +509,6 @@ ul.sf-menu li li li.sfHover ul {
 }
 .page ul {
 	margin-bottom: 1em;
-}
-.archive-note, .archive-link {
-	color: #666;
-	font-style: italic;
-}
-ul.comments {
-	list-style: none;
-	padding-left: 0;
-}
-ul.comments ul.comments {
-	padding-left: 2em;
-	border-left: 1px solid #e6e6e6;
-}
-ul.comments li {
-	margin-top: 1em;
-}
-.comment-meta {
-	margin-bottom: 0;
-}
-.comment-text p {
-	margin: .3em 0;
 }
 .account-form input[type="text"], .account-form input[type="email"], .account-form input[type="password"] {
 	width: 20em;

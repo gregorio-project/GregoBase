@@ -40,7 +40,7 @@ $here = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: 'inde
 $here_page = $here == 'page.php' ? (string)($_GET['p'] ?? '') : '';
 $back = urlencode(gb_current_path());
 $menu = array(
-	array('Scores', 'scores.php', !in_array($here, array('index.php', 'archive.php', 'page.php', 'pleasefix.php', 'login.php', 'register.php', 'lostpassword.php', 'account.php'))),
+	array('Scores', 'scores.php', !in_array($here, array('index.php', 'page.php', 'pleasefix.php', 'login.php', 'register.php', 'lostpassword.php', 'account.php'))),
 	array('Participate', 'page.php?p=participate', $here_page == 'participate'),
 	array('Todo', 'page.php?p=todo', $here_page == 'todo'),
 	array('About', 'page.php?p=about', $here_page == 'about'),

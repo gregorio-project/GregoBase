@@ -8,7 +8,6 @@
  * 2. Once, when gregobase_users is empty and --wp-db is given: copies the accounts from WordPress.
  *    Only the accounts that contributed (history, proofreading, "Please fix") and the administrators,
  *    or all of them with --all-accounts (test instance). IDs and password hashes are kept.
- * 3. Once, with --wp-db: writes archive/wordpress.json (blog posts and comments, deploy/wp-archive.php).
  *
  * --root connects as the MariaDB root user through the Unix socket (sudo), which can read the
  * WordPress database even if the account of include/config.php can't.
@@ -60,7 +59,7 @@ function done($name) {
 	return (bool)$stmt->get_result()->fetch_row();
 }
 
-if(empty($opts['wp-db']) || (done('wp-accounts') && done('wp-archive'))) exit(0);
+if(empty($opts['wp-db']) || done('wp-accounts')) exit(0);
 $wpdb = $opts['wp-db'];
 $p = $opts['wp-prefix'] ?? 'wp_';
 if(!preg_match('/^\w+$/', $wpdb) || !preg_match('/^\w*$/', $p)) { fwrite(STDERR, "invalid --wp-db or --wp-prefix\n"); exit(2); }
@@ -117,17 +116,4 @@ if(!done('wp-accounts')) {
 	mark('wp-accounts');
 }
 
-// ---------------------------------------------------------------- 3. archive of the blog
-if(!done('wp-archive')) {
-	require(__DIR__.'/wp-archive.php');
-	$file = $root.'/archive/wordpress.json';
-	$a = wp_archive($db, $wp);
-	if(!is_dir(dirname($file))) mkdir(dirname($file), 0755);
-	file_put_contents($file, json_encode($a, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-	chmod($file, 0644);
-	$nc = 0;
-	foreach(array_merge($a['posts'], $a['pages']) as $x) $nc += count($x['comments']);
-	say('archive: '.count($a['posts']).' posts, '.count($a['pages'])." pages, $nc comments in archive/wordpress.json");
-	mark('wp-archive');
-}
 ?>

@@ -378,7 +378,6 @@ MIGRATE=(--root)
 [ -n "$DB_WP" ] && MIGRATE+=(--wp-db "$DB_WP")
 [ -n "$DB_WP" ] && [ $TEST = 1 ] && MIGRATE+=(--all-accounts)
 php "$PUBLIC/deploy/migrate.php" "${MIGRATE[@]}"
-[ -d "$PUBLIC/archive" ] && chown -R "$SITE:$SITE" "$PUBLIC/archive"
 ACCOUNTS=$HOME_DIR/accounts.txt
 USERS=$(mariadb -N -e "SELECT COUNT(*) FROM \`$DB\`.gregobase_users")
 if [ "$USERS" = 0 ]; then

@@ -45,8 +45,7 @@ Installations made before `include/config.php` existed: move the four `define` o
 ### Accounts
 Accounts are in the table `gregobase_users` (`include/auth.php`). Until December 2026 GregoBase used WordPress
 for them: `deploy/migrate.php --wp-db <WordPress database>` copies once the accounts that contributed, with their ID
-and their password hash (checked in the WordPress format, then rehashed at the first login), and archives the blog
-posts and comments in `archive/wordpress.json` (`archive.php`). The text pages are Markdown files in `pages/`.
+and their password hash (checked in the WordPress format, then rehashed at the first login). The text pages are Markdown files in `pages/`.
 
 New accounts are confirmed by e-mail; the forms are protected by a hidden field, a minimum delay, a small proof of
 work computed by the browser (`antibot.js`) and rate limits.

@@ -77,9 +77,10 @@ version without it, on a site that still has WordPress:
    (the only file of `wp-content/uploads` still in use, the Summary of GABC, is now in `docs/`);
 2. updates the code, creates the new tables, and copies from the WordPress database (`DB_WP=` in `.gregobase-install`)
    the accounts that contributed (history, proofreading, "Please fix") and the administrators, with their ID and
-   password hash: everybody logs in again once, with the same password. On a test instance all accounts are copied;
-3. writes the blog posts and the approved comments (names, dates and texts only) to `archive/wordpress.json`,
-   shown by `archive.php`. Old addresses (`?page_id=`, `?p=`, `wp-login.php`, feeds) are redirected.
+   password hash: everybody logs in again once, with the same password. On a test instance all accounts are copied.
+
+The blog posts and comments are not kept (they stay in the WordPress database while it exists). Old addresses
+(`?page_id=`, `wp-login.php`, feeds) are redirected; blog posts (`?p=`) lead to the home page.
 
 The WordPress database is not modified. Keep it (and the nightly dumps of it) three months, in case something has to
 be taken back. To go back meanwhile: move the files of `wordpress-retired` back into `public/` and deploy the previous
@@ -118,8 +119,8 @@ that can only use SFTP. Then:
     sudo gregobase-backup gregobase check       # reads 5% of the data: run it now and then
 
 A backup contains the SQL dumps of the database (and of the former WordPress database while it exists, in
-`/var/backups/gregobase/<site>`), the whole site directory (code, `include/config.php`, rendered scores, archive of
-the former site) and the Apache, PHP and AppArmor settings.
+`/var/backups/gregobase/<site>`), the whole site directory (code, `include/config.php`, rendered
+scores) and the Apache, PHP and AppArmor settings.
 Kept: 14 daily, 8 weekly and 12 monthly snapshots. A failed backup leaves the unit failed:
 `systemctl status gregobase-backup@gregobase`, `journalctl -u gregobase-backup@gregobase`.
 

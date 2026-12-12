@@ -5,4 +5,4 @@ Discussions take place on the [GregoBase forum](https://gregobase.discourse.grou
 
 ### December 2026: a new home for accounts
 
-GregoBase no longer runs on WordPress. Accounts of contributors were kept with their password: just log in again. Registration is open again, with a confirmation by e-mail. The former blog posts and their comments are kept in the [archive](archive.php).
+GregoBase no longer runs on WordPress. Accounts of contributors were kept with their password: just log in again. Registration is open again, with a confirmation by e-mail. The former blog and its comments are closed: questions, requests for new sources and discussions are welcome on the [forum](https://gregobase.discourse.group).
