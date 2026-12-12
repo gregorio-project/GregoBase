@@ -5,7 +5,7 @@ In order to participate, you need to [register](register.php) or [log in](login.
 
 **What can I do?**
 
-* [Proofcheck](pleasecheck.php). If there are no mistakes in a score, click the button “Proofread by Me”. If you spot some, edit the score and fix them or ask somebody to fix it for you. All changes can be undone so don’t be afraid of making mistakes, they all can be fixed losslessly.
+* Proofread. If there are no mistakes in a score, click the button “Proofread by Me”. If you spot some, edit the score and fix them or ask somebody to fix it for you. All changes can be undone so don’t be afraid of making mistakes, they all can be fixed losslessly.
 * [Add scores](chant_edit.php). If you don’t know where to start, just go through the sources with images and start encoding.
 
 **Description of the fields**

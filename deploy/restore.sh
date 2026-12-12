@@ -6,7 +6,7 @@
 # The backed-up site defaults to the site restored into; give it to restore the latest backup of another
 # site name, e.g. the backup of gregobase into a new installation named gregobase-new.
 #
-# Restores the databases, the rendered scores, the archive of the former site, wp-content/uploads and the
+# Restores the databases, the rendered scores, the archive of the former site and the
 # other unversioned files. include/config.php of the new installation is kept (it holds its database
 # password); sessions aren't restored, so everyone logs in again.
 # Refused on a test instance: real accounts must never end up there.

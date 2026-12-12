@@ -10,7 +10,7 @@
 #
 # Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it
 # (run this new version of the script, not the one of the installed code, see deploy/README.md):
-# the WordPress files are moved to /srv/www/<site>/wordpress-retired (wp-content/uploads stays in place),
+# the WordPress files are moved to /srv/www/<site>/wordpress-retired (with wp-content: the Summary of GABC is now in docs/),
 # the contributors' accounts are copied from the WordPress database (which is kept, not modified) and
 # the blog is archived. To go back: restore these files and deploy the previous commit.
 set -euo pipefail
@@ -52,8 +52,9 @@ if [ -f "$PUBLIC/wp-includes/version.php" ] && git_site cat-file -e "$NEW:includ
 		retire "$f" "$RETIRED"
 	done
 	for f in "$PUBLIC"/wp-content/*; do
-		[ "$(basename "$f")" = uploads ] || retire "$f" "$RETIRED/wp-content"
+		retire "$f" "$RETIRED/wp-content"
 	done
+	rmdir "$PUBLIC/wp-content" 2>/dev/null || true
 	shopt -u nullglob
 	echo "WP_PREFIX=${WP_PREFIX:-wp_}" > "$RETIRED/wordpress.env"
 	if [ -f "$PUBLIC/.htaccess" ] && grep -q "BEGIN WordPress" "$PUBLIC/.htaccess"; then

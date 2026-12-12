@@ -73,8 +73,8 @@ Test with `echo test | sudo -u gregobase -H sendmail -f noreply@gregobase.net yo
 Until phase 1 of the modernisation, accounts, the menu pages and a blog were in WordPress. The first `update.sh` to a
 version without it, on a site that still has WordPress:
 
-1. moves the WordPress files to `/srv/www/<site>/wordpress-retired` (`wp-content/uploads` stays in place: the
-   pages link to files there), with its `wp-config.php`;
+1. moves the WordPress files to `/srv/www/<site>/wordpress-retired`, `wp-content` and `wp-config.php` included
+   (the only file of `wp-content/uploads` still in use, the Summary of GABC, is now in `docs/`);
 2. updates the code, creates the new tables, and copies from the WordPress database (`DB_WP=` in `.gregobase-install`)
    the accounts that contributed (history, proofreading, "Please fix") and the administrators, with their ID and
    password hash: everybody logs in again once, with the same password. On a test instance all accounts are copied;
@@ -119,7 +119,7 @@ that can only use SFTP. Then:
 
 A backup contains the SQL dumps of the database (and of the former WordPress database while it exists, in
 `/var/backups/gregobase/<site>`), the whole site directory (code, `include/config.php`, rendered scores, archive of
-the former site, `wp-content/uploads`) and the Apache, PHP and AppArmor settings.
+the former site) and the Apache, PHP and AppArmor settings.
 Kept: 14 daily, 8 weekly and 12 monthly snapshots. A failed backup leaves the unit failed:
 `systemctl status gregobase-backup@gregobase`, `journalctl -u gregobase-backup@gregobase`.
 
