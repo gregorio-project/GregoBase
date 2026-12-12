@@ -58,3 +58,17 @@ jobs:
           $M structure < gregobase_structure.sql
           $M online < gregobase_online.sql
           $M -N -e 'SELECT COUNT(*) FROM online.gregobase_chants'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mysqli, mbstring
+          coverage: none
+      - name: deploy/migrate.php on both, then deploy/adduser.php
+        run: |
+          for db in structure online; do
+            printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', '%s');\n" $db > include/config.php
+            php deploy/migrate.php
+            php deploy/migrate.php
+            php deploy/adduser.php --login admin --email admin@example.org --role admin
+          done
+          rm include/config.php

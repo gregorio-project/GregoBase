@@ -1,10 +1,10 @@
 <?php
 
-// SQL errors: details in the server's error log (or on the page with WP_DEBUG), not shown to visitors
+// SQL errors: details in the server's error log (or on the page with GB_DEBUG), not shown to visitors
 function sql_error($sql) {
 	global $mysqli;
 	error_log('GregoBase SQL error: '.$mysqli->error.' in: '.$sql);
-	if(defined('WP_DEBUG') && WP_DEBUG) {
+	if(defined('GB_DEBUG') && GB_DEBUG) {
 		die('Erreur SQL !<br />'.htmlspecialchars($sql).'<br />'.htmlspecialchars($mysqli->error));
 	}
 	if(!headers_sent()) http_response_code(500);
@@ -45,15 +45,9 @@ function db($s) {
 	return $db_prefix.$s;
 }
 
-require_once('./wp-blog-header.php');
 require_once(__DIR__.'/functions.php');
-$current_user = wp_get_current_user();
-$logged_in = is_user_logged_in();
-
-// Display name of a WordPress user (HTML-escaped), or '' if the account doesn't exist (anymore)
-function user_display_name($id) {
-	$user_info = get_userdata($id);
-	return $user_info ? esc_html($user_info->display_name) : '';
-}
+require_once(__DIR__.'/auth.php');
+$current_user = gb_load_current_user();
+$logged_in = $current_user->ID > 0;
 
 ?>

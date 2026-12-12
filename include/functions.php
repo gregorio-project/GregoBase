@@ -15,15 +15,6 @@ function safe_remarks($s) {
 	return nl2br($s);
 }
 
-// Protection against cross-site request forgery for the forms that change data
-function csrf_field($action) {
-	return '<input type="hidden" name="gb_nonce" value="'.h(wp_create_nonce('gregobase-'.$action)).'" />';
-}
-
-function csrf_check($post, $action) {
-	return isset($post['gb_nonce']) && wp_verify_nonce($post['gb_nonce'], 'gregobase-'.$action);
-}
-
 // Fields of the edit form that can only take a few values
 function validate_chant_fields($post) {
 	global $txt;

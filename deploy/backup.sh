@@ -52,7 +52,7 @@ for env in "${REPOS[@]}"; do
 			check) restic check --read-data-subset=5% ;;
 			backup)
 				restic backup --quiet --tag "$SITE" --host "$(hostname -f)" \
-					--exclude "$HOME_DIR/tmp" --exclude "$HOME_DIR/.texlive*" --exclude "$HOME_DIR/.cache" \
+					--exclude "$HOME_DIR/tmp" --exclude "$HOME_DIR/sessions" --exclude "$HOME_DIR/.texlive*" --exclude "$HOME_DIR/.cache" \
 					"$HOME_DIR" "$DUMPS" \
 					/etc/apache2/sites-available /etc/php /etc/apparmor.d/local /etc/gregobase-backup/repos \
 				&& restic forget --quiet --tag "$SITE" --group-by host,tags \

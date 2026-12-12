@@ -1,0 +1,141 @@
+% !TeX document-id = {d2041954-f30f-4352-9241-8b4201587098}
+% !TEX TS-program = LuaLaTeX+se
+% !TEX encoding = UTF-8
+
+\documentclass[12pt]{article}
+\usepackage{graphicx}
+\usepackage[a4paper,margin=1.2cm]{geometry}
+\usepackage{multicol}
+\usepackage{fontspec}
+\usepackage{gregoriotex}
+\pagestyle{empty}
+\setmainfont{Libertinus Serif}
+\gresetgregoriofont{greciliae}
+
+\def\subtitle#1{\noindent\begin{large}\textsc{#1}\end{large}}
+
+\begin{document}
+
+\begin{center}\begin{huge}\textsc{Summary of GABC}\end{huge}\end{center}
+\vspace{4pt}
+
+\setlength{\columnsep}{1cm}
+\begin{multicols}{2}
+
+\gresetlinecolor{gregoriocolor}
+\gresetclef{invisible}
+\gresetbolshifts{disable}
+\greseteolshifts{disable}
+\gresetinitiallines{0}
+\greseteolcustos{manual}
+\gresetbracerendering{font}
+\gresetlyriccentering{syllable}
+\grechangedim{maxbaroffsettextleft}{0pt}{fixed}
+\grechangedim{maxbaroffsettextright}{0pt}{fixed}
+
+\subtitle{Pitches}\\
+\vspace{-63pt}\\
+
+\gabcsnippet{<v>\hspace*{3.5mm}</v>{a}(a) b(b) c(c) d(d) e(e) f(f) g(g) h(h) i(i) j(j) k(k) l(l) m(m //z)}
+
+
+\vspace{12pt}
+\subtitle{One-note neumes}\\
+\vspace{-45pt}\\
+
+\grechangedim{baselineskip}{20mm}{fixed}
+\gabcsnippet{<v>\hspace*{3.5mm}</v>{g}(g) {g<v>\textasciitilde</v>}(g~) {G}(G) {G<v>\textasciitilde</v>}(G~) {g<}(g<) {g>}(g>) {G>}(G>) {gs}(gs) {gs<}(gs<) {gV}(gV) {gv}(gv) {gw}(gw) {go}(go //z) <v>\hspace*{2mm}</v>{go<v>\textasciitilde</v>}(go~) {gr}(gr) {Gr}(Gr) {G<r}(G<r) {gR}(gR) {gr0}(gr0) G0(G0) G2(G2) G1(G1) go0(go0) go1(go1) gO1(gO1 //z)}
+
+\vspace{12pt}
+
+\subtitle{Complex neumes}\\
+\vspace{-45pt}\\
+
+\gabcsnippet{<v>\hspace*{2.5mm}</v>{eg}(eg) {e@g}(e@g) {ge}(ge) {@ge}(@ge) {eg<v>\textasciitilde</v>}(eg~) {ge<v>\textasciitilde</v>}(ge~) -eg(-eg) e{w}g(ewg) e{W}g(eWg) {eq}g(eqgz) <v>\hspace*{2.5mm}</v>goe(goe) eog(eog) gOe(gOe) g{o}e<v>\textasciitilde</v>(goe~) {gv}v(gvv) {gs}ss(gsss) {gvF'}E<v>\textasciitilde</v>(gvF'E~) {g}eg(geg //) {@g}eg(@geg //z) {-eg}e(-ege) {ewge}>.(ewge>.) {geg}<v>\textasciitilde</v>(geg~) d{f}Oh(dfOh) d{f}h(dfh) {g}ege(gege) {} egeg( egeg //z)}
+
+\vspace{12pt}
+\subtitle{Grouping / Spacing}\\
+\vspace{-45pt}\\
+
+\gabcsnippet{<v>\hspace*{2.5mm}</v>{fg}h(fgh) {fg!h}(fg!h) {fghv}(fghv) {fg!hv}(fg!hv) {f/g}h(f/gh) {f//g}h(f//gh) {f }gh(f gh) FGH(FGH) HGF(HGF) (z)}
+
+\columnbreak
+\subtitle{Clefs}\\
+\vspace{-33pt}\\
+
+\gabcsnippet{( ) c1{ }(c1) c2{ }(c2) c3{ }(c3) c4{ }(c4) f3{ }(f3) f4{ }(f4) cb3{ }(cb3) cb4{ }(cb4) c2@c4{ }(c2@c4) ( z)}
+\gresetclef{invisible}
+
+\vspace{12pt}
+\subtitle{Separation bars}\\
+\vspace{-30pt}\\
+
+{\grechangedim{spacelinestext}{8mm}{fixed}
+\gabcsnippet{<v>\hspace*{3.5mm}</v>{,}(,) {;}(;) {:}(:) {::}(::) {,1}(,1) {,2}(,2) {,3}(,3) {,4}(,4) {,5}(,5) {,6}(,6) {;'}(;') {:?}(:?) {,_}(,_) {,0}(,0) {`}(`) {`0}(`0) <v>\^{}</v>(^) (z)}
+}
+\vspace{12pt}
+\subtitle{Alterations \& Accents}\\
+\vspace{-30pt}\\
+
+\gabcsnippet{ ( ) g{x}(gx) g{y}(gy) g#{}(g#) ( ) {gr1}(gr1) {gr2}(gr2) {gr3}(gr3) {gr4}(gr4) {gr5}(gr5) (z)}
+
+\vspace{16pt}
+\subtitle{Rhythmic signs}\\
+\vspace{-35pt}\\
+
+\gabcsnippet{<v>\hspace*{3.5mm}</v>{g.}(g.) {h.}(h.) gh..(gh..) hg..(hg..) {g'}(g') {h'}(h') {h'1}(h'1) {g_}(g_) {h_}(h_) {h_0}(h_0) (z) <v>\hspace*{2mm}</v>{Hg}__(Hg__) {H_}g_(H_g_) {H_2}g_(H_2g_) g_3(g_3) g_4(g_4) g_5(g_5) H_{40}2g_0(H_402g_0z)}
+
+\vspace{12pt}
+\subtitle{Miscellaneous}\\
+\vspace{-35pt}\\
+
+\gabcsnippet{<v>\hspace*{3.5mm}</v>{<v>\{e\}g</v>}({e}g) (//) g<v>+</v>(g+) <v>e[cs:Text]g</v>(e[cs:Text]g) <v>g[cs:Text]e</v>(g[cs:Text]e) <v>g[alt:Text]e</v>(g[alt:Text]ez)}
+
+\vspace{12pt}
+\subtitle{Braces}\\
+\vspace{-30pt}\\
+\gabcsnippet{hr<v>[</v>ob:{1};7mm<v>]</v> gf(hr[ob:1;7mm] gf)() <v>\hspace*{2mm}</v>{}ocb(hr[ocb:1;7mm] gf) () <v>\hspace*{3mm}</v>{} ub(hr[ub:1;7mm] gf)  ( ) hr<v>[</v>ocb{a}:1<v>\{]</v> gf<v>[</v>ocba:0<v>\}]</v>(hr[ocba:1{] gf[ocba:0}])}
+
+\end{multicols}
+
+\vspace{8pt}
+\begin{center}
+\subtitle{Special characters and text formatting}\\
+\vspace{-3pt}
+
+\begin{multicols}{2}
+\begin{tabular}{ | c | c | }
+\hline
+\texttt{<sp>V/</sp>}& \Vbar \\
+\texttt{<sp>R/</sp>} & \Rbar \\
+\texttt{<sp>A/</sp>} & \Abar \\
+\texttt{<sp>'oe</sp>} & \'\oe \\
+\texttt{<sp>'ae</sp>} & \'\ae \\
+\texttt{<sp>\textasciitilde</sp>} & \gretilde \\
+%\texttt{<sp>-</sp>} & \GreZeroHyph \\
+\texttt{*} & \GreStar \\
+\texttt{+} & \GreDagger \\
+\texttt{ <v>\textbackslash grecross</v>}& \grecross \\
+\texttt{ <v>\textbackslash grealtcross</v>}& \grealtcross \\
+\hline
+\end{tabular}
+
+\begin{tabular}{ | c | c | }
+\hline
+%\texttt{<sp>\%</sp>} &\% \\
+%\texttt{<sp>\textbackslash\textbackslash</sp>} &\textbackslash \\
+%\texttt{<sp>\&</sp>} &\& \\
+%\texttt{<sp>\#</sp>} &\# \\
+%\texttt{<sp>\_</sp>} &\_ \\
+\texttt{<b>bold</b>} & \textbf{bold} \\
+\texttt{<i>italic</i>} & \textit{italic} \\
+\texttt{<ul>underlined</ul>} & \underline{underlined} \\
+\texttt{<sc>SmallCaps</sc>} & \textsc{SmallCaps} \\
+\texttt{<tt>monospace</tt>} & \texttt{monospace} \\
+\texttt{<c>colored</c>} & \GreColored{colored} \\
+\hline
+\end{tabular}
+
+\end{multicols}
+\end{center}
+\end{document}
