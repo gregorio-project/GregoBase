@@ -33,8 +33,10 @@ function gb_cookie_options($lifetime = 0) {
 
 // Path of the site (/ or /gregobase/), for cookies and links in e-mails
 function gb_base_path() {
-	$dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-	return $dir.'/';
+	$dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+	// Scripts in a subdirectory of the site (api/) define GB_SUBDIR
+	if(defined('GB_SUBDIR')) $dir = str_replace('\\', '/', dirname($dir));
+	return rtrim($dir, '/').'/';
 }
 
 function gb_base_url() {

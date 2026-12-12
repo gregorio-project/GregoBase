@@ -6,7 +6,8 @@
 # The branch is BRANCH= in /srv/www/<site>/.gregobase-install: change it there to test another branch,
 # e.g. the branch of a pull request. Local changes to versioned files are discarded; include/config.php,
 # and the rendered scores aren't versioned and are kept.
-# After the update, deploy/migrate.php brings the database up to date.
+# After the update, deploy/migrate.php brings the database up to date, and the nightly export of the
+# open data (deploy/export.php, gregobase-export@<site>.timer) is set up if it isn't there yet.
 #
 # Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it
 # (run this new version of the script, not the one of the installed code, see deploy/README.md):
@@ -23,12 +24,22 @@ TEST=0
 # shellcheck source=/dev/null
 . "$HOME_DIR/.gregobase-install"
 git_site() { sudo -u "$SITE" -H git -C "$PUBLIC" "$@"; }
+# Nightly export of the open data (phase 2), set up once by deploy/install.sh --export-only.
+# Also checked when there is nothing to update: the first update to a version that has it may be
+# run by the former copy of this script.
+ensure_export() {
+	if [ -f "$PUBLIC/deploy/export.php" ] && [ -d /run/systemd/system ] \
+			&& ! systemctl -q is-enabled "gregobase-export@$SITE.timer" 2>/dev/null; then
+		bash "$PUBLIC/deploy/install.sh" --site "$SITE" --domain "$DOMAIN" --export-only
+	fi
+}
 
 git_site fetch --quiet --prune origin
 NEW=$(git_site rev-parse --verify --quiet "origin/$BRANCH") || { echo "No branch $BRANCH on origin" >&2; exit 1; }
 OLD=$(git_site rev-parse HEAD)
 CURRENT=$(git_site rev-parse --abbrev-ref HEAD)
 if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
+	ensure_export
 	exit 0
 fi
 
@@ -79,6 +90,8 @@ if [ -f "$PUBLIC/deploy/migrate.php" ]; then
 	grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
 		|| echo "NOTE: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent (deploy/README.md)"
 fi
+
+ensure_export
 
 # The copy run by the timer follows the versioned script
 if [ -f /usr/local/sbin/gregobase-update ] && ! cmp -s "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update; then

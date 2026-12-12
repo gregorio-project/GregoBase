@@ -1,0 +1,310 @@
+openapi: 3.1.0
+info:
+  title: GregoBase API
+  version: "1.0"
+  summary: Read-only access to the Gregorian chant scores of GregoBase
+  description: |
+    Read-only JSON API of [GregoBase](https://gregobase.selapa.net/), a database of Gregorian chant scores in GABC.
+    No key is needed and it can be called from any web page (CORS). The whole database is also exported every
+    night (SQL, JSON with the same records as this API, and ZIP archives of GABC files): see /downloads.php.
+
+    The transcriptions are in the public domain (CC0). The GABC of the chants still under copyright is not given.
+    No personal data is served: the history of the changes gives their date and comment, not who made them.
+  license:
+    name: CC0 1.0 (data)
+    url: https://creativecommons.org/publicdomain/zero/1.0/
+servers:
+  - url: https://gregobase.selapa.net/api
+  - url: https://test.gregobase.net/api
+    description: Test instance (public dump, changes not kept)
+paths:
+  /chants:
+    get:
+      summary: List the chants
+      description: Chants ordered by id, without the duplicates unless duplicates=1.
+      parameters:
+        - { name: usage, in: query, schema: { type: string, example: an }, description: "Code of the usage (see /usages)" }
+        - { name: mode, in: query, schema: { type: string, example: "3" } }
+        - { name: source, in: query, schema: { type: integer }, description: "Id of a source" }
+        - { name: tag, in: query, schema: { type: integer }, description: "Id of a tag" }
+        - { name: since, in: query, schema: { type: string, example: "2026-12-01" }, description: "Only the chants changed since this date (Unix time or ISO 8601)" }
+        - { name: duplicates, in: query, schema: { type: string, enum: ["1"] }, description: "Include the chants marked as duplicates" }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        "200":
+          description: A page of chants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  page: { type: integer }
+                  per_page: { type: integer }
+                  next: { type: [string, "null"], format: uri, description: "Address of the next page" }
+                  items: { type: array, items: { $ref: "#/components/schemas/ChantSummary" } }
+        "400": { $ref: "#/components/responses/Error" }
+  /chants/{id}:
+    get:
+      summary: One chant, with its GABC, sources and tags
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The chant
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Chant" }
+        "404": { $ref: "#/components/responses/Error" }
+  /chants/{id}/gabc:
+    get:
+      summary: GABC file of a chant
+      description: |
+        The same file as the GABC download of the chant page: headers generated from the metadata
+        (name, office-part, mode, mode-differentia, annotation, book, transcriber, commentary, nabc-lines),
+        then the score, followed by its verses (gabc_verses). The first line is a comment with the address of the chant.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: elem, in: query, schema: { type: integer, minimum: 1 }, description: "GABC element, required when the chant has several" }
+        - { name: first_verse, in: query, schema: { type: string, enum: ["1"] }, description: "Without the verses (gabc_verses)" }
+        - { name: options, in: query, schema: { type: string }, description: "Comma-separated options of the GABC (none is defined yet)" }
+      responses:
+        "200":
+          description: The GABC file
+          content:
+            text/plain: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /sources:
+    get:
+      summary: List the sources (books)
+      responses:
+        "200":
+          description: All the sources
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Source"
+                        - type: object
+                          properties:
+                            chants: { type: integer, description: "Number of chants" }
+                            api: { type: string, format: uri }
+  /sources/{id}:
+    get:
+      summary: One source, with its pages and chants
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The source
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Source"
+                  - type: object
+                    properties:
+                      pages: { type: [array, "null"], items: { type: string } }
+                      chants:
+                        type: array
+                        items:
+                          allOf:
+                            - type: object
+                              properties:
+                                page: { type: string }
+                                sequence: { type: integer }
+                                extent: { type: integer }
+                            - $ref: "#/components/schemas/ChantSummary"
+        "404": { $ref: "#/components/responses/Error" }
+  /tags:
+    get:
+      summary: List the tags
+      responses:
+        "200":
+          description: All the tags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        tag: { type: string }
+                        chants: { type: integer }
+                        api: { type: string, format: uri }
+  /tags/{id}:
+    get:
+      summary: One tag, with its chants
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The tag
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  tag: { type: string }
+                  url: { type: string, format: uri }
+                  chants: { type: array, items: { $ref: "#/components/schemas/ChantSummary" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /usages:
+    get:
+      summary: List the usages (Antiphona, Introitus...)
+      responses:
+        "200":
+          description: The usages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string, example: an }
+                        label: { type: string, example: Antiphona }
+                        annotation: { type: [string, "null"], example: Ant, description: "Short label above the initial" }
+  /changes:
+    get:
+      summary: Changes of the chants since a date
+      description: |
+        Changes in chronological order, to keep a copy up to date. Follow `next` to get the following ones.
+        Changes made before the history was recorded aren't listed.
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: string, example: "2026-12-01T00:00:00Z" }, description: "Unix time or ISO 8601" }
+        - { name: after, in: query, schema: { type: integer }, description: "Chant id of the last change already read at the time `since` (given by `next`)" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 500 } }
+      responses:
+        "200":
+          description: The changes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  since: { type: string, format: date-time }
+                  next: { type: [string, "null"], format: uri }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        chant_id: { type: integer }
+                        time: { type: string, format: date-time }
+                        comment: { type: [string, "null"] }
+                        api: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    ChantSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        incipit: { type: string }
+        usage: { type: [string, "null"], description: "Code of the usage" }
+        mode: { type: [string, "null"] }
+        version: { type: [string, "null"] }
+        duplicate_of: { type: [integer, "null"] }
+        url: { type: string, format: uri, description: "Page of the chant on the site" }
+        api: { type: string, format: uri }
+    Source:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        editor: { type: [string, "null"] }
+        year: { type: [integer, "null"] }
+        period: { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        url: { type: string, format: uri }
+    Chant:
+      type: object
+      properties:
+        id: { type: integer }
+        url: { type: string, format: uri }
+        api: { type: string, format: uri }
+        incipit: { type: string }
+        usage: { type: [string, "null"] }
+        usage_label: { type: [string, "null"] }
+        mode: { type: [string, "null"] }
+        mode_var: { type: [string, "null"], description: "Differentia, or other precision on the mode" }
+        version: { type: [string, "null"] }
+        cantus_id: { type: [string, "null"] }
+        initial: { type: integer, description: "Lines of the initial: 0 (none), 1 or 2" }
+        transcriber: { type: [string, "null"] }
+        commentary: { type: [string, "null"] }
+        remarks: { type: [string, "null"] }
+        copyrighted: { type: boolean }
+        duplicate_of: { type: [integer, "null"] }
+        gregorio_version: { type: [string, "null"], description: "Version of gregorio of the latest rendering" }
+        last_change: { type: [string, "null"], format: date-time }
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              title: { type: [string, "null"] }
+              year: { type: [integer, "null"] }
+              page: { type: string }
+              sequence: { type: integer }
+              extent: { type: integer }
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              tag: { type: string }
+        gabc:
+          type: [object, "null"]
+          description: "null for the chants under copyright or without score"
+          properties:
+            storage: { type: string, enum: [string, list], description: "list: GABC and TeX elements rendered one after the other" }
+            elements:
+              type: array
+              items:
+                type: object
+                properties:
+                  type: { type: string, enum: [gabc, tex] }
+                  content: { type: string }
+        gabc_verses: { type: [string, "null"], description: "Verses in GABC, after the last GABC element" }
+        tex_verses: { type: [string, "null"], description: "Verses in TeX, after the score" }
+        downloads:
+          type: object
+          description: "Addresses of the files: gabc (or gabc_1, gabc_2...), gabc_api, pdf, svg, png, eps"
+          additionalProperties: { type: string, format: uri }

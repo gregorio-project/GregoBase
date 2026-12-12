@@ -1,0 +1,6 @@
+# /api/chants/12 -> index.php?route=chants/12 (needs mod_rewrite; without it: /api/index.php/chants/12)
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteRule ^(.*)$ index.php?route=$1 [QSA,L]
+</IfModule>

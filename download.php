@@ -1,110 +1,59 @@
 <?php
+/*
+ * Download of a chant: download.php?id=N&format=gabc|pdf|svg|eps|png
+ *   &elem=N     GABC element of a chant stored as a list (default: the only one)
+ *   &1verse=1   first verse only (without gabc_verses / tex_verses)
+ *   &view=1     show the GABC in the browser instead of downloading it (issue #3)
+ *   &sep=-      words of the file name joined by - instead of _
+ *   &options=a  options of the GABC (include/gabc.php, none yet)
+ */
 include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
+require_once('include/gabc.php');
 
-if(array_key_exists('id', $_GET)) {
-	$id = intval($_GET['id']);
-} else {
-	die('No id');
+function download_error($code, $message) {
+	http_response_code($code);
+	header('Content-Type: text/plain; charset=UTF-8');
+	die($message."\n");
 }
 
-if(array_key_exists('1verse', $_GET) && $_GET['1verse'] == '1') {
-	$suffix = ".1verse";
-} else {
-	$suffix = "";
-}
+if(!array_key_exists('id', $_GET)) download_error(400, 'No id');
+$id = intval($_GET['id']);
+$firstverse = ($_GET['1verse'] ?? '') == '1';
+$suffix = $firstverse ? '.1verse' : '';
+$sep = ($_GET['sep'] ?? '_') === '-' ? '-' : '_';
 
 $sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
 $req1 = $mysqli->query($sql1) or sql_error($sql1);
 $c = $req1->fetch_assoc();
-if(!$c) {
-	die('Wrong id');
-}
-
-function cleanString($string) {    
-	$string = str_replace('Æ','ae', $string);
-	$string = str_replace('æ','ae', $string);
-	$string = str_replace('œ','oe', $string);
-	setlocale(LC_ALL, "en_US.utf8");
-	$string = iconv("utf-8", "ascii//TRANSLIT", $string);
-	$string = str_replace(" ","_", trim($string));         
-	$string = str_replace(",","", trim($string));         
-	$string = strtolower($string);
-	return preg_replace('/[^a-z0-9_.\-]/', '', $string);
-}
+if(!$c) download_error(404, 'Wrong id');
+if($c['copyrighted']) download_error(403, 'This tune is still under copyright.');
 
 $formats = array('png' => 'image/png', 'pdf' => 'application/pdf', 'svg' => 'image/svg+xml', 'eps' => 'image/x-eps');
+$f = (string)($_GET['format'] ?? '');
+$filename = gb_chant_filename($c, $sep);
 
-if(array_key_exists('format', $_GET)) {
-	$f = $_GET['format'];
-	$filename = cleanString($c['office-part'].'--'.$c['incipit'].'--'.$c['version']);
-	if($f == 'gabc') {
-		$content = json_decode($c['gabc'] ?? '');
-		$gabc = '';
-		if(is_string($content)) {
-			$gabc = $content;
-		} elseif(is_array($content)) {
-			$gabcs = array();
-			foreach($content as $e) {
-				if($e[0] == 'gabc') $gabcs[] = $e[1];
-			}
-			$elem = array_key_exists('elem', $_GET) ? (int)$_GET['elem'] : 0;
-			if($elem >= 1 && $elem <= count($gabcs)) {
-				$gabc = $gabcs[$elem-1];
-				$suffix = '.'.$elem;
-			} else {
-				die();
-			}
-		}
-		$c_p = array();
-		$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.$id;
-		$req1 = $mysqli->query($sql1) or sql_error($sql1);
-		while ($s = $req1->fetch_assoc()) {
-			$c_p[] = array($s['source'], $s['page']);
-		}
-		
-		header('Content-Type:text/plain; charset=UTF-8');
-		header('Content-Disposition: attachment; filename='.$filename.$suffix.'.'.'gabc');
-
-		echo "name:".$c['incipit'].";\n";
-		if(!empty($c['annotation1'])){
-			echo "annotation:".$c['annotation1'].";\n";
-		}
-		if(!empty($c['annotation2'])){
-			echo "annotation:".$c['annotation2'].";\n";
-		}
-		if($c['office-part'] > ''){
-			echo "office-part:".$txt['usage'][$c['office-part']].";\n";
-		}
-		if($c['mode'] > ''){
-			echo "mode:".$c['mode'].";\n";
-		}
-		if(count($c_p) > 0) {
-			echo "book:";
-			$source_label = '';
-			foreach($c_p as $s) {
-				$source_label .= $sources[$s[0]]['title'].", ".$sources[$s[0]]['year'].", p. ".$s[1].' & ';
-			}
-			echo substr($source_label, 0, strlen($source_label)-3).";\n";
-		}
-		if($c['transcriber'] > ''){
-			echo "transcriber:".$c['transcriber'].";\n";
-		}
-		if($c['commentary'] > ''){
-			echo "commentary:".$c['commentary'].";\n";
-		}
-		echo "%%\n";
-
-		echo $gabc;
-		if($c['gabc_verses'] && !($suffix > "")) {
-			echo "\n".$c['gabc_verses'];
-		}
-	} elseif(in_array($f, array_keys($formats))) {
-		header('Content-Type:'.$formats[$f]);
-		header('Content-Disposition: attachment; filename='.$filename.$suffix.'.'.$f);
-		echo(file_get_contents('scores/'.$f.'/'.$id.$suffix.'.'.$f));
-	} else {
-		die('Unknown format');
-	}
+if($f == 'gabc') {
+	$gabcs = gb_chant_gabcs($c);
+	$elem = array_key_exists('elem', $_GET) ? (int)$_GET['elem'] : null;
+	if($elem === null && count($gabcs) > 1) download_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with &elem=1 to '.count($gabcs));
+	$options = gb_parse_gabc_options($_GET['options'] ?? '');
+	if($options === false) download_error(400, 'Unknown option');
+	$gabc = gb_gabc_file($c, gb_chant_sources($id), $sources, $elem, $firstverse, $options, gb_base_url().'chant.php?id='.$id);
+	if($gabc === null) download_error(404, 'No GABC');
+	if($elem !== null && count($gabcs) > 1) $suffix = '.'.$elem.$suffix;
+	header('Content-Type: text/plain; charset=UTF-8');
+	header('Content-Disposition: '.(($_GET['view'] ?? '') == '1' ? 'inline' : 'attachment').'; filename="'.$filename.$suffix.'.gabc"');
+	header('Access-Control-Allow-Origin: *');
+	echo $gabc;
+} elseif(isset($formats[$f])) {
+	$file = __DIR__.'/scores/'.$f.'/'.$id.$suffix.'.'.$f;
+	if(!is_file($file)) download_error(404, 'Not rendered yet: open the chant page first');
+	header('Content-Type: '.$formats[$f]);
+	header('Content-Disposition: attachment; filename="'.$filename.$suffix.'.'.$f.'"');
+	header('Content-Length: '.filesize($file));
+	readfile($file);
+} else {
+	download_error(400, 'Unknown format');
 }

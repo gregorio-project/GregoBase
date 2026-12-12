@@ -11,6 +11,7 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `update.sh <site>` | root | `git fetch` + reset to the branch of the site (every 10 minutes on a test instance), then `migrate.php` |
 | `backup.sh <site>` | root | Dumps the databases, then backs up the site and its settings with restic to every configured repository |
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
+| `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
 
 Two PHP scripts are used by them and can be run by hand: `migrate.php` (new tables, and the one-time import from
 WordPress) and `adduser.php` (creates an account or gives it a new password).
@@ -26,7 +27,8 @@ that hosts other sites. Packages that are already installed are not upgraded.
         --branch master --data public --test --tls
 
 With `--test`:
-* the data is `gregobase_online.sql`, the public dump without personal data: no real account is ever copied there,
+* the data is the public dump of the site (`https://gregobase.selapa.net/downloads/gregobase.sql.gz`, written every
+  night by `export.php`, without personal data; another one with `--dump-url`): no real account is ever copied there,
   and `restore.sh` refuses to run on a test instance;
 * there are two accounts, `admin` and `tester` (passwords in `/srv/www/gregobase-test/accounts.txt`);
 * every page shows a banner (`GB_SITE_NOTICE` in `include/config.php`) and search engines are asked not to index it;
@@ -131,6 +133,29 @@ On a server installed before these scripts (gregobase.selapa.net on ks4), once t
 
     sudo /srv/www/gregobase/public/deploy/install.sh --backup-only --site gregobase \
         --domain gregobase.selapa.net --db grego --db-wp grego_wp
+
+## Open data (nightly export)
+
+`install.sh` installs `gregobase-export@<site>.timer`, which runs `deploy/export.php` every night around 02:30 as the
+site's user, and a first export right away. On an existing installation, `update.sh` sets it up (with
+`install.sh --export-only`, which also installs PHP's zip extension if it's missing), or by hand:
+
+    sudo /srv/www/gregobase/public/deploy/install.sh --export-only --site gregobase --domain gregobase.selapa.net
+
+The files go to `public/downloads/` (not versioned, not in the backups), listed on `downloads.php` ("Open data"):
+
+* `gregobase.sql.gz`: dump of the scores, sources and tags; the other tables (history, "Please fix", proofreading)
+  only with their structure, no account; the GABC of the chants under copyright is left out;
+* `gregobase.json.gz`: the same data, with the records of the API (`api/`, described in `api/openapi.yaml`);
+* `gabc/`: ZIP archives of the GABC files, all of them by source and by usage, and one per source and per usage;
+* `index.json`: the list of the files with their size and SHA-256.
+
+The new files are written in `downloads.new/` and put in place together at the end. The export takes about
+20 seconds. To run it at once: `sudo systemctl start gregobase-export@gregobase`
+(log: `journalctl -u gregobase-export@gregobase`).
+
+The API (`api/index.php`) needs `AllowOverride All` (set by `install.sh`) and `mod_rewrite` for its short addresses
+(`/api/chants/12`, from `api/.htaccess`); without them, `/api/index.php/chants/12` works too.
 
 ## Reinstalling after a disaster
 
