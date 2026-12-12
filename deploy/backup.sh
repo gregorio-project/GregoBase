@@ -46,6 +46,9 @@ for env in "${REPOS[@]}"; do
 		set -a; # shellcheck source=/dev/null
 		. "$env"; set +a
 		export RESTIC_CACHE_DIR=/var/cache/restic
+		# Extra restic options of this repository, e.g. RESTIC_OPTIONS="-o s3.connections=2" in its .env
+		# shellcheck disable=SC2086
+		restic() { command restic ${RESTIC_OPTIONS:-} "$@"; }
 		case $ACTION in
 			init) restic cat config >/dev/null 2>&1 && echo "$name: already initialised" || restic init ;;
 			snapshots) restic snapshots --tag "$SITE" ;;
