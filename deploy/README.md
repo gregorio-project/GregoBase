@@ -2,17 +2,20 @@
 
 These scripts install GregoBase on a plain Ubuntu server (26.04, also tested on 24.04) the same way as
 gregobase.selapa.net on ks4: one system user per site in `/srv/www/<site>`, `public/` as a git checkout,
-its own PHP-FPM pool, Apache vhost, databases, and score rendering in a bubblewrap sandbox.
+its own PHP-FPM pool, Apache vhost, database, and score rendering in a bubblewrap sandbox.
 They serve three cases: the public test instance, a reinstallation after a disaster, and a development copy.
 
 | Script | Run as | What it does |
 |---|---|---|
-| `install.sh` | root | Packages, gregorio, user, git checkout, databases, PHP-FPM, Apache, AppArmor, `include/config.php`, WordPress |
-| `update.sh <site>` | root | `git fetch` + reset to the branch of the site (every 10 minutes on a test instance) |
+| `install.sh` | root | Packages, gregorio, user, git checkout, database, PHP-FPM, Apache, AppArmor, `include/config.php`, first accounts |
+| `update.sh <site>` | root | `git fetch` + reset to the branch of the site (every 10 minutes on a test instance), then `migrate.php` |
 | `backup.sh <site>` | root | Dumps the databases, then backs up the site and its settings with restic to every configured repository |
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
 
-The scripts can be run again: what is already in place (databases, `include/config.php`, WordPress, a vhost
+Two PHP scripts are used by them and can be run by hand: `migrate.php` (new tables, and the one-time import from
+WordPress) and `adduser.php` (creates an account or gives it a new password).
+
+The scripts can be run again: what is already in place (database, `include/config.php`, accounts, a vhost
 changed by hand or by certbot) is kept. They only touch the site they are given, so they can run on a server
 that hosts other sites. Packages that are already installed are not upgraded.
 
@@ -20,21 +23,72 @@ that hosts other sites. Packages that are already installed are not upgraded.
 
     git clone https://github.com/gregorio-project/gregobase.git /tmp/gregobase
     sudo /tmp/gregobase/deploy/install.sh --site gregobase-test --domain test.gregobase.net \
-        --branch master --data public --test --tls \
-        --thematic-from /srv/www/gregobase/public/wp-content/themes/thematic
+        --branch master --data public --test --tls
 
 With `--test`:
 * the data is `gregobase_online.sql`, the public dump without personal data: no real account is ever copied there,
   and `restore.sh` refuses to run on a test instance;
-* WordPress is a new installation with an administrator and a `tester` account (passwords in
-  `/srv/www/gregobase-test/wordpress-admin.txt`), the menu pages are placeholders;
+* there are two accounts, `admin` and `tester` (passwords in `/srv/www/gregobase-test/accounts.txt`);
 * every page shows a banner (`GB_SITE_NOTICE` in `include/config.php`) and search engines are asked not to index it;
 * `gregobase-update@gregobase-test.timer` updates the code from the branch every 10 minutes.
   To try a pull request, change `BRANCH=` in `/srv/www/gregobase-test/.gregobase-install`
   (or run `sudo gregobase-update gregobase-test` to update at once).
 
-Scores are rendered when they are first displayed. Thematic, the parent theme of `wp-content/themes/gregobase`,
-is no longer distributed on wordpress.org: `--thematic-from` copies it from the production site.
+Scores are rendered when they are first displayed.
+
+## E-mails
+
+Registration, password reset and change of e-mail address send e-mails with PHP's `mail()`, that is the server's
+`sendmail` command, from the address `GB_MAIL_FROM` of `include/config.php`. Without them nobody can register or
+reset a password (logging in still works). The simplest setup is `msmtp-mta`, which relays to an SMTP service
+(a transactional e-mail service, or a mailbox dedicated to the site, never a personal one):
+
+    sudo apt install msmtp-mta
+    # /srv/www/<site>/.msmtprc, owned by the site's user, chmod 600 (msmtp reads it from $HOME)
+    defaults
+    auth on
+    tls on
+    tls_trust_file /etc/ssl/certs/ca-certificates.crt
+    syslog LOG_MAIL
+    account default
+    host smtp.example.net
+    port 587
+    from noreply@gregobase.net
+    user ...
+    password ...
+
+With Gmail (a Gmail account dedicated to the site): `host smtp.gmail.com`, `port 587`, `user` and `from` = the
+address, `password` = an app password (https://myaccount.google.com/apppasswords, needs 2-Step Verification).
+With another domain, the sender's domain needs SPF and DKIM records for the provider, or the messages end up in spam.
+
+Ubuntu confines msmtp with AppArmor, whose profile only lets it read `~/.msmtprc` under `/home`: `install.sh` allows
+the site's file (`owner /srv/www/<site>/.msmtprc r,` in `/etc/apparmor.d/local/msmtp`; reload with
+`sudo apparmor_parser -r /etc/apparmor.d/msmtp`). Otherwise sendmail says "no configuration file available" and
+`sudo journalctl -k | grep DENIED` shows the refusal.
+Test with `echo test | sudo -u gregobase -H sendmail -f noreply@gregobase.net you@example.org`
+(errors: `sudo journalctl -t msmtp`).
+
+## Leaving WordPress (December 2026)
+
+Until phase 1 of the modernisation, accounts, the menu pages and a blog were in WordPress. The first `update.sh` to a
+version without it, on a site that still has WordPress:
+
+1. moves the WordPress files to `/srv/www/<site>/wordpress-retired`, `wp-content` and `wp-config.php` included
+   (the only file of `wp-content/uploads` still in use, the Summary of GABC, is now in `docs/`);
+2. updates the code, creates the new tables, and copies from the WordPress database (`DB_WP=` in `.gregobase-install`)
+   the accounts that contributed (history, proofreading, "Please fix") and the administrators, with their ID and
+   password hash: everybody logs in again once, with the same password. On a test instance all accounts are copied.
+
+The blog posts and comments are not kept (they stay in the WordPress database while it exists). Old addresses
+(`?page_id=`, `wp-login.php`, feeds) are redirected; blog posts (`?p=`) lead to the home page.
+
+The WordPress database is not modified. Keep it (and the nightly dumps of it) three months, in case something has to
+be taken back. To go back meanwhile: move the files of `wordpress-retired` back into `public/` and deploy the previous
+commit (`git reset --hard <commit>`); only accounts created and passwords changed since would be lost.
+After that, `DROP DATABASE` it, remove `DB_WP=` from `.gregobase-install` and delete `wordpress-retired`.
+
+The sessions of the site are in `/srv/www/<site>/sessions` (created by `install.sh` and `update.sh`): the shared PHP
+directory is emptied every 24 minutes by Ubuntu, which would log everyone out.
 
 ## Nightly backups
 
@@ -64,8 +118,9 @@ that can only use SFTP. Then:
     sudo gregobase-backup gregobase snapshots
     sudo gregobase-backup gregobase check       # reads 5% of the data: run it now and then
 
-A backup contains the SQL dumps of both databases (in `/var/backups/gregobase/<site>`), the whole site directory
-(code, `include/config.php`, WordPress, rendered scores) and the Apache, PHP and AppArmor settings.
+A backup contains the SQL dumps of the database (and of the former WordPress database while it exists, in
+`/var/backups/gregobase/<site>`), the whole site directory (code, `include/config.php`, rendered
+scores) and the Apache, PHP and AppArmor settings.
 Kept: 14 daily, 8 weekly and 12 monthly snapshots. A failed backup leaves the unit failed:
 `systemctl status gregobase-backup@gregobase`, `journalctl -u gregobase-backup@gregobase`.
 
@@ -76,14 +131,13 @@ On a server installed before these scripts (gregobase.selapa.net on ks4), once t
 
 ## Reinstalling after a disaster
 
-    sudo deploy/install.sh --site gregobase --domain gregobase.selapa.net --data none --backup \
-        --thematic-from <restored copy>/public/wp-content/themes/thematic
+    sudo deploy/install.sh --site gregobase --domain gregobase.selapa.net --data none --backup
     # copy the restic password and /etc/gregobase-backup/repos/*.env back to the new server
     sudo gregobase-restore gregobase /etc/gregobase-backup/repos/marteo.env
 
-`restore.sh` imports both databases under the names of the new installation, copies back the rendered scores,
-WordPress and the other unversioned files, keeps the new `include/config.php` and `wp-config.php`
-(their database password), and resets the code to the branch. Everyone logs in again afterwards.
+`restore.sh` imports the database under the name of the new installation (and the WordPress one if the new
+installation has `--db-wp`), copies back the rendered scores and the other unversioned files, keeps the new
+`include/config.php` (its database password), and resets the code to the branch. Everyone logs in again afterwards.
 To restore the latest backup of another site name, give it last:
 `sudo gregobase-restore gregobase-new <repo.env> latest gregobase`.
 

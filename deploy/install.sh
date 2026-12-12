@@ -2,9 +2,9 @@
 # Install GregoBase on Ubuntu (26.04, also works on 24.04): production, test instance or new server.
 #
 #   sudo deploy/install.sh --site gregobase-test --domain test.gregobase.net --branch master \
-#        --data public --test --thematic-from /srv/www/gregobase/public/wp-content/themes/thematic
+#        --data public --test
 #
-# The script can be run again: what is already in place is kept (database, config.php, WordPress).
+# The script can be run again: what is already in place is kept (database, config.php, accounts).
 # It never touches another site of the server. See deploy/README.md.
 set -euo pipefail
 
@@ -22,8 +22,6 @@ BACKUP_ONLY=0
 DB=
 DB_WP=
 SKIP_TEX=0
-SKIP_WORDPRESS=0
-THEMATIC_FROM=
 GREGORIO_VERSION=${GREGORIO_VERSION:-6.2.0}
 WWW_ROOT=/srv/www
 
@@ -43,13 +41,12 @@ Options:
   --test                 test instance: banner, noindex, test accounts, automatic update from the branch
   --backup               nightly restic backup (deploy/backup.sh); repositories in /etc/gregobase-backup/repos
   --backup-only          only set up the nightly backup of an existing installation
-  --db NAME, --db-wp NAME
-                         database names (default: <site> and <site>_wp, with _ for -)
+  --db NAME              database name (default: <site>, with _ for -)
+  --db-wp NAME           former WordPress database, whose contributors' accounts and blog are imported
+                         once (only for a site that still had WordPress; default: none)
   --tls                  get a Let's Encrypt certificate with certbot (the DNS must point here)
-  --thematic-from DIR    copy the Thematic parent theme from DIR (it is not on wordpress.org anymore)
   --gregorio VERSION     gregorio version to build if missing (default: $GREGORIO_VERSION)
   --skip-tex             don't install TeX Live and gregorio (development without score rendering)
-  --skip-wordpress       don't install WordPress (only for tests of this script)
 USAGE
 	exit "${1:-0}"
 }
@@ -68,10 +65,8 @@ while [ $# -gt 0 ]; do
 		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
-		--thematic-from) THEMATIC_FROM=$2; shift ;;
 		--gregorio) GREGORIO_VERSION=$2; shift ;;
 		--skip-tex) SKIP_TEX=1 ;;
-		--skip-wordpress) SKIP_WORDPRESS=1 ;;
 		-h|--help) usage ;;
 		*) echo "Unknown option: $1" >&2; usage 1 ;;
 	esac
@@ -86,9 +81,12 @@ case $DATA in public|empty|none) ;; *) usage 1 ;; esac
 HOME_DIR=$WWW_ROOT/$SITE
 PUBLIC=$HOME_DIR/public
 DB=${DB:-${SITE//-/_}}
-DB_WP=${DB_WP:-${DB}_wp}
 DB_USER=${DB}
 STATE=$HOME_DIR/.gregobase-install   # settings of this installation, read by update.sh and backup.sh
+# The former WordPress database of an existing installation is remembered
+if [ -z "$DB_WP" ] && [ -f "$STATE" ]; then
+	DB_WP=$(sed -n 's/^DB_WP=//p' "$STATE")
+fi
 
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 as_site() { sudo -u "$SITE" -H "$@"; }
@@ -213,7 +211,7 @@ if ! id "$SITE" >/dev/null 2>&1; then
 fi
 chmod 750 "$HOME_DIR"
 usermod -a -G "$SITE" www-data              # Apache serves the static files
-install -d -o "$SITE" -g "$SITE" -m 700 "$HOME_DIR/tmp"
+install -d -o "$SITE" -g "$SITE" -m 700 "$HOME_DIR/tmp" "$HOME_DIR/sessions"
 
 if [ ! -d "$PUBLIC/.git" ]; then
 	as_site git clone --branch "$BRANCH" "$REPO_URL" "$PUBLIC"
@@ -226,7 +224,7 @@ done
 chmod 750 "$PUBLIC"
 
 # ---------------------------------------------------------------- database
-log "Databases $DB and $DB_WP"
+log "Database $DB"
 CONFIG=$PUBLIC/include/config.php
 if [ -f "$CONFIG" ]; then
 	# shellcheck disable=SC2016
@@ -236,11 +234,9 @@ else
 fi
 mariadb <<SQL
 CREATE DATABASE IF NOT EXISTS \`$DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS \`$DB_WP\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
 ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
 GRANT ALL PRIVILEGES ON \`$DB\`.* TO '$DB_USER'@'localhost';
-GRANT ALL PRIVILEGES ON \`$DB_WP\`.* TO '$DB_USER'@'localhost';
 SQL
 TABLES=$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB'")
 if [ "$TABLES" = 0 ]; then
@@ -289,6 +285,15 @@ if [ -d /etc/apparmor.d ] && [ -f /etc/apparmor.d/gs ]; then
 	grep -qxF "$RULE" /etc/apparmor.d/local/gs || echo "$RULE" >> /etc/apparmor.d/local/gs
 	apparmor_parser -r /etc/apparmor.d/gs 2>/dev/null || echo "(apparmor_parser failed: reload it by hand)"
 fi
+# msmtp (e-mails, see deploy/README.md) may only read ~/.msmtprc under /home: allow the site's one
+for prof in msmtp usr.bin.msmtp; do
+	[ -f "/etc/apparmor.d/$prof" ] || continue
+	log "AppArmor: msmtp may read $HOME_DIR/.msmtprc"
+	RULE="owner $HOME_DIR/.msmtprc r,"
+	touch "/etc/apparmor.d/local/$prof"
+	grep -qxF "$RULE" "/etc/apparmor.d/local/$prof" || echo "$RULE" >> "/etc/apparmor.d/local/$prof"
+	apparmor_parser -r "/etc/apparmor.d/$prof" 2>/dev/null || echo "(apparmor_parser failed: reload it by hand)"
+done
 
 # ---------------------------------------------------------------- Apache
 log "Apache vhost $DOMAIN"
@@ -358,63 +363,30 @@ define('DATABASE', '$DB');
 define('GB_TEX_TMPDIR', '$HOME_DIR/tmp');
 $TEX_WRAPPER_LINE
 
+// Sender of the registration and password e-mails, sent with the server's sendmail (deploy/README.md)
+// define('GB_MAIL_FROM', 'noreply@$DOMAIN');
+
 $NOTICE
 PHP
 	chown "$SITE:$SITE" "$CONFIG"
 	chmod 640 "$CONFIG"
 fi
 
-# ---------------------------------------------------------------- WordPress (until phase 1 of the modernisation)
-TEST_PASS=
-if [ $SKIP_WORDPRESS = 0 ]; then
-	log "WordPress"
-	WP=/usr/local/bin/wp
-	if [ ! -x $WP ]; then
-		curl -fsSL -o $WP https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
-		chmod 755 $WP
-	fi
-	wp() { as_site env HOME="$HOME_DIR" $WP --path="$PUBLIC" --quiet "$@"; }
-	[ -f "$PUBLIC/wp-includes/version.php" ] || wp core download --skip-content
-	if [ ! -f "$PUBLIC/wp-config.php" ]; then
-		wp config create --dbname="$DB_WP" --dbuser="$DB_USER" --dbpass="$DB_PASS" --dbprefix=wp_ \
-			--dbcharset=utf8mb4 --extra-php <<'WPPHP'
-define('DISALLOW_FILE_EDIT', true);
-WPPHP
-		chmod 640 "$PUBLIC/wp-config.php"
-	fi
-	if [ -n "$THEMATIC_FROM" ] && [ ! -d "$PUBLIC/wp-content/themes/thematic" ]; then
-		cp -a "$THEMATIC_FROM" "$PUBLIC/wp-content/themes/thematic"
-		chown -R "$SITE:$SITE" "$PUBLIC/wp-content/themes/thematic"
-	fi
-	if ! wp core is-installed 2>/dev/null; then
-		ADMIN_PASS=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')
-		SCHEME=http; [ $TLS = 1 ] && SCHEME=https
-		wp core install --url="$SCHEME://$DOMAIN" --title=GregoBase --admin_user=admin \
-			--admin_password="$ADMIN_PASS" --admin_email="admin@$DOMAIN" --skip-email
-		wp option update users_can_register 0
-		wp option update blogdescription "A database of gregorian scores"
-		# Pages and menu of gregobase.selapa.net (the real content of the pages is only on the production site)
-		MENU=$(as_site env HOME="$HOME_DIR" $WP --path="$PUBLIC" menu create "Main" --porcelain)
-		wp menu item add-custom "$MENU" Scores "$SCHEME://$DOMAIN/scores.php"
-		for t in Participate Todo About "Summary of GABC"; do
-			P=$(as_site env HOME="$HOME_DIR" $WP --path="$PUBLIC" post create --post_type=page --post_status=publish \
-				--post_title="$t" --post_content="Page of the production site (not copied to this installation)." --porcelain)
-			wp menu item add-post "$MENU" "$P"
-		done
-		if [ -d "$PUBLIC/wp-content/themes/thematic" ]; then
-			wp theme activate gregobase
-		else
-			echo "Thematic isn't installed (--thematic-from): the WordPress pages use the default theme"
-		fi
-		wp menu location assign "$MENU" primary-menu 2>/dev/null || true
-		echo "WordPress administrator: admin / $ADMIN_PASS" > "$HOME_DIR/wordpress-admin.txt"
-		chmod 600 "$HOME_DIR/wordpress-admin.txt"; chown "$SITE:$SITE" "$HOME_DIR/wordpress-admin.txt"
-		if [ $TEST = 1 ]; then
-			TEST_PASS=$(head -c 12 /dev/urandom | base64 | tr -d '/+=')
-			wp user create tester "tester@$DOMAIN" --role=subscriber --display_name="Test contributor" --user_pass="$TEST_PASS"
-			echo "Test account: tester / $TEST_PASS" >> "$HOME_DIR/wordpress-admin.txt"
-		fi
-	fi
+# ---------------------------------------------------------------- database tables and accounts
+log "Database migrations and accounts"
+MIGRATE=(--root)
+[ -n "$DB_WP" ] && MIGRATE+=(--wp-db "$DB_WP")
+[ -n "$DB_WP" ] && [ $TEST = 1 ] && MIGRATE+=(--all-accounts)
+php "$PUBLIC/deploy/migrate.php" "${MIGRATE[@]}"
+ACCOUNTS=$HOME_DIR/accounts.txt
+USERS=$(mariadb -N -e "SELECT COUNT(*) FROM \`$DB\`.gregobase_users")
+if [ "$USERS" = 0 ]; then
+	# New installation: an administrator, and a contributor on a test instance (passwords in $ACCOUNTS)
+	php "$PUBLIC/deploy/adduser.php" --root --login admin --email "admin@$DOMAIN" --role admin --name Administrator > "$ACCOUNTS"
+	[ $TEST = 1 ] && php "$PUBLIC/deploy/adduser.php" --root --login tester --email "tester@$DOMAIN" --name "Test contributor" >> "$ACCOUNTS"
+	chmod 600 "$ACCOUNTS"
+else
+	echo "$USERS accounts already there: kept"
 fi
 
 # ---------------------------------------------------------------- test instance: update from the branch
@@ -458,7 +430,7 @@ fi
 log "Done"
 echo "Site:       http$([ $TLS = 1 ] && echo s)://$DOMAIN/scores.php"
 echo "Files:      $HOME_DIR (user $SITE)"
-echo "Databases:  $DB (GregoBase), $DB_WP (WordPress)"
-[ -f "$HOME_DIR/wordpress-admin.txt" ] && echo "Accounts:   sudo cat $HOME_DIR/wordpress-admin.txt"
+echo "Database:   $DB"
+[ -f "$ACCOUNTS" ] && echo "Accounts:   sudo cat $ACCOUNTS"
 [ $TEST = 1 ] && echo "Updates:    every 10 min from $BRANCH (systemctl list-timers 'gregobase-update@*')"
 exit 0
