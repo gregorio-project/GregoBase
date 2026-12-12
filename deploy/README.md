@@ -109,6 +109,9 @@ Each destination is a file `/etc/gregobase-backup/repos/<name>.env`; there can b
     RESTIC_PASSWORD_FILE=/etc/gregobase-backup/password
     AWS_ACCESS_KEY_ID=...
     AWS_SECRET_ACCESS_KEY=...
+    # optional, extra restic options: fewer parallel uploads if the provider answers
+    # "too many requests" (Backblaze B2 throttles new accounts)
+    RESTIC_OPTIONS="-o s3.connections=2"
 
 For SFTP, root's SSH key (`sudo ssh-keygen -t ed25519`) must be accepted by the backup server, ideally for an account
 that can only use SFTP. Then:
