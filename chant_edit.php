@@ -8,6 +8,29 @@ include('include/txt.php');
 include('include/sources.php');
 require_once('include/readonly.php');
 
+// Tags typed in the form, as tag id => tag name, each tag once. Unknown tags are created.
+// Two names are the same tag when MariaDB compares them as equal (the tags table ignores case,
+// accents and trailing spaces), so "Sanctus" and "sánctus " give one tag, with its stored name.
+// A chant can't have the same tag twice (primary key of chant_tags).
+function tag_ids($names) {
+	global $mysqli;
+	$ids = array();
+	foreach($names as $t) {
+		$t = trim((string)$t);
+		if($t === '') continue;
+		$sql = 'SELECT * FROM '.db('tags').' WHERE tag = "'.$mysqli->real_escape_string($t).'"';
+		$req = $mysqli->query($sql) or sql_error($sql);
+		$tt = $req->fetch_assoc();
+		if(!$tt) {
+			$sql = 'INSERT into '.db('tags').' (`tag`) VALUES ("'.$mysqli->real_escape_string($t).'")';
+			$mysqli->query($sql) or sql_error($sql);
+			$tt = array('id' => $mysqli->insert_id, 'tag' => $t);
+		}
+		$ids[intval($tt['id'])] = $tt['tag'];
+	}
+	return $ids;
+}
+
 if(array_key_exists("id", $_GET)||array_key_exists("id", $mypost)) {
 	$id = array_key_exists("id", $_GET)?intval($_GET['id']):intval($mypost['id']);
 } else {
@@ -41,6 +64,7 @@ while ($t = $req->fetch_assoc()) {
 	$tags[] = $tt['tag'];
 }
 natcasesort($tags);
+$tags = array_values($tags); // natcasesort keeps the keys, which != would compare too
 
 $title = $c['incipit']?$c['incipit']:'New score';
 $custom_header = <<<HEADER
@@ -108,21 +132,9 @@ if(GB_READONLY) {
 			$mysqli->query($sql) or sql_error($sql);
 		}
 	}
-	foreach($mypost['tags'] ?? array() as $t) {
-		if($t > '') {
-			$sql1 = 'SELECT * FROM '.db('tags').' WHERE tag = "'.$mysqli->real_escape_string($t).'"';
-			$req1 = $mysqli->query($sql1) or sql_error($sql1);
-			$tt = $req1->fetch_assoc();
-			if($tt) {
-				$tid = $tt['id'];
-			} else {
-				$sql2 = 'INSERT into '.db('tags').' (`tag`) VALUES ("'.$mysqli->real_escape_string($t).'")';
-				$mysqli->query($sql2) or sql_error($sql2);
-				$tid = $mysqli->insert_id;
-			}
-			$sql3 = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
-			$mysqli->query($sql3) or sql_error($sql3);
-		}
+	foreach(array_keys(tag_ids($mypost['tags'] ?? array())) as $tid) {
+		$sql = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
+		$mysqli->query($sql) or sql_error($sql);
 	}
 	foreach($s_p as $s) {
 		$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$id.','.intval($s['source']).',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.max(1,intval($s['extent'])).')';
@@ -174,11 +186,10 @@ if(GB_READONLY) {
 	unset($mypost['extent']);
 	$mypost = validate_chant_fields($mypost);
 
-	$new_tags = [];
-	foreach($mypost['tags'] ?? array() as $t) {
-		if($t > '') $new_tags[] = $t;
-	}
+	$new_tag_ids = tag_ids($mypost['tags'] ?? array());
+	$new_tags = array_values($new_tag_ids);
 	natcasesort($new_tags);
+	$new_tags = array_values($new_tags);
 	unset($mypost['tags']);
 
 	$fields = array('id','incipit','cantusid','version','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
@@ -210,19 +221,9 @@ if(GB_READONLY) {
 		if($new_tags != $tags) {
 			$sql = 'DELETE FROM  '.db('chant_tags').' WHERE `chant_id` = '.$id;
 			$mysqli->query($sql) or sql_error($sql);
-			foreach($new_tags as $t) {
-				$sql1 = 'SELECT * FROM '.db('tags').' WHERE tag = "'.$mysqli->real_escape_string($t).'"';
-				$req1 = $mysqli->query($sql1) or sql_error($sql1);
-				$tt = $req1->fetch_assoc();
-				if($tt) {
-					$tid = $tt['id'];
-				} else {
-					$sql2 = 'INSERT into '.db('tags').' (`tag`) VALUES ("'.$mysqli->real_escape_string($t).'")';
-					$mysqli->query($sql2) or sql_error($sql2);
-					$tid = $mysqli->insert_id;
-				}
-				$sql3 = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
-				$mysqli->query($sql3) or sql_error($sql3);
+			foreach(array_keys($new_tag_ids) as $tid) {
+				$sql = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
+				$mysqli->query($sql) or sql_error($sql);
 			}
 			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","tags","'.$mysqli->real_escape_string(json_encode($tags, JSON_UNESCAPED_SLASHES)).'")';
 			$mysqli->query($sql) or sql_error($sql);
