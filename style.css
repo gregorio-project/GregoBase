@@ -581,3 +581,4 @@ dialog.popup::backdrop {
 .render-error { color: #b00; }
 .render-log { font-size: small; color: #555; max-width: 640px; }
 .render-log pre { white-space: pre-wrap; max-height: 20em; overflow: auto; background: #f6f6f6; padding: 6px; }
+ul.gregorio-errors code { display: inline; background: none; white-space: pre-wrap; }

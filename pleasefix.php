@@ -4,6 +4,7 @@ include('include/db.php');
 $title = 'Reported problems';
 include('include/header.php');
 echo "<h2>$title</h2>\n";
+echo '<p class="version">See also the <a href="gregorio-errors.php">scores where gregorio reports errors</a>.</p>'."\n";
 $sql = 'SELECT * FROM '.db('pleasefix').' WHERE fixed = 0 ORDER BY `time`';
 $req = db_query($sql);
 if($req->rowCount() > 0) {

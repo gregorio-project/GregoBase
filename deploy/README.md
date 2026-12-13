@@ -191,6 +191,20 @@ it runs the new code. While the site is read-only (`READONLY`), the worker waits
 If the worker is stopped, nothing is lost: after 90 seconds without it, `chant_img.php` renders the scores itself
 again, as before the queue; the queued ones are rendered when the worker is back.
 
+### Checking the scores with gregorio
+
+Every rendering records what gregorio reports about the score (`gregobase_renderings.check_*`), and
+`gregorio-errors.php` lists the scores with errors. For the scores rendered before (with gregorio 5.2.1),
+`deploy/check-gabc.php` runs gregorio alone on each score, **without TeX and without touching its images**
+(about 20 minutes for the whole base; it can be stopped and started again, it goes on where it was):
+
+    sudo -u gregobase env HOME=/srv/www/gregobase TMPDIR=/srv/www/gregobase/tmp \
+      php /srv/www/gregobase/public/deploy/check-gabc.php
+
+Run it again after an upgrade of gregorio: it only checks the scores not checked yet with the installed version
+(`--all` for all of them, `--id N` for one). The chant page then warns that the score must be fixed
+before it is rendered again.
+
 ## Reinstalling after a disaster
 
     sudo deploy/install.sh --site gregobase --domain gregobase.selapa.net --data none --backup
