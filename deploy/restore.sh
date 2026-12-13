@@ -18,8 +18,29 @@ ENV_FILE=${2:?$USAGE}
 SNAPSHOT=${3:-latest}
 FROM_SITE=${4:-$SITE}
 HOME_DIR=/srv/www/$SITE
-# shellcheck source=/dev/null
-. "$HOME_DIR/.gregobase-install"
+# Settings of the site, parsed (never sourced): /etc/gregobase/sites/<site>.conf, or before December 2026
+# /srv/www/<site>/.gregobase-install if it belongs to root (same function in update.sh)
+read_state() {
+	local f=/etc/gregobase/sites/$1.conf key value
+	[ -f "$f" ] || f=/srv/www/$1/.gregobase-install
+	if [ ! -f "$f" ] || [ -L "$f" ] || [ "$(stat -c %u "$f")" != 0 ]; then
+		echo "No settings of site $1 (or not owned by root): $f" >&2; return 1
+	fi
+	while IFS='=' read -r key value; do
+		case $key in
+			BRANCH|REPO) [[ $value =~ ^[A-Za-z0-9._/:@+-]*$ ]] ;;
+			DOMAIN) [[ $value =~ ^[A-Za-z0-9.-]*$ ]] ;;
+			DB|DB_WP|WP_PREFIX) [[ $value =~ ^[A-Za-z0-9_]*$ ]] ;;
+			TEST) [[ $value =~ ^[01]?$ ]] ;;
+			*) continue ;;
+		esac || { echo "$f: invalid value of $key" >&2; return 1; }
+		printf -v "$key" '%s' "$value"
+	done < "$f"
+	# shellcheck disable=SC2034 # used by gregobase-maint
+	STATE_FILE=$f
+}
+DB='' DB_WP='' TEST=0
+read_state "$SITE"
 [ "$TEST" = 1 ] && { echo "$SITE is a test instance: no restore of real data there." >&2; exit 1; }
 set -a; # shellcheck source=/dev/null
 . "$ENV_FILE"; set +a
@@ -31,7 +52,8 @@ restic restore "$SNAPSHOT" --tag "$FROM_SITE" --target "$TARGET"
 
 SRC_HOME=$TARGET/srv/www/$FROM_SITE
 SRC_DUMPS=$TARGET/var/backups/gregobase/$FROM_SITE
-SRC_STATE=$SRC_HOME/.gregobase-install
+SRC_STATE=$TARGET/etc/gregobase/sites/$FROM_SITE.conf
+[ -f "$SRC_STATE" ] || SRC_STATE=$SRC_HOME/.gregobase-install    # backups made before December 2026
 SRC_DB=$(sed -n 's/^DB=//p' "$SRC_STATE"); SRC_DB_WP=$(sed -n 's/^DB_WP=//p' "$SRC_STATE")
 
 echo "== Databases $SRC_DB -> $DB${SRC_DB_WP:+, $SRC_DB_WP -> ${DB_WP:-(none: not restored)}}"

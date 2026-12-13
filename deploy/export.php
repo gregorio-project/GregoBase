@@ -36,8 +36,11 @@ require_once($root.'/include/data.php');
 // Address of the site, for the links in the files
 $base_url = $opts['base-url'] ?? null;
 if(!$base_url && defined('GB_BASE_URL')) $base_url = GB_BASE_URL;
-if(!$base_url && is_file(dirname($root).'/.gregobase-install')) {
-	$state = parse_ini_file(dirname($root).'/.gregobase-install', false, INI_SCANNER_RAW);
+// Settings of the site (deploy/install.sh): /etc/gregobase/sites/<site>.conf, <site> from /srv/www/<site>/public
+$site = basename(dirname($root));
+foreach(array('/etc/gregobase/sites/'.$site.'.conf', dirname($root).'/.gregobase-install') as $f) {
+	if($base_url || !preg_match('/^[a-z][a-z0-9-]{1,30}$/', $site) || !is_readable($f)) continue;
+	$state = @parse_ini_file($f, false, INI_SCANNER_RAW);
 	if(!empty($state['DOMAIN'])) $base_url = 'https://'.$state['DOMAIN'].'/';
 }
 if(!$base_url) $base_url = 'https://gregobase.selapa.net/';

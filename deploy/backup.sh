@@ -18,8 +18,30 @@ ACTION=${2:-backup}
 CONF=/etc/gregobase-backup
 HOME_DIR=/srv/www/$SITE
 DUMPS=/var/backups/gregobase/$SITE
-# shellcheck source=/dev/null
-. "$HOME_DIR/.gregobase-install"
+# Settings of the site, parsed (never sourced): /etc/gregobase/sites/<site>.conf, or before December 2026
+# /srv/www/<site>/.gregobase-install if it belongs to root (same function in update.sh)
+read_state() {
+	local f=/etc/gregobase/sites/$1.conf key value
+	[ -f "$f" ] || f=/srv/www/$1/.gregobase-install
+	if [ ! -f "$f" ] || [ -L "$f" ] || [ "$(stat -c %u "$f")" != 0 ]; then
+		echo "No settings of site $1 (or not owned by root): $f" >&2; return 1
+	fi
+	while IFS='=' read -r key value; do
+		case $key in
+			BRANCH|REPO) [[ $value =~ ^[A-Za-z0-9._/:@+-]*$ ]] ;;
+			DOMAIN) [[ $value =~ ^[A-Za-z0-9.-]*$ ]] ;;
+			DB|DB_WP|WP_PREFIX) [[ $value =~ ^[A-Za-z0-9_]*$ ]] ;;
+			TEST) [[ $value =~ ^[01]?$ ]] ;;
+			*) continue ;;
+		esac || { echo "$f: invalid value of $key" >&2; return 1; }
+		printf -v "$key" '%s' "$value"
+	done < "$f"
+	# shellcheck disable=SC2034 # used by gregobase-maint
+	STATE_FILE=$f
+}
+DB='' DB_WP=''
+read_state "$SITE" || exit 1
+cd /
 
 shopt -s nullglob
 REPOS=("$CONF"/repos/*.env)
@@ -58,7 +80,7 @@ for env in "${REPOS[@]}"; do
 					--exclude "$HOME_DIR/tmp" --exclude "$HOME_DIR/sessions" --exclude "$HOME_DIR/.texlive*" --exclude "$HOME_DIR/.cache" \
 					--exclude "$HOME_DIR/public/downloads" --exclude "$HOME_DIR/public/downloads.new" --exclude "$HOME_DIR/public/downloads.old" \
 					"$HOME_DIR" "$DUMPS" \
-					/etc/apache2/sites-available /etc/php /etc/apparmor.d/local /etc/gregobase-backup/repos \
+					/etc/apache2/sites-available /etc/php /etc/apparmor.d/local /etc/gregobase-backup/repos /etc/gregobase \
 				&& restic forget --quiet --tag "$SITE" --group-by host,tags \
 					--keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 				;;
