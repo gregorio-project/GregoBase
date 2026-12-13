@@ -71,4 +71,49 @@
 	document.addEventListener('DOMContentLoaded', function () {
 		document.querySelectorAll('textarea').forEach(fit);
 	});
+
+	// Suggestions of existing tags in the tag fields of the edit form, through the
+	// <datalist id="tag-suggestions" data-src="..."> they share (copies keep the list attribute):
+	// the browser shows the list in its own style and handles the keyboard
+	var tagTimer = null;
+	var tagField = function (t) { return t.matches && t.matches('input[name="tags[]"]'); };
+	function setTags(list, tags) {
+		list.replaceChildren.apply(list, tags.map(function (tag) {
+			var o = document.createElement('option');
+			o.value = tag;
+			return o;
+		}));
+	}
+	document.addEventListener('input', function (e) {
+		var input = e.target, list = document.getElementById('tag-suggestions');
+		if (!tagField(input) || !list) return;
+		clearTimeout(tagTimer);
+		var query = input.value.trim();
+		// A suggestion was chosen (inputType isn't set by every browser): no new search,
+		// which would open the list again
+		var chosen = e.inputType === 'insertReplacementText'
+			|| Array.prototype.some.call(list.options, function (o) { return o.value === input.value; });
+		if (!query || chosen) {
+			setTags(list, []);
+			return;
+		}
+		tagTimer = setTimeout(function () {
+			fetch(list.getAttribute('data-src') + '?q=' + encodeURIComponent(query))
+				.then(function (r) { return r.ok ? r.json() : []; })
+				.then(function (tags) {
+					// Too late: the field changed or was left meanwhile
+					if (input.value.trim() !== query || document.activeElement !== input) return;
+					setTags(list, tags);
+				})
+				.catch(function () {});
+		}, 200);
+	});
+	// Chrome opens the list on a click in a field: empty it when leaving a field,
+	// so that the next one doesn't show the suggestions of the previous one
+	document.addEventListener('focusout', function (e) {
+		var list = document.getElementById('tag-suggestions');
+		if (!tagField(e.target) || !list) return;
+		clearTimeout(tagTimer);
+		setTags(list, []);
+	});
 })();
