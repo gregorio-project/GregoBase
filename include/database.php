@@ -79,8 +79,8 @@ function db_placeholders($values) {
 	return implode(', ', array_fill(0, max(1, count($values)), '?'));
 }
 
-$db_prefix = 'gregobase_';
+// Name of a table: db('chants') is gregobase_chants
+const GB_DB_PREFIX = 'gregobase_';
 function db($s) {
-	global $db_prefix;
-	return $db_prefix.$s;
+	return GB_DB_PREFIX.$s;
 }
