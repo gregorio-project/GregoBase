@@ -63,8 +63,7 @@ while ($t = $req->fetch_assoc()) {
 	$tt = $req1->fetch_assoc();
 	$tags[] = $tt['tag'];
 }
-natcasesort($tags);
-$tags = array_values($tags); // natcasesort keeps the keys, which != would compare too
+sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
 
 $title = $c['incipit']?$c['incipit']:'New score';
 $custom_header = <<<HEADER
@@ -187,9 +186,8 @@ if(GB_READONLY) {
 	$mypost = validate_chant_fields($mypost);
 
 	$new_tag_ids = tag_ids($mypost['tags'] ?? array());
-	$new_tags = array_values($new_tag_ids);
-	natcasesort($new_tags);
-	$new_tags = array_values($new_tags);
+	$new_tags = $new_tag_ids;
+	sort($new_tags, SORT_NATURAL | SORT_FLAG_CASE); // values only, numbered from 0 like $tags
 	unset($mypost['tags']);
 
 	$fields = array('id','incipit','cantusid','version','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
