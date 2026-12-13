@@ -6,12 +6,12 @@ parameters:
     paths:
         - .
     excludePaths:
-        - vendor
+        - vendor (?)
         - include/vendor
-        - wordpress-retired
-        - scores
-        - temp
-        - downloads
+        - wordpress-retired (?)
+        - scores (?)
+        - temp (?)
+        - downloads (?)
     bootstrapFiles:
         - tests/phpstan-bootstrap.php
     # Settings of include/config.php (see include/config.sample.php): not versioned, may be absent
