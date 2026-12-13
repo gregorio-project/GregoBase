@@ -55,7 +55,7 @@ while(true) {
 	$job = gb_render_claim();
 	$c = $job ? db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$job[0]]) : null;
 	if($job && !$c) {
-		db_exec('DELETE FROM '.db('render_queue').' WHERE chant_id = ?', [$job[0]]);
+		db_exec('DELETE FROM '.db('renderings').' WHERE chant_id = ?', [$job[0]]);
 	}
 	db_disconnect();
 	if(!$job) {

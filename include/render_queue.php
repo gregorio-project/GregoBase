@@ -29,30 +29,30 @@ function gb_render_worker_alive() {
 // Asks for the rendering of a chant. A request made while it is being rendered is kept
 // for a new rendering afterwards (the score may have changed meanwhile).
 function gb_render_request($id, $user_id = null) {
-	db_exec('INSERT INTO '.db('render_queue').' (chant_id, status, requested, requested_by) VALUES (?, \'queued\', ?, ?)
+	db_exec('INSERT INTO '.db('renderings').' (chant_id, status, requested, requested_by) VALUES (?, \'queued\', ?, ?)
 		ON DUPLICATE KEY UPDATE again = (status = \'running\'), status = IF(status = \'running\', status, \'queued\'),
 			requested = VALUES(requested), requested_by = VALUES(requested_by)',
 		[intval($id), time(), $user_id ? intval($user_id) : null]);
 }
 
-// The request of a chant (row of gregobase_render_queue), or null
+// The request of a chant (row of gregobase_renderings), or null
 function gb_render_job($id) {
-	return db_row('SELECT * FROM '.db('render_queue').' WHERE chant_id = ?', [intval($id)]);
+	return db_row('SELECT * FROM '.db('renderings').' WHERE chant_id = ?', [intval($id)]);
 }
 
 // Number of requests waiting before this one
 function gb_render_position($job) {
-	return (int)db_value('SELECT COUNT(*) FROM '.db('render_queue').' WHERE status = \'queued\' AND requested < ?', [intval($job['requested'])]);
+	return (int)db_value('SELECT COUNT(*) FROM '.db('renderings').' WHERE status = \'queued\' AND requested < ?', [intval($job['requested'])]);
 }
 
 // Takes the oldest request; returns array(chant id, time it was taken), or null
 function gb_render_claim() {
 	for($i = 0; $i < 5; $i++) {
-		$id = db_value('SELECT chant_id FROM '.db('render_queue').' WHERE status = \'queued\' ORDER BY requested, chant_id LIMIT 1');
+		$id = db_value('SELECT chant_id FROM '.db('renderings').' WHERE status = \'queued\' ORDER BY requested, chant_id LIMIT 1');
 		if($id === null) return null;
 		$now = time();
 		// Several workers: only one takes it
-		if(db_exec('UPDATE '.db('render_queue').' SET status = \'running\', again = 0, started = ? WHERE chant_id = ? AND status = \'queued\'', [$now, intval($id)]) == 1) {
+		if(db_exec('UPDATE '.db('renderings').' SET status = \'running\', again = 0, started = ? WHERE chant_id = ? AND status = \'queued\'', [$now, intval($id)]) == 1) {
 			return array(intval($id), $now);
 		}
 	}
@@ -63,23 +63,24 @@ function gb_render_claim() {
 function gb_render_store($id, $result) {
 	$log = implode("\n", $result['log']);
 	if(strlen($log) > 20000) $log = substr($log, 0, 20000)."\n[...]";
-	db_exec('UPDATE '.db('render_queue').' SET status = IF(again, \'queued\', ?), again = 0, finished = ?, gregorio_version = ?, log = ? WHERE chant_id = ?',
-		[$result['ok'] ? (empty($result['gregorio_errors']) ? 'done' : 'warning') : 'error', time(), $result['gregorio_version'], $log, intval($id)]);
+	db_exec('UPDATE '.db('renderings').' SET status = IF(again, \'queued\', ?), again = 0, finished = ?, log = ? WHERE chant_id = ?',
+		[$result['ok'] ? (empty($result['gregorio_errors']) ? 'done' : 'warning') : 'error', time(), $log, intval($id)]);
+	// The version of the images shown: only when new images were made
 	if($result['ok'] && $result['gregorio_version']) {
 		gregorio_set_current_version($result['gregorio_version']);
-		db_exec('UPDATE '.db('chants').' SET `gregorio_version` = ? WHERE id = ?', [(string)$result['gregorio_version'], intval($id)]);
+		db_exec('UPDATE '.db('renderings').' SET gregorio_version = ? WHERE chant_id = ?', [(string)$result['gregorio_version'], intval($id)]);
 	}
 }
 
 // Requests left "running" by a worker that was stopped: back to the queue
 function gb_render_recover() {
-	return db_exec('UPDATE '.db('render_queue').' SET status = \'queued\' WHERE status = \'running\'');
+	return db_exec('UPDATE '.db('renderings').' SET status = \'queued\' WHERE status = \'running\'');
 }
 
 // Result of a rendering made outside the queue (chant_img.php without worker)
 function gb_render_record($id, $user_id, $result) {
 	gb_render_request($id, $user_id);
-	db_exec('UPDATE '.db('render_queue').' SET status = \'running\', again = 0, started = ? WHERE chant_id = ?', [time(), intval($id)]);
+	db_exec('UPDATE '.db('renderings').' SET status = \'running\', again = 0, started = ? WHERE chant_id = ?', [time(), intval($id)]);
 	gb_render_store($id, $result);
 }
 

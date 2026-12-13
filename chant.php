@@ -108,8 +108,8 @@ usort($c_p, function($a, $b) {
 // The score
 $score = array('copyrighted' => (bool)$c['copyrighted'], 'transcribed' => $c['gabc'] > '');
 if($score['transcribed'] && !$score['copyrighted']) {
-	$gv = $c['gregorio_version'] ?? null;
 	$job = gb_render_job($id);
+	$gv = $job['gregorio_version'] ?? null;
 	$current = gregorio_current_version();
 	// The version and the time of the rendering in the URL make the browser fetch the image again after a rendering
 	$score['img'] = 'chant_img.php?id='.$id.($gv ? '&v='.urlencode($gv) : '').($job && $job['finished'] ? '&r='.intval($job['finished']) : '');

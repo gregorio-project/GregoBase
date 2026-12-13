@@ -83,10 +83,9 @@ and `gregobase.js` (dialogs, rows of the edit form, text areas that grow) uses n
 `style.css` lays the pages out in one column on small screens (phones), and in the former fixed layout from 1024 px.
 
 ### Upgrading an existing database
-The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
-(`NULL` for scores rendered before it was recorded). Add the column with:
-
-    ALTER TABLE gregobase_chants ADD `gregorio_version` varchar(32) COLLATE utf8_unicode_ci DEFAULT NULL;
+The version of gregorio that made the images of each score is stored in `gregobase_renderings.gregorio_version`,
+with the state and the messages of its last rendering (`deploy/schema/003-renderings.php` moves it there from
+the former column `gregobase_chants.gregorio_version`; no row: rendered before the version was recorded).
 
 The chant page shows this version under the score and, to logged-in users, offers to render it again when it differs
 from the current version: the one used by the latest rendering, stored in `scores/gregorio_version`
@@ -97,7 +96,7 @@ Create a file named `READONLY` next to `scores.php` to switch GregoBase to read-
 See `include/readonly.php`.
 
 ### Queue of the scores to render
-Saving a score puts it in a queue (`gregobase_render_queue`, `include/render_queue.php`). The worker
+Saving a score puts it in a queue (`gregobase_renderings`, `include/render_queue.php`). The worker
 `deploy/render-worker.php`, a systemd service run as the site's user (`gregobase-render@<site>`, set up by
 `install.sh` and `update.sh`), renders the queued scores one at a time in the background, without keeping a database
 connection open while TeX runs. The chant page shows the state: waiting, rendering (the page reloads by itself),
