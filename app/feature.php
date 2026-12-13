@@ -1,10 +1,10 @@
 <?php
 /*
  * Lists of the scores that use a given GABC feature. Not linked from the menu: for the maintainers.
- *   /mgabc   scores in the former mgabc format of Andrew Hinkley (gabc starting with "["),
+ *   /feature/mgabc   scores in the former mgabc format of Andrew Hinkley (gabc starting with "["),
  *            https://github.com/ahinkley/mgabc
- *   /nabc    scores with neumes (nabc, after "|")
- *   /euouae  scores with an <eu> (EUOUAE) element
+ *   /feature/nabc    scores with neumes (nabc, after "|")
+ *   /feature/euouae  scores with an <eu> (EUOUAE) element
  */
 include('include/db.php');
 
