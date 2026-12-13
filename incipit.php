@@ -9,11 +9,11 @@ if(array_key_exists("letter", $_GET)) {
 	die('No letter');
 }
 
-$title = 'Incipit - '.h($l);
+$title = 'Incipit - '.$l;
 
 include('include/header.php');
 
-echo "<h2>$title</h2>\n";
+echo "<h2>".h($title)."</h2>\n";
 
 print_mode_filter($mode, array('letter' => $l));
 

@@ -70,6 +70,18 @@ They use PDO with prepared statements, so values are always passed as parameters
 The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older ones). Changes of the schema are files
 `deploy/schema/NNN-name.sql` (or `.php`), applied once by `deploy/migrate.php`.
 
+### Pages and templates
+Every page has the same layout: `include/header.php` prepares the menu and the notices and writes
+`templates/layout/header.php`; `include/footer.php` writes `templates/layout/footer.php`.
+The main pages (`chant.php`, `chant_edit.php`, `scores.php`) only read the database and prepare variables;
+their HTML is in `templates/`, plain PHP files where every value is escaped with `h()`:
+
+    template('chant', array('c' => $c, ...));   // writes templates/chant.php
+
+The site needs nothing from other servers: the Libre Baskerville font is in `fonts/` (SIL Open Font License),
+and `gregobase.js` (dialogs, rows of the edit form, text areas that grow) uses no library.
+`style.css` lays the pages out in one column on small screens (phones), and in the former fixed layout from 1024 px.
+
 ### Upgrading an existing database
 The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
 (`NULL` for scores rendered before it was recorded). Add the column with:

@@ -63,29 +63,12 @@ while ($t = $req->fetch()) {
 sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
 
 $title = $c['incipit']?$c['incipit']:'New score';
-$custom_header = <<<HEADER
-<script type="text/javascript" src="//ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js"></script>
-<script type="text/javascript" src="autoresize.jquery.js"></script>
-<script type="text/javascript" src="relCopy.min.js"></script>
-<script type="text/javascript">
-$(function () {
-  // Apply the autoresize plugin to your textarea
-  $("textarea").autoresize();
-});
-</script>
-<script type="text/javascript">
-$(function(){
-  var removeLink = ' <a href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>';
-$('a.add').relCopy({ append: removeLink});	
-});
-</script>
-HEADER;
 include('include/header.php');
 
 if(GB_READONLY) {
 	echo '<p><a href="'.($id ? 'chant.php?id='.$id : 'scores.php').'">Back</a></p>';
 } elseif(!$logged_in) {
-	echo '<p>Please <a href="wp-login.php?redirect_to='.urlencode('http'.(empty($_SERVER['HTTPS'])?'':'s').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI']).'&amp;reauth=1">login</a></p>';
+	echo '<p>Please <a href="login.php?redirect_to='.h(urlencode(gb_current_path())).'">login</a></p>';
 } elseif(count($mypost) > 0 && !csrf_check($mypost, 'edit-'.$id)) {
 	echo '<p>Your session has expired or the form is invalid. Please <a href="chant_edit.php?id='.$id.'">try again</a>.</p>';
 } elseif($id == '0' && count($mypost) > 0) {
@@ -265,123 +248,33 @@ if(GB_READONLY) {
 	} elseif(empty($gabc)) {
 		$gabc = array(array('gabc', "(c4)", array()),);
 	}
-	echo '<form action="chant_edit.php'.($id ? '?id='.$id : '').'" method="post">'.csrf_field('edit-'.$id);
-	echo '<div id="score">';
-	echo "<h4>Score</h4>";
-	$i = 0;
-	foreach($gabc as $g) {
-		echo '<p class="clone1'.($i>0?' copy'.$i:'').'">';
-		echo '<select name="type[]">';
-		echo '<option value="gabc"'.($g[0]=='gabc'?' selected="selected"':'').">GABC</option>\n";
-		echo '<option value="tex"'.($g[0]=='tex'?' selected="selected"':'').">TeX</option>\n";
-		echo "</select>\n";
-		echo '<textarea name="content[]" class="gabc">'.h($g[1]).'</textarea>';
-		echo ($i>0?' <a class="remove" href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>':'');
-		echo '</p>';
-		$i++;
+	$source_options = array();
+	foreach ($sources as $k => $s) {
+		$source_options[$k] = ($s['period']?$s['period']:$s['year']).' - '.$s['title'].' ('.$s['editor'].')';
 	}
-	echo '<a href="#" class="add" rel=".clone1"><img src="list-add.png" alt="Add more" /></a>';
-	echo "<h4>Hymn verses (GABC)</h4>\n";
-	echo '<textarea name="gabc_verses" class="gabc">'.h($c['gabc_verses'])."</textarea>\n";
-	echo "<h4>Hymn verses (TeX)</h4>\n";
-	echo '<textarea name="tex_verses" class="gabc">'.h($c['tex_verses'])."</textarea>\n";
-	echo '<br />&nbsp;</div>'."\n";
-	echo '<div id="info">
-	';
-	echo '<h4>Incipit</h4><input name="incipit" value="'.h($c['incipit']).'" />'."\n";
-	echo '<h4>Cantus ID</h4><input name="cantusid" value="'.h($c['cantusid']).'" />'."\n";
-	echo '<h4>Version</h4><input name="version" value="'.h($c['version']).'" />'."\n";
-	echo '<h4>Usage</h4><select name="office-part">'."\n";
-	echo '<option value="">Choose usage</option>'."\n";
-	foreach($txt['usage'] as $k => $v) {
-		echo '<option value="'.$k.'"'.($c['office-part']==$k?' selected="selected"':'').'>'.$v.'</option>'."\n";
-	}
-	echo "</select>\n";
-
-	echo "<h4>Mode</h4>\n";
-	echo '<select name="mode">'."\n";
-	echo '<option value=""></option>'."\n";
-	foreach(modes() as $k => $v) {
-		echo '<option value="'.$k.'"'.($c['mode']==$k?' selected="selected"':'').'>'.$v.'</option>'."\n";
-	}
-	echo "</select>\n";
-	echo ' - Ending <input name="mode_var" value="'.h($c['mode_var']).'" size="3" />'."\n";
-	echo '<h4>Commentary</h4><input name="commentary" value="'.h($c['commentary']).'" />';
-	echo "<h4>Initial style</h4>\n";
-	echo '<select name="initial">'."\n";
-	echo '<option value="0"'.($c['initial']== '0' ?' selected="selected"':'').'>No initial</option>'."\n";
-	echo '<option value="1"'.($c['initial']== '1' || !isset($c['initial'])?' selected="selected"':'').'>1-line initial</option>'."\n";
-	echo '<option value="2"'.($c['initial']== '2' ?' selected="selected"':'').'>2-lines initial</option>'."\n";
-	echo "</select>\n";
-
-	echo '<h4>Original transcriber</h4><input name="transcriber" value="'.h($c['transcriber']).'" />'."\n";
-
-	echo "<h4>Tags</h4>\n";
-	$i = 0;
-	foreach ($tags as $t) {
-		echo '<p class="clone3'.($i>0?' copy'.$i:'').'">';
-		echo '<input name="tags[]" value="'.h($t).'" />';
-		echo ($i>0?' <a class="remove" href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>':'');
-		echo '</p>';
-		$i++;
-	}
-	if(count($tags) == 0) {
-		echo '<p class="clone3">';
-		echo '<input name="tags[]" />';
-		echo '</p>';
-	}
-	echo '<a href="#" class="add" rel=".clone3"><img src="list-add.png" alt="Add more" /></a>';
-	
-	echo "<h4>Remarks</h4>\n";
-	echo '<textarea name="remarks" class="gabc">'.h($c['remarks'])."</textarea>\n";
-
-	function sources_box($so) {
-		global $sources;
-		$sources_box = '<select class="sources" name="source[]">'."\n";
-		$sources_box .= '<option value="0">Choose source</option>'."\n";
-		foreach ($sources as $k => $s) {
-			$sources_box .= '<option value="'.$k.'"'.($k==$so?' selected="selected"':'').">".($s['period']?$s['period']:$s['year']).' - '.$s['title'].' ('.$s['editor'].")</option>\n";
-		}
-		$sources_box .= "</select>\n";
-		echo $sources_box;
-	}
-	echo "<h4>Sources</h4>\n";
-	echo '<span style="margin-left:295px;">Page</span><span style="margin-left:30px;">Sequence</span><span style="margin-left:10px;">Extent</span>';
-	$i = 0;
+	// Images of the source pages, below the form
+	$source_pages = array();
 	foreach ($c_s as $s) {
-		echo '<p class="clone2'.($i>0?' copy'.$i:'').'">';
-		sources_box($s['source']);
-		echo '<input class="sourcesi" name="page[]" value="'.h($s['page']).'" />';
-		echo '<input class="sourcesi" name="sequence[]" value="'.h($s['sequence']).'" />';
-		echo '<input class="sourcesi" name="extent[]" value="'.h($s['extent']).'" />';
-		echo ($i>0?' <a class="remove" href="#" onclick="$(this).parent().slideUp(function(){ $(this).remove() }); return false"><img src="list-remove.png" alt="Remove" /></a>':'');
-		echo '</p>';
-		$i++;
-	}
-	if(count($c_s) == 0) {
-		echo '<p class="clone2">';
-		sources_box('0');
-		echo '<input size="2" name="page[]" />';
-		echo '<input size="2" name="sequence[]" />';
-		echo '<input size="2" name="extent[]" />';
-		echo '</p>';
-	}
-	echo '<a href="#" class="add" rel=".clone2"><img src="list-add.png" alt="Add more" /></a>';
-	
-	echo '<p><input type="hidden" name="id" value="'.$id.'" /><input type="submit" /></p>';
-
-	foreach ($c_s as $s) {
-		if(is_dir('./sources/'.$s['source']) && !(is_array($sources[$s['source']]['pages']) && !in_array($s['page'],$sources[$s['source']]['pages']))) {
-			$source_label = "<i>".$sources[$s['source']]['title'].", ".$sources[$s['source']]['editor'].", ".$sources[$s['source']]['year']."</i>".($s['page']>''?", p. ".h($s['page']):'');
-			echo '<p>'.$source_label."<br />\n";
+		$src = $sources[$s['source']] ?? null;
+		if($src && is_dir('./sources/'.$s['source']) && !(is_array($src['pages']) && !in_array($s['page'],$src['pages']))) {
+			$images = array();
 			for($i = 0; $i < max(1,$s['extent']); $i++) {
-				echo '<img src="sources/'.$s['source'].'/'.((is_array($sources[$s['source']]['pages']) ? array_search($s['page'],$sources[$s['source']]['pages']) : null)+$i).'.png" alt="" /><br />'."\n";
+				$images[] = 'sources/'.$s['source'].'/'.((is_array($src['pages']) ? array_search($s['page'],$src['pages']) : null)+$i).'.png';
 			}
-			echo "</p>\n<hr />\n";
+			$source_pages[] = array('label_html' => "<i>".$src['title'].", ".$src['editor'].", ".$src['year']."</i>".($s['page']>''?", p. ".h($s['page']):''), 'images' => $images);
 		}
 	}
-	echo "</div>\n";
-	echo "</form>\n";
+	template('chant_edit', array(
+		'id' => $id,
+		'c' => $c,
+		'gabc' => $gabc,
+		'tags' => $tags ? $tags : array(''),
+		'chant_sources' => $c_s ? $c_s : array(array('source' => '0', 'page' => '', 'sequence' => '', 'extent' => '')),
+		'source_options' => $source_options,
+		'source_pages' => $source_pages,
+		'usages' => $txt['usage'],
+		'modes' => modes(),
+	));
 }
 
 include('include/footer.php');
