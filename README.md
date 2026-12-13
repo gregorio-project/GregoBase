@@ -1,7 +1,7 @@
 # Gregobase
 
 ### Prerequisites
-* PHP 8.x with the `mysqli` and `mbstring` extensions, and `exec()` allowed
+* PHP 8.3 or later with the `pdo_mysql` and `mbstring` extensions, and `exec()` allowed
 * MariaDB or MySQL
 * A `sendmail` command (e.g. `msmtp-mta` relaying to an SMTP service) for the registration and password e-mails
 * Score rendering (`chant_img.php`):
@@ -60,6 +60,15 @@ and their password hash (checked in the WordPress format, then rehashed at the f
 
 New accounts are confirmed by e-mail; the forms are protected by a hidden field, a minimum delay, a small proof of
 work computed by the browser (`antibot.js`) and rate limits.
+
+### Database access
+`include/database.php` gives the functions used for every query: `db_all()`, `db_row()`, `db_value()`, `db_exec()`...
+They use PDO with prepared statements, so values are always passed as parameters, never put into the SQL:
+
+    $c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
+
+The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older ones). Changes of the schema are files
+`deploy/schema/NNN-name.sql` (or `.php`), applied once by `deploy/migrate.php`.
 
 ### Upgrading an existing database
 The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`

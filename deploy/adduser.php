@@ -15,15 +15,13 @@ if(empty($o['login']) || empty($o['email'])) {
 $role = $o['role'] ?? 'contributor';
 if(!in_array($role, array('contributor', 'editor', 'admin'), true)) { fwrite(STDERR, "invalid role\n"); exit(2); }
 require(dirname(__DIR__).'/include/config.php');
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-$db = isset($o['root']) ? new mysqli('localhost', 'root', '', DATABASE) : new mysqli(HOST, USER, PASSWORD, DATABASE);
-$db->set_charset('utf8mb4');
+require(dirname(__DIR__).'/include/database.php');
+$db = isset($o['root']) ? db_connect('localhost', 'root', '', DATABASE) : db_connect(HOST, USER, PASSWORD, DATABASE);
 $password = rtrim(strtr(base64_encode(random_bytes(12)), '+/', 'xy'), '=');
 $hash = password_hash($password, PASSWORD_DEFAULT);
 $name = $o['name'] ?? $o['login'];
 $t = time();
 $stmt = $db->prepare('INSERT INTO gregobase_users (login, email, display_name, password_hash, role, active, created) VALUES (?, ?, ?, ?, ?, 1, ?)
 	ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = VALUES(role), active = 1');
-$stmt->bind_param('sssssi', $o['login'], $o['email'], $name, $hash, $role, $t);
-$stmt->execute();
+$stmt->execute(array($o['login'], $o['email'], $name, $hash, $role, $t));
 echo $o['login'], ' / ', $password, ' (', $role, ")\n";

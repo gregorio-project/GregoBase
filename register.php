@@ -23,11 +23,8 @@ if($open && isset($_GET['key'])) {
 		$errors[] = 'This username or e-mail address has been taken in the meantime. Please register again.';
 	} else {
 		$d = $t['data'];
-		$stmt = $mysqli->prepare('INSERT INTO '.db('users').' (login, email, display_name, password_hash, role, active, created) VALUES (?, ?, ?, ?, \'contributor\', 1, ?)');
-		$now = time();
-		$stmt->bind_param('ssssi', $d['login'], $d['email'], $d['display_name'], $d['password_hash'], $now);
-		if(!$stmt->execute()) sql_error('INSERT user');
-		$stmt->close();
+		db_exec('INSERT INTO '.db('users').' (login, email, display_name, password_hash, role, active, created) VALUES (?, ?, ?, ?, \'contributor\', 1, ?)',
+			[(string)$d['login'], (string)$d['email'], (string)$d['display_name'], (string)$d['password_hash'], time()]);
 		gb_redirect('login.php?registered=1');
 	}
 } elseif($open && $_SERVER['REQUEST_METHOD'] === 'POST') {

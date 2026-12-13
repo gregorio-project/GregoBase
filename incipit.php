@@ -17,27 +17,15 @@ echo "<h2>$title</h2>\n";
 
 print_mode_filter($mode, array('letter' => $l));
 
+$params = array();
 if($l) {
-	$sql1 = 'SELECT * FROM '.db('chants')
-		.' WHERE `duplicateof` IS NULL'
-		.' AND `incipit` LIKE "'.$mysqli->real_escape_string(addcslashes($l, '%_\\')).'%"'
-		.mode_where_clause($mode)
-		.' ORDER BY incipit ASC';
+	$params[] = addcslashes($l, '%_\\').'%';
+	$where = ' AND `incipit` LIKE ?';
 } else {
-	$sql1 = 'SELECT * FROM '.db('chants')
-		." WHERE `duplicateof` IS NULL"
-		." AND (`incipit` LIKE '' OR UPPER(incipit) REGEXP '^[^A-ZÆŒ].*')"
-		.mode_where_clause($mode)
-		.' ORDER BY incipit ASC';
+	$where = " AND (`incipit` LIKE '' OR UPPER(incipit) REGEXP '^[^A-ZÆŒ].*')";
 }
-
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-
-$chants = array();
-
-while($c = $req1->fetch_assoc()) {
-	$chants[] = $c;
-}
+$where .= mode_where_clause($mode, $params);
+$chants = db_all('SELECT * FROM '.db('chants').' WHERE `duplicateof` IS NULL'.$where.' ORDER BY incipit ASC', $params);
 
 if(count($chants)) {
 	usort($chants, "custom_cmp");

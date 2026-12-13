@@ -14,10 +14,7 @@ if(isset($_GET['confirm_email'])) {
 	} elseif(gb_user_by('email', $t['data']['email'])) {
 		$errors[] = 'This e-mail address is already used by another account.';
 	} else {
-		$stmt = $mysqli->prepare('UPDATE '.db('users').' SET email = ? WHERE id = ?');
-		$stmt->bind_param('si', $t['data']['email'], $t['user_id']);
-		$stmt->execute();
-		$stmt->close();
+		db_exec('UPDATE '.db('users').' SET email = ? WHERE id = ?', [(string)$t['data']['email'], (int)$t['user_id']]);
 		if($logged_in && $current_user->ID == $t['user_id']) $current_user->email = $t['data']['email'];
 		$message = 'Your e-mail address is now <b>'.h($t['data']['email']).'</b>.';
 	}
@@ -47,10 +44,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 		if(mb_strlen($name) > 100) {
 			$errors[] = 'The display name is too long.';
 		} else {
-			$stmt = $mysqli->prepare('UPDATE '.db('users').' SET display_name = ? WHERE id = ?');
-			$stmt->bind_param('si', $name, $u['id']);
-			$stmt->execute();
-			$stmt->close();
+			db_exec('UPDATE '.db('users').' SET display_name = ? WHERE id = ?', [$name, (int)$u['id']]);
 			$u['display_name'] = $current_user->display_name = $name;
 			$message = 'Your display name has been changed.';
 		}

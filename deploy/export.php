@@ -28,8 +28,6 @@ function fail($s) { fwrite(STDERR, "export: $s\n"); exit(1); }
 $root = dirname(__DIR__);
 chdir($root);
 require($root.'/include/db.php');
-if($mysqli->connect_errno) fail('cannot connect to the database');
-$mysqli->set_charset('utf8mb4');
 require($root.'/include/sources.php');
 require_once($root.'/include/data.php');
 
@@ -78,22 +76,17 @@ function add_file($path, $description, $extra = array()) {
 
 // ---------------------------------------------------------------- data
 $chants = array();
-$req = $mysqli->query('SELECT * FROM '.db('chants').' ORDER BY id') or fail($mysqli->error);
-while($c = $req->fetch_assoc()) $chants[(int)$c['id']] = $c;
+foreach(db_all('SELECT * FROM '.db('chants').' ORDER BY id') as $c) $chants[(int)$c['id']] = $c;
 $chant_sources = array();
-$req = $mysqli->query('SELECT * FROM '.db('chant_sources').' ORDER BY chant_id, source, sequence') or fail($mysqli->error);
-while($s = $req->fetch_assoc()) $chant_sources[(int)$s['chant_id']][] = $s;
+foreach(db_all('SELECT * FROM '.db('chant_sources').' ORDER BY chant_id, source, sequence') as $s) $chant_sources[(int)$s['chant_id']][] = $s;
 $tags = array();
-$req = $mysqli->query('SELECT id, tag FROM '.db('tags').' ORDER BY tag') or fail($mysqli->error);
-while($t = $req->fetch_row()) $tags[(int)$t[0]] = $t[1];
+foreach(db_all('SELECT id, tag FROM '.db('tags').' ORDER BY tag') as $t) $tags[(int)$t['id']] = $t['tag'];
 $chant_tags = array();
-$req = $mysqli->query('SELECT chant_id, tag_id FROM '.db('chant_tags').' ORDER BY chant_id, tag_id') or fail($mysqli->error);
-while($t = $req->fetch_row()) {
-	if(isset($tags[(int)$t[1]])) $chant_tags[(int)$t[0]][] = array((int)$t[1], $tags[(int)$t[1]]);
+foreach(db_all('SELECT chant_id, tag_id FROM '.db('chant_tags').' ORDER BY chant_id, tag_id') as $t) {
+	if(isset($tags[(int)$t['tag_id']])) $chant_tags[(int)$t['chant_id']][] = array((int)$t['tag_id'], $tags[(int)$t['tag_id']]);
 }
 $last_change = array();
-$req = $mysqli->query('SELECT chant_id, MAX(time) FROM '.db('changesets').' GROUP BY chant_id') or fail($mysqli->error);
-while($t = $req->fetch_row()) $last_change[(int)$t[0]] = (int)$t[1];
+foreach(db_all('SELECT chant_id, MAX(time) AS t FROM '.db('changesets').' GROUP BY chant_id') as $t) $last_change[(int)$t['chant_id']] = (int)$t['t'];
 say(count($chants).' chants, '.count($sources).' sources, '.count($tags).' tags');
 
 // ---------------------------------------------------------------- SQL dump
@@ -102,10 +95,11 @@ $data_tables = array('chants', 'chant_sources', 'chant_tags', 'sources', 'tags')
 $structure_tables = array('changes', 'changesets', 'pleasefix', 'proofreading');
 
 function sql_value($v) {
-	global $mysqli;
-	return $v === null ? 'NULL' : "'".$mysqli->real_escape_string((string)$v)."'";
+	global $pdo;
+	return $v === null ? 'NULL' : $pdo->quote((string)$v);
 }
 
+$unbuffered = class_exists('Pdo\\Mysql') ? Pdo\Mysql::ATTR_USE_BUFFERED_QUERY : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY;
 $gz = gzopen($new.'/gregobase.sql.gz', 'wb6') or fail('cannot write gregobase.sql.gz');
 gzwrite($gz, "-- GregoBase: scores, sources and tags (".gmdate('Y-m-d H:i')." UTC), $base_url\n"
 	."-- License of the transcriptions: CC0 1.0 (".GB_DATA_LICENSE_URL.")\n"
@@ -115,12 +109,18 @@ gzwrite($gz, "-- GregoBase: scores, sources and tags (".gmdate('Y-m-d H:i')." UT
 	."SET NAMES utf8mb4;\nSET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\nSET FOREIGN_KEY_CHECKS = 0;\nSET time_zone = '+00:00';\nSTART TRANSACTION;\n\n");
 foreach(array_merge($data_tables, $structure_tables) as $t) {
 	$table = db($t);
-	$r = $mysqli->query('SHOW CREATE TABLE `'.$table.'`');
-	if(!$r) { say("(no table $table)"); continue; }
-	$create = preg_replace('/ AUTO_INCREMENT=\d+/', '', $r->fetch_row()[1]);
+	try {
+		$create = $pdo->query('SHOW CREATE TABLE `'.$table.'`')->fetchColumn(1);
+	} catch(PDOException $e) {
+		say("(no table $table)");
+		continue;
+	}
+	$create = preg_replace('/ AUTO_INCREMENT=\d+/', '', $create);
 	gzwrite($gz, "CREATE TABLE IF NOT EXISTS ".substr($create, strlen('CREATE TABLE '))."; \n\n");
 	if(!in_array($t, $data_tables, true)) continue;
-	$req = $mysqli->query('SELECT * FROM `'.$table.'`', MYSQLI_USE_RESULT) or fail($mysqli->error);
+	// Unbuffered: the rows are written as they come, without keeping the table in memory
+	$pdo->setAttribute($unbuffered, false);
+	$req = $pdo->query('SELECT * FROM `'.$table.'`');
 	$cols = null;
 	$rows = array();
 	$n = 0;
@@ -130,7 +130,7 @@ foreach(array_merge($data_tables, $structure_tables) as $t) {
 			.implode(",\n", $rows).";\n");
 		$rows = array();
 	};
-	while($row = $req->fetch_assoc()) {
+	while($row = $req->fetch()) {
 		if($t == 'chants' && !empty($row['copyrighted'])) {
 			$row['gabc'] = $row['gabc_verses'] = $row['tex_verses'] = null;
 		}
@@ -140,7 +140,8 @@ foreach(array_merge($data_tables, $structure_tables) as $t) {
 		if(count($rows) >= 200) $flush();
 	}
 	$flush();
-	$req->free();
+	$req->closeCursor();
+	$pdo->setAttribute($unbuffered, true);
 	gzwrite($gz, "\n");
 	say("sql: $table, $n rows");
 }

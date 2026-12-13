@@ -280,9 +280,9 @@ function makeimgfiles($id, $tex, $suffix = '') {
 $uri = __DIR__.'/scores/svg/'.$id.'.svg';
 # Re-rendering is expensive: only for logged-in users
 if(!is_file($uri) || (!GB_READONLY && $logged_in && array_key_exists("force", $_GET) && $_GET["force"] == "1")) {
-	$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
-	$req1 = $mysqli->query($sql1) or sql_error($sql1);
-	$c = $req1->fetch_assoc();
+	$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = ?';
+	$req1 = db_query($sql1, [intval($id)]);
+	$c = $req1->fetch();
 	if(!$c) {
 		die('Wrong id');
 	}
@@ -291,8 +291,8 @@ if(!is_file($uri) || (!GB_READONLY && $logged_in && array_key_exists("force", $_
 	# Version of gregorio used for this rendering (NULL: rendered before it was recorded)
 	if($rendered && $gregorio_version) {
 		gregorio_set_current_version($gregorio_version);
-		$sql2 = 'UPDATE '.db('chants').' SET `gregorio_version` = "'.$mysqli->real_escape_string($gregorio_version).'" WHERE id = '.$id;
-		$mysqli->query($sql2);
+		$sql2 = 'UPDATE '.db('chants').' SET `gregorio_version` = ? WHERE id = ?';
+		db_exec($sql2, [(string)$gregorio_version, intval($id)]);
 	}
 	# Re-rendering requested from the chant page: go back to it
 	if(array_key_exists("back", $_GET) && $_GET["back"] == "1") {

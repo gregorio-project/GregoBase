@@ -7,15 +7,15 @@ if(array_key_exists("changeset", $_GET)) {
 } else {
 	die('No changeset');
 }
-$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.intval($chgset[1]);
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-$c = $req1->fetch_assoc();
-$sql1 = 'SELECT * FROM '.db('changesets').' WHERE `chant_id` = '.intval($chgset[1]).' AND `time` > '.intval($chgset[0]).' ORDER BY `time` DESC';
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-while($n = $req1->fetch_assoc()) {
-	$sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = "'.$n['time'].'|'.$n['chant_id'].'|'.$n['user_id'].'" ORDER BY field';
-	$req2 = $mysqli->query($sql2) or sql_error($sql2);
-	while($o = $req2->fetch_assoc()) {
+$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = ?';
+$req1 = db_query($sql1, [intval($chgset[1])]);
+$c = $req1->fetch();
+$sql1 = 'SELECT * FROM '.db('changesets').' WHERE `chant_id` = ? AND `time` > ? ORDER BY `time` DESC';
+$req1 = db_query($sql1, [intval($chgset[1]), intval($chgset[0])]);
+while($n = $req1->fetch()) {
+	$sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = ? ORDER BY field';
+	$req2 = db_query($sql2, [intval($n['time']).'|'.intval($n['chant_id']).'|'.intval($n['user_id'])]);
+	while($o = $req2->fetch()) {
 		$c[$o['field']] = $o['changed'];
 	}
 }
@@ -23,9 +23,9 @@ while($n = $req1->fetch_assoc()) {
 $title = 'History - '.h($c['incipit'] ?? '');
 include('include/header.php');
 echo "<h2>$title</h2>\n";
-$sql1 = 'SELECT * FROM '.db('changesets').' WHERE `user_id` = '.intval($chgset[2]).' AND `chant_id` = '.intval($chgset[1]).' AND `time` = '.intval($chgset[0]);
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-$m = $req1->fetch_assoc();
+$sql1 = 'SELECT * FROM '.db('changesets').' WHERE `user_id` = ? AND `chant_id` = ? AND `time` = ?';
+$req1 = db_query($sql1, [intval($chgset[2]), intval($chgset[1]), intval($chgset[0])]);
+$m = $req1->fetch();
 if($m) {
 	echo "<h4>".date("M d, Y",$m['time'])." (".user_display_name($m['user_id']).")</h4>\n";
 	echo "<p>".h($m['comment'])."</p>\n";
@@ -37,27 +37,27 @@ function tags_text($tags) {
 	sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
 	return json_encode($tags, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
-$sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = "'.$mysqli->real_escape_string($_GET['changeset']).'" ORDER BY field';
-$req2 = $mysqli->query($sql2) or sql_error($sql2);
-while($f = $req2->fetch_assoc()) {
+$sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = ? ORDER BY field';
+$req2 = db_query($sql2, [(string)($_GET['changeset'])]);
+while($f = $req2->fetch()) {
 	echo '<p><i>'.h($f['field'])."</i><br />\n";
 	$from_text = $f['changed'];
 	if($f['field'] == 'sources') {
 		$c_s = array();
-		$sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.intval($chgset[1]);
-		$req = $mysqli->query($sql) or sql_error($sql);
-		while ($s = $req->fetch_assoc()) {
+		$sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = ?';
+		$req = db_query($sql, [intval($chgset[1])]);
+		while ($s = $req->fetch()) {
 			$c_s[] = $s;
 		}
 		$to_text = json_encode($c_s);
 	} elseif($f['field'] == 'tags') {
 		$tags = array();
-		$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = '.intval($chgset[1]);
-		$req = $mysqli->query($sql) or sql_error($sql);
-		while ($t = $req->fetch_assoc()) {
-			$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.intval($t['tag_id']);
-			$req1 = $mysqli->query($sql1) or sql_error($sql1);
-			$tt = $req1->fetch_assoc();
+		$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = ?';
+		$req = db_query($sql, [intval($chgset[1])]);
+		while ($t = $req->fetch()) {
+			$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = ?';
+			$req1 = db_query($sql1, [intval($t['tag_id'])]);
+			$tt = $req1->fetch();
 			$tags[] = $tt['tag'];
 		}
 		$to_text = tags_text($tags);

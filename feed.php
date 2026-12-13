@@ -19,10 +19,10 @@ $max = array_key_exists('max-results', $_GET)?intval($_GET['max-results']):50;
 $start = max(0, $start);
 $max = min(max(1, $max), 500);
 
-$sql1 = 'SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT '.$start.','.$max;
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
+$sql1 = 'SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT ?,?';
+$req1 = db_query($sql1, [intval($start), intval($max)]);
 
-$m = $req1->fetch_assoc();
+$m = $req1->fetch();
 if($m) {
 echo '<updated>'.date(DATE_ATOM,$m['time']).'</updated>
 
@@ -41,7 +41,7 @@ echo '<entry>
 ';
 }
 
-while($m = $req1->fetch_assoc()) {
+while($m = $req1->fetch()) {
 	$t = chant_from_id($m['chant_id']);
 	if($t) {
 		echo '<entry>

@@ -1,9 +1,7 @@
 <?php
 $sources = array();
 
-$sql1 = 'SELECT * FROM '.db('sources').' ORDER BY year,editor,title';
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-while ($s = $req1->fetch_assoc()) {
+foreach(db_all('SELECT * FROM '.db('sources').' ORDER BY year,editor,title') as $s) {
 	$pages = json_decode($s['pages'] ?? '');
 	if($pages) $pages = array_map('strval', $pages);
 	$s['pages'] = $pages;

@@ -93,7 +93,6 @@ function gb_anonymous_user() {
 }
 
 function gb_load_current_user() {
-	global $mysqli;
 	gb_session_resume();
 	if(empty($_SESSION['user_id'])) return gb_anonymous_user();
 	$u = gb_user_by('id', (int)$_SESSION['user_id']);
@@ -107,15 +106,8 @@ function gb_load_current_user() {
 }
 
 function gb_user_by($field, $value) {
-	global $mysqli;
 	if(!in_array($field, array('id', 'login', 'email'), true)) return null;
-	$stmt = $mysqli->prepare('SELECT * FROM '.db('users').' WHERE `'.$field.'` = ?');
-	if(!$stmt) sql_error('SELECT users');
-	$stmt->bind_param($field === 'id' ? 'i' : 's', $value);
-	$stmt->execute();
-	$u = $stmt->get_result()->fetch_assoc();
-	$stmt->close();
-	return $u ?: null;
+	return db_row('SELECT * FROM '.db('users').' WHERE `'.$field.'` = ?', [$field === 'id' ? (int)$value : (string)$value]);
 }
 
 // Changes when the password changes, so that the other sessions of the account are closed
@@ -124,7 +116,6 @@ function gb_password_fingerprint($hash) {
 }
 
 function gb_login_user($u, $remember) {
-	global $mysqli;
 	gb_session_start();
 	if(PHP_SAPI !== 'cli') session_regenerate_id(true);
 	$_SESSION['user_id'] = (int)$u['id'];
@@ -132,7 +123,7 @@ function gb_login_user($u, $remember) {
 	if($remember && PHP_SAPI !== 'cli') {
 		setcookie(session_name(), session_id(), gb_cookie_options(GB_REMEMBER_DAYS * 86400));
 	}
-	$mysqli->query('UPDATE '.db('users').' SET last_login = '.time().' WHERE id = '.(int)$u['id']);
+	db_exec('UPDATE '.db('users').' SET last_login = ? WHERE id = ?', [time(), (int)$u['id']]);
 }
 
 function gb_is_role($user, $roles) {
@@ -141,14 +132,12 @@ function gb_is_role($user, $roles) {
 
 // Display name of an account (HTML-escaped), or '' if the account doesn't exist (anymore)
 function user_display_name($id) {
-	global $mysqli;
 	static $cache = array();
 	$id = (int)$id;
 	if(!array_key_exists($id, $cache)) {
 		$cache[$id] = '';
 		if($id > 0) {
-			$req = $mysqli->query('SELECT display_name FROM '.db('users').' WHERE id = '.$id);
-			if($req && ($r = $req->fetch_row())) $cache[$id] = $r[0];
+			$cache[$id] = (string)db_value('SELECT display_name FROM '.db('users').' WHERE id = ?', [$id]);
 		}
 	}
 	return h($cache[$id]);
@@ -220,7 +209,6 @@ function gb_phpass_crypt($password, $setting) {
 
 // Checks login and password; returns the account, or an error message
 function gb_authenticate($login, $password) {
-	global $mysqli;
 	$login = trim((string)$login);
 	if($login === '' || $password === '') return 'Please fill in your username and password.';
 	if(gb_throttled('login-ip', gb_client_ip(), 20, 900) || gb_throttled('login', mb_strtolower($login), 5, 900)) {
@@ -235,21 +223,14 @@ function gb_authenticate($login, $password) {
 	if(!$u['active']) return 'This account is suspended.';
 	if(gb_password_needs_rehash($u['password_hash'])) {
 		$u['password_hash'] = gb_hash_password($password);
-		$stmt = $mysqli->prepare('UPDATE '.db('users').' SET password_hash = ? WHERE id = ?');
-		$stmt->bind_param('si', $u['password_hash'], $u['id']);
-		$stmt->execute();
-		$stmt->close();
+		db_exec('UPDATE '.db('users').' SET password_hash = ? WHERE id = ?', [$u['password_hash'], (int)$u['id']]);
 	}
 	return $u;
 }
 
 function gb_set_password($user_id, $password) {
-	global $mysqli;
 	$hash = gb_hash_password($password);
-	$stmt = $mysqli->prepare('UPDATE '.db('users').' SET password_hash = ? WHERE id = ?');
-	$stmt->bind_param('si', $hash, $user_id);
-	$stmt->execute();
-	$stmt->close();
+	db_exec('UPDATE '.db('users').' SET password_hash = ? WHERE id = ?', [$hash, (int)$user_id]);
 	return $hash;
 }
 
@@ -267,70 +248,44 @@ function gb_client_ip() {
 }
 
 function gb_throttled($action, $key, $max, $seconds) {
-	global $mysqli;
-	$stmt = $mysqli->prepare('SELECT COUNT(*) FROM '.db('throttle').' WHERE action = ? AND `key` = ? AND time > ?');
-	$since = time() - $seconds;
-	$stmt->bind_param('ssi', $action, $key, $since);
-	$stmt->execute();
-	$n = $stmt->get_result()->fetch_row()[0];
-	$stmt->close();
+	$n = db_value('SELECT COUNT(*) FROM '.db('throttle').' WHERE action = ? AND `key` = ? AND time > ?', [(string)$action, (string)$key, time() - $seconds]);
 	return $n >= $max;
 }
 
 function gb_throttle_hit($action, $key) {
-	global $mysqli;
-	$stmt = $mysqli->prepare('INSERT INTO '.db('throttle').' (action, `key`, time) VALUES (?, ?, ?)');
-	$now = time();
-	$stmt->bind_param('ssi', $action, $key, $now);
-	$stmt->execute();
-	$stmt->close();
+	db_exec('INSERT INTO '.db('throttle').' (action, `key`, time) VALUES (?, ?, ?)', [(string)$action, (string)$key, time()]);
 	// Housekeeping: nothing is checked over more than a day
-	if(random_int(1, 50) === 1) $mysqli->query('DELETE FROM '.db('throttle').' WHERE time < '.(time() - 86400));
+	if(random_int(1, 50) === 1) db_exec('DELETE FROM '.db('throttle').' WHERE time < ?', [time() - 86400]);
 }
 
 // ---------------------------------------------------------------- one-time tokens (e-mail links)
 
 // Returns the token to put in the link; only its hash is stored
 function gb_token_create($purpose, $user_id, $lifetime, $data = null) {
-	global $mysqli;
 	$token = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
 	$hash = hash('sha256', $token);
 	$expires = time() + $lifetime;
 	$json = $data === null ? null : json_encode($data);
-	$stmt = $mysqli->prepare('INSERT INTO '.db('tokens').' (token_hash, purpose, user_id, data, expires) VALUES (?, ?, ?, ?, ?)');
-	$stmt->bind_param('ssisi', $hash, $purpose, $user_id, $json, $expires);
-	$stmt->execute();
-	$stmt->close();
-	$mysqli->query('DELETE FROM '.db('tokens').' WHERE expires < '.time());
+	db_exec('INSERT INTO '.db('tokens').' (token_hash, purpose, user_id, data, expires) VALUES (?, ?, ?, ?, ?)', [$hash, (string)$purpose, (int)$user_id, $json, $expires]);
+	db_exec('DELETE FROM '.db('tokens').' WHERE expires < ?', [time()]);
 	return $token;
 }
 
 // Returns the token's row (data decoded) without using it, or null
 function gb_token_find($purpose, $token) {
-	global $mysqli;
 	if(!is_string($token) || !preg_match('/^[-_a-zA-Z0-9]{20,64}$/', $token)) return null;
 	$hash = hash('sha256', $token);
-	$stmt = $mysqli->prepare('SELECT * FROM '.db('tokens').' WHERE token_hash = ? AND purpose = ? AND expires >= ?');
-	$now = time();
-	$stmt->bind_param('ssi', $hash, $purpose, $now);
-	$stmt->execute();
-	$t = $stmt->get_result()->fetch_assoc();
-	$stmt->close();
+	$t = db_row('SELECT * FROM '.db('tokens').' WHERE token_hash = ? AND purpose = ? AND expires >= ?', [$hash, (string)$purpose, time()]);
 	if(!$t) return null;
 	$t['data'] = $t['data'] === null ? null : json_decode($t['data'], true);
 	return $t;
 }
 
 function gb_token_use($purpose, $token) {
-	global $mysqli;
 	$t = gb_token_find($purpose, $token);
 	if($t) {
-		$stmt = $mysqli->prepare('DELETE FROM '.db('tokens').' WHERE token_hash = ?');
-		$stmt->bind_param('s', $t['token_hash']);
-		$stmt->execute();
-		$used = $stmt->affected_rows === 1; // two simultaneous uses: only one wins
-		$stmt->close();
-		if(!$used) return null;
+		// Two simultaneous uses: only one wins
+		if(db_exec('DELETE FROM '.db('tokens').' WHERE token_hash = ?', [$t['token_hash']]) !== 1) return null;
 	}
 	return $t;
 }

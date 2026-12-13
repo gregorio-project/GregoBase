@@ -81,7 +81,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mysqli, mbstring, zip, intl
+          extensions: pdo_mysql, mbstring, zip, intl
           coverage: none
       - name: deploy/migrate.php on both, then deploy/adduser.php
         run: |
@@ -122,6 +122,13 @@ jobs:
           check "download.php?id=132&format=gabc"
           grep -q '^annotation: Intr.;$' /tmp/out
           check downloads.php
+          # The pages of the site (database queries)
+          for p in index.php scores.php "chant.php?id=132" "incipit.php?letter=A" "incipit.php?letter=K&mode=1" \
+                   "usage.php?id=an" "usage.php?id=ps&mode=none" "tag.php?id=5" "source.php?id=3" "source.php?id=none" \
+                   updates.php feed.php pleasefix.php missing.php mgabc.php "chant_edit.php?id=132" login.php register.php; do
+            curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
+            ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
+          done
           ! curl -fsS "$B/api/index.php/chants/0" > /dev/null 2>&1
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log

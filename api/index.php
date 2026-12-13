@@ -50,14 +50,15 @@ function api_error($code, $message) {
 	exit;
 }
 
-// Prepared query: returns all the rows
-function api_rows($sql, $types = '', $params = array()) {
-	global $mysqli;
-	$stmt = $mysqli->prepare($sql);
-	if(!$stmt) sql_error($sql);
-	if($types !== '') $stmt->bind_param($types, ...$params);
-	$stmt->execute() or sql_error($sql);
-	return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+// Prepared query: returns all the rows, with numbers as numbers (for the JSON)
+function api_rows($sql, $params = array()) {
+	global $pdo;
+	$pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, false);
+	try {
+		return db_all($sql, $params);
+	} finally {
+		$pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
+	}
 }
 
 // A date: Unix time or anything strtotime() understands (2026-12-01, 2026-12-01T10:00:00Z)
@@ -76,21 +77,21 @@ function api_int_param($name, $default, $min, $max) {
 }
 
 function api_chant($id) {
-	$rows = api_rows('SELECT * FROM '.db('chants').' WHERE id = ?', 'i', array($id));
+	$rows = api_rows('SELECT * FROM '.db('chants').' WHERE id = ?', array($id));
 	if(!$rows) api_error(404, 'No chant '.$id);
 	return $rows[0];
 }
 
 function api_chant_tags($id) {
 	$tags = array();
-	foreach(api_rows('SELECT t.id, t.tag FROM '.db('chant_tags').' ct JOIN '.db('tags').' t ON t.id = ct.tag_id WHERE ct.chant_id = ? ORDER BY t.tag', 'i', array($id)) as $t) {
+	foreach(api_rows('SELECT t.id, t.tag FROM '.db('chant_tags').' ct JOIN '.db('tags').' t ON t.id = ct.tag_id WHERE ct.chant_id = ? ORDER BY t.tag', array($id)) as $t) {
 		$tags[] = array((int)$t['id'], $t['tag']);
 	}
 	return $tags;
 }
 
 function api_last_change($id) {
-	$r = api_rows('SELECT MAX(time) AS t FROM '.db('changesets').' WHERE chant_id = ?', 'i', array($id));
+	$r = api_rows('SELECT MAX(time) AS t FROM '.db('changesets').' WHERE chant_id = ?', array($id));
 	return $r[0]['t'] ?? null;
 }
 
@@ -127,33 +128,32 @@ case '':
 case 'chants':
 	if($id === null) {
 		$where = array();
-		$types = '';
 		$params = array();
 		if(($_GET['duplicates'] ?? '') !== '1') $where[] = 'c.duplicateof IS NULL';
 		if(isset($_GET['usage']) && $_GET['usage'] !== '') {
-			$where[] = 'c.`office-part` = ?'; $types .= 's'; $params[] = (string)$_GET['usage'];
+			$where[] = 'c.`office-part` = ?'; $params[] = (string)$_GET['usage'];
 		}
 		if(isset($_GET['mode']) && $_GET['mode'] !== '') {
-			$where[] = 'c.mode = ?'; $types .= 's'; $params[] = (string)$_GET['mode'];
+			$where[] = 'c.mode = ?'; $params[] = (string)$_GET['mode'];
 		}
 		if(isset($_GET['source']) && $_GET['source'] !== '') {
 			$where[] = 'EXISTS (SELECT 1 FROM '.db('chant_sources').' cs WHERE cs.chant_id = c.id AND cs.source = ?)';
-			$types .= 'i'; $params[] = api_int_param('source', 0, 0, PHP_INT_MAX);
+			$params[] = api_int_param('source', 0, 0, PHP_INT_MAX);
 		}
 		if(isset($_GET['tag']) && $_GET['tag'] !== '') {
 			$where[] = 'EXISTS (SELECT 1 FROM '.db('chant_tags').' ct WHERE ct.chant_id = c.id AND ct.tag_id = ?)';
-			$types .= 'i'; $params[] = api_int_param('tag', 0, 0, PHP_INT_MAX);
+			$params[] = api_int_param('tag', 0, 0, PHP_INT_MAX);
 		}
 		if(isset($_GET['since']) && $_GET['since'] !== '') {
 			$where[] = 'EXISTS (SELECT 1 FROM '.db('changesets').' ch WHERE ch.chant_id = c.id AND ch.time >= ?)';
-			$types .= 'i'; $params[] = api_time($_GET['since'], 'since');
+			$params[] = api_time($_GET['since'], 'since');
 		}
 		$w = $where ? ' WHERE '.implode(' AND ', $where) : '';
 		$per_page = api_int_param('per_page', 100, 1, 1000);
 		$page = api_int_param('page', 1, 1, PHP_INT_MAX);
-		$total = (int)api_rows('SELECT COUNT(*) AS n FROM '.db('chants').' c'.$w, $types, $params)[0]['n'];
+		$total = (int)api_rows('SELECT COUNT(*) AS n FROM '.db('chants').' c'.$w, $params)[0]['n'];
 		$rows = api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.duplicateof FROM '.db('chants').' c'.$w
-			.' ORDER BY c.id LIMIT '.$per_page.' OFFSET '.(($page - 1) * $per_page), $types, $params);
+			.' ORDER BY c.id LIMIT ? OFFSET ?', array_merge($params, array($per_page, ($page - 1) * $per_page)));
 		$items = array();
 		foreach($rows as $c) {
 			$s = gb_chant_summary($c, $base);
@@ -216,7 +216,7 @@ case 'sources':
 	$r['pages'] = $sources[$id]['pages'] ?: null;
 	$r['chants'] = array();
 	foreach(api_rows('SELECT cs.page, cs.sequence, cs.extent, c.id, c.incipit, c.`office-part`, c.mode, c.version, c.duplicateof FROM '
-			.db('chant_sources').' cs JOIN '.db('chants').' c ON c.id = cs.chant_id WHERE cs.source = ? ORDER BY cs.sequence, c.id', 'i', array($id)) as $c) {
+			.db('chant_sources').' cs JOIN '.db('chants').' c ON c.id = cs.chant_id WHERE cs.source = ? ORDER BY cs.sequence, c.id', array($id)) as $c) {
 		$s = gb_chant_summary($c, $base);
 		$s['api'] = $api.'chants/'.$s['id'];
 		$s = array_merge(array('page' => (string)$c['page'], 'sequence' => (int)$c['sequence'], 'extent' => (int)$c['extent']), $s);
@@ -233,11 +233,11 @@ case 'tags':
 		api_json(array('total' => count($list), 'items' => $list));
 	}
 	$id = (int)$id;
-	$t = api_rows('SELECT id, tag FROM '.db('tags').' WHERE id = ?', 'i', array($id));
+	$t = api_rows('SELECT id, tag FROM '.db('tags').' WHERE id = ?', array($id));
 	if(!$t) api_error(404, 'No tag '.$id);
 	$r = array('id' => (int)$t[0]['id'], 'tag' => $t[0]['tag'], 'url' => $base.'tag.php?id='.(int)$t[0]['id'], 'chants' => array());
 	foreach(api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.duplicateof FROM '.db('chant_tags').' ct JOIN '
-			.db('chants').' c ON c.id = ct.chant_id WHERE ct.tag_id = ? ORDER BY c.id', 'i', array($id)) as $c) {
+			.db('chants').' c ON c.id = ct.chant_id WHERE ct.tag_id = ? ORDER BY c.id', array($id)) as $c) {
 		$s = gb_chant_summary($c, $base);
 		$s['api'] = $api.'chants/'.$s['id'];
 		$r['chants'][] = $s;
@@ -257,7 +257,7 @@ case 'changes':
 	// Next page: ?since=<time of the last change>&after=<its chant id> (several changes can have the same time)
 	$after = api_int_param('after', -1, -1, PHP_INT_MAX);
 	$rows = api_rows('SELECT chant_id, time, comment FROM '.db('changesets').' WHERE (time > ? OR (time = ? AND chant_id > ?))'
-		.' ORDER BY time, chant_id LIMIT '.($limit + 1), 'iii', array($since, $since, $after));
+		.' ORDER BY time, chant_id LIMIT ?', array($since, $since, $after, $limit + 1));
 	$more = count($rows) > $limit;
 	$rows = array_slice($rows, 0, $limit);
 	$items = array();
