@@ -239,6 +239,7 @@ textarea.gabc {
 		right:0px;
 		bottom: 0px;
 		overflow: auto;
+		padding-top: 0;
 		padding-left: 20px;
 	}
 	#updates {
