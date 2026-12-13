@@ -23,6 +23,7 @@
 set -euo pipefail
 
 if [ "$(id -u)" != 0 ]; then exec sudo "$0" "$@"; fi
+SELF=$(readlink -f "$0")
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 cd /     # never run git or anything else as root in the caller's directory
 umask 022
@@ -31,27 +32,47 @@ WHO=${SUDO_USER:-root}
 HISTORY_DIR=/var/lib/gregobase-maint
 REPOS_DIR=/etc/gregobase-backup/repos
 
-usage() { sed -n '5,18p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '5,18p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 die() { echo "gregobase-maint: $*" >&2; exit 1; }
 note() { logger -t gregobase-maint -- "$WHO: $*" 2>/dev/null || true; }
 
 # The site, validated: its settings are read by root, so they must belong to root
-SITE='' HOME_DIR='' PUBLIC='' BRANCH='' DB='' TEST=''
+# Settings of the site, parsed (never sourced): /etc/gregobase/sites/<site>.conf, or before December 2026
+# /srv/www/<site>/.gregobase-install if it belongs to root (same function in update.sh)
+read_state() {
+	local f=/etc/gregobase/sites/$1.conf key value
+	[ -f "$f" ] || f=/srv/www/$1/.gregobase-install
+	if [ ! -f "$f" ] || [ -L "$f" ] || [ "$(stat -c %u "$f")" != 0 ]; then
+		echo "No settings of site $1 (or not owned by root): $f" >&2; return 1
+	fi
+	while IFS='=' read -r key value; do
+		case $key in
+			BRANCH|REPO) [[ $value =~ ^[A-Za-z0-9._/:@+-]*$ ]] ;;
+			DOMAIN) [[ $value =~ ^[A-Za-z0-9.-]*$ ]] ;;
+			DB|DB_WP|WP_PREFIX) [[ $value =~ ^[A-Za-z0-9_]*$ ]] ;;
+			TEST) [[ $value =~ ^[01]?$ ]] ;;
+			*) continue ;;
+		esac || { echo "$f: invalid value of $key" >&2; return 1; }
+		printf -v "$key" '%s' "$value"
+	done < "$f"
+	# shellcheck disable=SC2034 # used by gregobase-maint
+	STATE_FILE=$f
+}
+SITE='' HOME_DIR='' PUBLIC='' BRANCH='' DB='' TEST='' STATE_FILE=''
 load_site() {
 	SITE=${1:-}
 	[[ $SITE =~ ^[a-z][a-z0-9-]{1,30}$ ]] || die "unknown site '${SITE}' (sites: $(sites))"
 	HOME_DIR=/srv/www/$SITE
 	PUBLIC=$HOME_DIR/public
-	local state=$HOME_DIR/.gregobase-install
-	[ -f "$state" ] || die "no site $SITE (sites: $(sites))"
-	[ "$(stat -c %u "$state")" = 0 ] || die "$state must belong to root"
-	BRANCH=$(sed -n 's/^BRANCH=//p' "$state")
-	DB=$(sed -n 's/^DB=//p' "$state")
-	TEST=$(sed -n 's/^TEST=//p' "$state")
+	read_state "$SITE" 2>/dev/null || die "no site $SITE (sites: $(sites))"
+	[ -n "$BRANCH" ] && [ -n "$DB" ] || die "incomplete settings in $STATE_FILE"
 }
 sites() {
 	local f out=()
-	for f in /srv/www/*/.gregobase-install; do [ -f "$f" ] && out+=("$(basename "$(dirname "$f")")"); done
+	for f in /etc/gregobase/sites/*.conf; do [ -f "$f" ] && out+=("$(basename "$f" .conf)"); done
+	for f in /srv/www/*/.gregobase-install; do
+		[ -f "$f" ] && [ ! -f "/etc/gregobase/sites/$(basename "$(dirname "$f")").conf" ] && out+=("$(basename "$(dirname "$f")")")
+	done
 	echo "${out[*]:-none}"
 }
 git_site() { sudo -u "$SITE" -H git -C "$PUBLIC" "$@"; }
@@ -153,7 +174,8 @@ cmd_branch() {
 	git_site fetch --quiet --prune origin
 	git_site rev-parse --verify --quiet "origin/$branch" >/dev/null || die "no branch $branch on origin"
 	note "branch $SITE $BRANCH -> $branch"
-	sed -i "s|^BRANCH=.*|BRANCH=$branch|" "$HOME_DIR/.gregobase-install"
+	[ "$STATE_FILE" = "/etc/gregobase/sites/$SITE.conf" ] || die "old settings file: run 'gregobase-maint update $SITE' once first"
+	sed -i "s|^BRANCH=.*|BRANCH=$branch|" "$STATE_FILE"
 	echo "$SITE now follows $branch (it followed $BRANCH)"
 	cmd_update "$SITE"
 }

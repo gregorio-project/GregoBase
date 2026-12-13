@@ -78,9 +78,12 @@ done
 
 # The GregoBase sites of this server and their databases (state files written by install.sh)
 SITE_DBS=()      # "db:rights"
-for state in /srv/www/*/.gregobase-install; do
-	[ -f "$state" ] || continue
+for state in /etc/gregobase/sites/*.conf /srv/www/*/.gregobase-install; do
+	[ -f "$state" ] && [ ! -L "$state" ] && [ "$(stat -c %u "$state")" = 0 ] || continue
+	# the old file of a site whose settings were moved to /etc/gregobase/sites
+	[[ $state == /srv/www/* ]] && [ -f "/etc/gregobase/sites/$(basename "$(dirname "$state")").conf" ] && continue
 	db=$(sed -n 's/^DB=//p' "$state"); db_wp=$(sed -n 's/^DB_WP=//p' "$state")
+	[[ $db =~ ^[A-Za-z0-9_]*$ && $db_wp =~ ^[A-Za-z0-9_]*$ ]] || { echo "$state: invalid database name" >&2; continue; }
 	[ -n "$db" ] && SITE_DBS+=("$db:main")
 	[ -n "$db_wp" ] && SITE_DBS+=("$db_wp:old")     # former WordPress database: read only
 done
