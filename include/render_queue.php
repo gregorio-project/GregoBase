@@ -65,11 +65,26 @@ function gb_render_store($id, $result) {
 	if(strlen($log) > 20000) $log = substr($log, 0, 20000)."\n[...]";
 	db_exec('UPDATE '.db('renderings').' SET status = IF(again, \'queued\', ?), again = 0, finished = ?, log = ? WHERE chant_id = ?',
 		[$result['ok'] ? (empty($result['gregorio_errors']) ? 'done' : 'warning') : 'error', time(), $log, intval($id)]);
+	// A rendering is also a check by gregorio (see gb_check_store)
+	if($result['gregorio_version']) {
+		gb_check_store($id, array('gregorio_version' => $result['gregorio_version'], 'errors' => !empty($result['gregorio_errors']),
+			'log' => $result['gregorio_log'] ?? array()));
+	}
 	// The version of the images shown: only when new images were made
 	if($result['ok'] && $result['gregorio_version']) {
 		gregorio_set_current_version($result['gregorio_version']);
 		db_exec('UPDATE '.db('renderings').' SET gregorio_version = ? WHERE chant_id = ?', [(string)$result['gregorio_version'], intval($id)]);
 	}
+}
+
+// Verdict of gregorio on a chant (gb_check_chant, or a rendering)
+function gb_check_store($id, $check) {
+	$log = implode("\n", $check['log']);
+	if(strlen($log) > 20000) $log = substr($log, 0, 20000)."\n[...]";
+	db_exec('INSERT INTO '.db('renderings').' (chant_id, status, checked, checked_version, check_errors, check_log) VALUES (?, \'done\', ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE checked = VALUES(checked), checked_version = VALUES(checked_version),
+			check_errors = VALUES(check_errors), check_log = VALUES(check_log)',
+		[intval($id), time(), $check['gregorio_version'], $check['errors'] ? 1 : 0, $log]);
 }
 
 // Requests left "running" by a worker that was stopped: back to the queue
@@ -102,9 +117,20 @@ function gb_render_status_html($id, $logged_in) {
 		$out .= '<p class="render-status render-error">The last rendering failed'
 			.(is_file(dirname(__DIR__).'/scores/svg/'.intval($id).'.svg') ? ': the score shown is the previous one.' : '.').'</p>';
 	}
-	if($logged_in && trim((string)$job['log']) !== '' && !in_array($job['status'], array('queued', 'running'), true)) {
-		$out .= '<details class="render-log"><summary>Messages of the last rendering ('.date('Y-m-d H:i', (int)$job['finished']).')</summary><pre>'
-			.h($job['log']).'</pre></details>';
+	// Checked by gregorio since the last rendering (deploy/check-gabc.php), with errors
+	$checked_after = !empty($job['check_errors']) && (int)$job['checked'] > (int)$job['finished'];
+	if($checked_after && $job['status'] == 'done') {
+		$out .= '<p class="render-status render-error">gregorio '.h($job['checked_version']).' reports errors in this score:'
+			.' if it is rendered again, it may not look as intended (<a href="gregorio-errors.php">all the scores with errors</a>).</p>';
+	}
+	if($logged_in && !in_array($job['status'], array('queued', 'running'), true)) {
+		if($checked_after && trim((string)$job['check_log']) !== '') {
+			$out .= '<details class="render-log"><summary>Messages of gregorio '.h($job['checked_version']).' ('.date('Y-m-d H:i', (int)$job['checked']).')</summary><pre>'
+				.h($job['check_log']).'</pre></details>';
+		} elseif(trim((string)$job['log']) !== '') {
+			$out .= '<details class="render-log"><summary>Messages of the last rendering ('.date('Y-m-d H:i', (int)$job['finished']).')</summary><pre>'
+				.h($job['log']).'</pre></details>';
+		}
 	}
 	return $out;
 }

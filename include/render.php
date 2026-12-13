@@ -51,7 +51,30 @@ function gb_render_chant($c) {
 		$GB_RENDER['dir'] = null;
 	}
 	return array('ok' => $ok, 'gregorio_version' => $GB_RENDER['gregorio_version'], 'log' => $GB_RENDER['log'],
-		'gregorio_errors' => $GB_RENDER['gregorio_errors']);
+		'gregorio_errors' => $GB_RENDER['gregorio_errors'], 'gregorio_log' => $GB_RENDER['gregorio_log'] ?? array());
+}
+
+/*
+ * Checks a chant with gregorio only (no TeX, no new images): the GABC is turned into TeX as for a
+ * rendering, and the messages of gregorio are collected.
+ * Returns array('gregorio_version' => string|null, 'errors' => bool, 'log' => list of lines).
+ */
+function gb_check_chant($c) {
+	global $GB_RENDER;
+	$GB_RENDER = array('id' => intval($c['id']), 'dir' => null, 'log' => array(), 'gregorio_version' => null, 'gregorio_errors' => false);
+	try {
+		mgabc2tex($c);
+		if($c['gabc_verses'] || $c['tex_verses']) {
+			mgabc2tex($c, True);
+		}
+	} catch(RuntimeException $e) {
+		render_error($e->getMessage());
+	} finally {
+		if($GB_RENDER['dir']) remove_workdir($GB_RENDER['dir']);
+		$GB_RENDER['dir'] = null;
+	}
+	// No TeX here: the log only has the messages of gregorio (and failures such as a missing .gtex)
+	return array('gregorio_version' => $GB_RENDER['gregorio_version'], 'errors' => $GB_RENDER['gregorio_errors'], 'log' => $GB_RENDER['log']);
 }
 
 // The private directory of the rendering in progress
@@ -167,13 +190,17 @@ function gregorio($s) {
 	tex_exec('gregorio '.escapeshellarg(basename($f[1])), $out, false);
 	// Errors and warnings of gregorio (a syntax error stops the reading of the score there)
 	$messages = array_values(array_filter($out, function($l) { return trim($l) !== ''; }));
-	if($messages) render_log('gregorio:', array_slice($messages, 0, 30));
+	if($messages) {
+		render_log('gregorio:', array_slice($messages, 0, 30));
+		$GB_RENDER['gregorio_log'] = array_merge($GB_RENDER['gregorio_log'] ?? array(), array_slice($messages, 0, 30));
+	}
 	foreach($messages as $l) {
 		if(stripos($l, 'error') !== false) $GB_RENDER['gregorio_errors'] = true;
 	}
 	unlink($f[1]);
 	$gf = substr($f[1],0,-5).'.gtex';
 	if(!is_file($gf)) {
+		$GB_RENDER['gregorio_errors'] = true;
 		render_error('gregorio produced no .gtex file');
 		return '';
 	}
