@@ -11,7 +11,7 @@ if($req->rowCount() > 0) {
 	while($fix = $req->fetch()) {
 		$t = chant_from_id($fix['chant_id']);
 		if($t) {
-			echo '<h4><a href=\"'.u('chant/'.$fix['chant_id']).'\">'.format_incipit($t[1])."</a></h4>\n";
+			echo '<h4><a href="'.u('chant/'.$fix['chant_id']).'">'.format_incipit($t[1])."</a></h4>\n";
 			echo "<p><i>".nl2br(htmlspecialchars($fix['pleasefix'])).'</i> <span class="version"> (Reported on '.date("Y-m-d",$fix['time']);
 			if($fix['user_id']) {
 				echo ' by '.user_display_name($fix['user_id']);
