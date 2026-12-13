@@ -124,8 +124,8 @@ echo '<div id="score"><br />';
 if($c['copyrighted']) {
 	echo 'This tune is still under copyright.';
 } elseif($c['gabc'] > '') {
-	$gv = $c['gregorio_version'] ?? null;
 	$job = gb_render_job($id);
+	$gv = $job['gregorio_version'] ?? null;
 	# The version and the time of the rendering in the URL make the browser fetch the image again after a rendering
 	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').($job && $job['finished'] ? '&amp;r='.intval($job['finished']) : '').'" alt="" />';
 	echo gb_render_status_html($id, $logged_in);

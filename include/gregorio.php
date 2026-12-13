@@ -1,7 +1,7 @@
 <?php
 /*
  * Version of gregorio installed on the server, compared with the version
- * stored in gregobase_chants.gregorio_version to offer a re-rendering.
+ * stored in gregobase_renderings.gregorio_version to offer a re-rendering.
  *
  * chant_img.php writes it to scores/gregorio_version at each rendering, so after
  * an upgrade of gregorio it is up to date from the next rendering on.
