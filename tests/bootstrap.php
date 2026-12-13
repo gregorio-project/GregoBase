@@ -12,3 +12,4 @@ require_once __DIR__.'/../include/functions.php';
 require_once __DIR__.'/../include/txt.php';
 require_once __DIR__.'/../include/gabc.php';
 require_once __DIR__.'/../include/auth.php';
+require_once __DIR__.'/../include/render_queue.php';
