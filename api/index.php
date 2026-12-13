@@ -178,7 +178,7 @@ case 'chants':
 		$elem = isset($_GET['elem']) ? api_int_param('elem', 1, 0, 1000) : null;
 		if($elem === null && count($gabcs) > 1) api_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with ?elem=1 to '.count($gabcs));
 		$options = gb_parse_gabc_options($_GET['options'] ?? '');
-		if($options === false) api_error(400, 'Unknown option');
+		if($options === false) api_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3)');
 		$g = gb_gabc_file($c, $cs, $sources, $elem, ($_GET['first_verse'] ?? '') === '1', $options, $base.'chant/'.$id);
 		if($g === null) api_error(404, 'No GABC');
 		header('Content-Type: text/plain; charset=UTF-8');

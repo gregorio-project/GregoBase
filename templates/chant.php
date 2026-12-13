@@ -106,6 +106,25 @@ Please log-in or register if you would like to do it.
 <?php if(count($downloads['gabc']) > 1): ?>
 </ul></li>
 <?php endif; ?>
+<?php if($downloads['gabc'] && $downloads['spelling']): ?>
+<li><details class="spelling"><summary>GABC with another spelling</summary>
+<form action="<?= h(u('chant/'.$c['id'].'/gabc')) ?>" method="get">
+<?php if($downloads['elements'] > 1): ?>
+<label>Element <select name="elem"><?php for($i = 1; $i <= $downloads['elements']; $i++): ?><option><?= $i ?></option><?php endfor; ?></select></label><br />
+<?php endif; ?>
+<?php foreach($downloads['spelling'] as $group => $options): ?>
+<select name="options[]" aria-label="<?= h($group) ?>">
+<option value=""><?= h(array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents')[$group] ?? $group) ?>: as is</option>
+<?php foreach($options as $name => $label): ?>
+<option value="<?= h($name) ?>"><?= h($label) ?></option>
+<?php endforeach; ?>
+</select><br />
+<?php endforeach; ?>
+<small>Only the text of the syllables changes, and only in Latin.</small><br />
+<button type="submit">Download</button> <button type="submit" name="view" value="1">View</button>
+</form>
+</details></li>
+<?php endif; ?>
 <?php foreach($downloads['formats'] as $f): ?>
 <li><a href="<?= u('chant/'.$c['id'].'/'.$f) ?>"><?= strtoupper($f) ?></a></li>
 <?php endforeach; ?>

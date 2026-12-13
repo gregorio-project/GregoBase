@@ -68,7 +68,21 @@ paths:
         - { $ref: "#/components/parameters/Id" }
         - { name: elem, in: query, schema: { type: integer, minimum: 1 }, description: "GABC element, required when the chant has several" }
         - { name: first_verse, in: query, schema: { type: string, enum: ["1"] }, description: "Without the verses (gabc_verses)" }
-        - { name: options, in: query, schema: { type: string }, description: "Comma-separated options of the GABC (none is defined yet)" }
+        - name: options
+          in: query
+          schema: { type: string, example: "j,v,lig" }
+          description: |
+            Comma-separated spelling options, at most one of each pair. Only the text of the syllables changes
+            (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only when the text looks like Latin;
+            the file then starts with a "% options:" comment.
+              - i: j → i (Jesus → Iesus), except ij. / iij.
+              - j: consonant i → j (Iesus → Jesus, eius → ejus), not in allelúia, quia
+              - u: v → u (vos → uos)
+              - v: consonant u → v at the start of a syllable (uos → vos, nouus → novus), not in qui, sanguis
+              - lig: ae → æ, oe → œ inside a syllable (caelum → cælum, saéculum → sǽculum)
+              - nolig: æ → ae, œ → oe (sǽculum → sáeculum)
+              - noaccents: no accents (Dóminus → Dominus)
+              - accents3: accents only on the words of three syllables or more (Dóminus, but Deus, Patri)
       responses:
         "200":
           description: The GABC file

@@ -5,7 +5,7 @@
  *   &1verse=1   first verse only (without gabc_verses / tex_verses)
  *   &view=1     show the GABC in the browser instead of downloading it (issue #3)
  *   &sep=-      words of the file name joined by - instead of _
- *   &options=a  options of the GABC (include/gabc.php, none yet)
+ *   &options=j,lig  spelling of the GABC text: i|j, u|v, lig|nolig, noaccents|accents3 (include/gabc_spelling.php)
  */
 include('include/db.php');
 include('include/txt.php');
@@ -39,7 +39,7 @@ if($f == 'gabc') {
 	$elem = array_key_exists('elem', $_GET) ? (int)$_GET['elem'] : null;
 	if($elem === null && count($gabcs) > 1) download_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with &elem=1 to '.count($gabcs));
 	$options = gb_parse_gabc_options($_GET['options'] ?? '');
-	if($options === false) download_error(400, 'Unknown option');
+	if($options === false) download_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3)');
 	$gabc = gb_gabc_file($c, gb_chant_sources($id), $sources, $elem, $firstverse, $options, gb_base_url().'chant/'.$id);
 	if($gabc === null) download_error(404, 'No GABC');
 	if($elem !== null && count($gabcs) > 1) $suffix = '.'.$elem.$suffix;
