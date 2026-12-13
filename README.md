@@ -110,5 +110,18 @@ in the local part of its profile, then reload it:
 
 `sudo journalctl -k | grep DENIED` shows what AppArmor refuses.
 
+### Tests
+The tests (PHPUnit, in `tests/`) and the static analysis (PHPStan, `phpstan.neon`) need [Composer](https://getcomposer.org/),
+for development only: run them on your own computer or let GitHub Actions run them on each pull request, never
+`composer install` on a server (`vendor/` would be served by the web server).
+
+    composer install
+    vendor/bin/phpunit
+    vendor/bin/phpstan analyse
+
+### License
+The code of GregoBase is under the [MIT license](LICENSE). The scores are in the public domain (CC0),
+except those marked as copyrighted.
+
 ### Limitations
 * There's no interface for sources edition yet so you need to add them directly into the database

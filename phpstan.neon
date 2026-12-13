@@ -1,0 +1,27 @@
+# Static analysis (composer install, then vendor/bin/phpstan analyse)
+# Level 0 for now: unknown functions, classes and constants, wrong numbers of arguments.
+# The level goes up as the code is modernised (phase 3: PDO, templates).
+parameters:
+    level: 0
+    paths:
+        - .
+    excludePaths:
+      analyse:
+        - include/vendor
+      analyseAndScan:
+        - vendor (?)
+        - wordpress-retired (?)
+        - scores (?)
+        - temp (?)
+        - downloads (?)
+    bootstrapFiles:
+        - tests/phpstan-bootstrap.php
+    # Settings of include/config.php (see include/config.sample.php): not versioned, may be absent
+    dynamicConstantNames:
+        - HOST
+        - USER
+        - PASSWORD
+        - DATABASE
+        - GB_DEBUG
+        - GB_READONLY
+        - GB_REGISTRATION

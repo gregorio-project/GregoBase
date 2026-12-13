@@ -4,3 +4,6 @@ scores/software.md
 downloads/
 downloads.new/
 downloads.old/
+vendor/
+.phpunit.cache/
+.phpunit.result.cache

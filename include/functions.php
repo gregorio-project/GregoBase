@@ -85,20 +85,26 @@ function modes() {
 	return array(1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8, 'c' => 'C', 'd' => 'D', 'e' => 'E', 'p' => 'T. pereg.');
 }
 
+// A Roman number followed by a, b or c ("IIIa")
+function roman_with_letter($s) {
+	return strlen($s) > 1 && RomanNumber::IsRomanNumber(substr($s,0,-1)) && in_array(substr($s,-1), array('a','b','c'));
+}
+
+// Words and numbers of an incipit, for custom_cmp: "Ps. 109 IIIa" gives Ps, 109, III, a
 function custom_split($str) {
 	global $days, $hours;
-	$test = preg_split('/(?<=\D)\d|(?<=\d)\D|[ \.,\(\)]/', $str,0,PREG_SPLIT_NO_EMPTY);
+	$test = preg_split('/(?<=\D)(?=\d)|(?<=\d)(?=\D)|[ \.,\(\)]/', $str,0,PREG_SPLIT_NO_EMPTY);
 	$i = 1;
 	while(count($test) > $i) {
 		if(ctype_alpha($test[$i]) && ctype_alpha($test[$i-1]) &&
 		   !RomanNumber::IsRomanNumber($test[$i]) && !RomanNumber::IsRomanNumber($test[$i-1]) &&
-		   !(RomanNumber::IsRomanNumber(substr($test[$i],0,-1)) && in_array(substr($test[$i],-1), array('a','b','c'))) &&
+		   !roman_with_letter($test[$i]) &&
 		   !in_array(strtolower($test[$i]),$days) && !in_array(strtolower($test[$i-1]),$days) &&
 		   !in_array(strtolower($test[$i]),$hours) && !in_array(strtolower($test[$i-1]),$hours)) {
 			$test[$i-1] = $test[$i-1].$test[$i];
 			unset($test[$i]);
 			$test = array_values($test);
-		} elseif(RomanNumber::IsRomanNumber(substr($test[$i],0,-1)) && in_array(substr($test[$i],-1), array('a','b','c'))) {
+		} elseif(roman_with_letter($test[$i])) {
 			array_splice($test, $i+1, 0, array(substr($test[$i],-1))); 
 			$test[$i] = substr($test[$i],0,-1);
 			$i+=2;
