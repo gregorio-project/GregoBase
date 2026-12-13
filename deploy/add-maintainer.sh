@@ -10,7 +10,7 @@
 # rollback, read-only mode, backup, restore, reload, logs: see deploy/maint.sh), the group adm
 # (system logs), and a MariaDB account on the databases of the GregoBase sites of this server.
 # Not given: root, the restic password and the keys of the backup storage.
-# Can be run again (to add a key, change --db-read-only...). See deploy/MAINTENANCE.fr.md.
+# Can be run again (to add a key, change --db-read-only...). See deploy/MAINTENANCE.md.
 set -euo pipefail
 
 GROUP=gregobase-maint

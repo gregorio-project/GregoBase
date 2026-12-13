@@ -1,5 +1,7 @@
 # Maintenance de GregoBase par d'autres administrateurs
 
+(English version: [MAINTENANCE.md](MAINTENANCE.md).)
+
 Ce document explique comment donner à un co-administrateur l'accès nécessaire pour maintenir GregoBase
 (mise à jour, retour en arrière, sauvegarde, restauration, diagnostic) sans lui donner root, puis comment
 s'en servir. Il vaut pour tous les sites GregoBase installés sur le serveur : la production (`gregobase`)
@@ -45,6 +47,8 @@ Options utiles :
 * `--db-read-only` : MariaDB en lecture seule (relancer sans l'option pour redonner l'écriture) ;
 * `--no-db` : pas de compte MariaDB ;
 * `--new-db-password` : nouveau mot de passe MariaDB.
+
+Le mot de passe MariaDB est créé avec le compte et écrit dans `~LOGIN/.my.cnf`, lisible par cette personne seule.
 
 Voir qui a accès :
 
