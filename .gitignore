@@ -7,3 +7,4 @@ downloads.old/
 vendor/
 .phpunit.cache/
 .phpunit.result.cache
+scores/render-worker

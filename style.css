@@ -530,3 +530,9 @@ ul.sf-menu li li li.sfHover ul {
 	height: 1px;
 	overflow: hidden;
 }
+
+/* State of the rendering of a score (include/render_queue.php) */
+.render-status { color: #888; font-size: small; }
+.render-error { color: #b00; }
+.render-log { font-size: small; color: #555; max-width: 640px; }
+.render-log pre { white-space: pre-wrap; max-height: 20em; overflow: auto; background: #f6f6f6; padding: 6px; }

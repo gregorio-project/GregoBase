@@ -21,6 +21,7 @@ TLS=0
 BACKUP=0
 BACKUP_ONLY=0
 EXPORT_ONLY=0
+RENDER_ONLY=0
 DB=
 DB_WP=
 SKIP_TEX=0
@@ -47,6 +48,8 @@ Options:
   --backup-only          only set up the nightly backup of an existing installation
   --export-only          only set up the nightly export of the open data (deploy/export.php) of an
                          existing installation (deploy/update.sh does it after an update)
+  --render-only          only set up the rendering worker (deploy/render-worker.php, queue of the scores)
+                         of an existing installation (deploy/update.sh does it after an update)
   --db NAME              database name (default: <site>, with _ for -)
   --db-wp NAME           former WordPress database, whose contributors' accounts and blog are imported
                          once (only for a site that still had WordPress; default: none)
@@ -71,6 +74,7 @@ while [ $# -gt 0 ]; do
 		--backup) BACKUP=1 ;;
 		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
 		--export-only) EXPORT_ONLY=1 ;;
+		--render-only) RENDER_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
 		--gregorio) GREGORIO_VERSION=$2; shift ;;
@@ -247,6 +251,42 @@ UNIT
 		as_site php "$PUBLIC/deploy/export.php" --quiet || echo "NOTE: the export failed"
 	fi
 }
+
+# ---------------------------------------------------------------- rendering worker (deploy/render-worker.php)
+# Renders the queued scores in the background, as the site's user, with the same environment as PHP-FPM
+setup_render() {
+	if ! command -v lualatex > /dev/null || ! command -v gregorio > /dev/null; then
+		echo "NOTE: TeX or gregorio isn't installed: no rendering worker (scores are rendered by chant_img.php)"
+		return 0
+	fi
+	log "Rendering worker of $SITE"
+	cat > "/etc/systemd/system/gregobase-render@.service" <<UNIT
+[Unit]
+Description=Render the queued scores of GregoBase %i
+After=mariadb.service
+
+[Service]
+User=%i
+Group=%i
+WorkingDirectory=$WWW_ROOT/%i/public
+Environment=HOME=$WWW_ROOT/%i TMPDIR=$WWW_ROOT/%i/tmp PATH=/usr/local/bin:/usr/bin:/bin
+Nice=5
+ExecStart=/usr/bin/php $WWW_ROOT/%i/public/deploy/render-worker.php --quiet
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-render@$SITE.service"
+}
+
+if [ $RENDER_ONLY = 1 ]; then
+	[ -f "$PUBLIC/deploy/render-worker.php" ] || { echo "$PUBLIC/deploy/render-worker.php is missing: update the code first" >&2; exit 1; }
+	setup_render
+	exit 0
+fi
 
 if [ $EXPORT_ONLY = 1 ]; then
 	[ -f "$PUBLIC/deploy/export.php" ] || { echo "$PUBLIC/deploy/export.php is missing: update the code first" >&2; exit 1; }
@@ -523,6 +563,7 @@ write_state
 
 [ $BACKUP = 1 ] && setup_backup
 setup_export
+[ $SKIP_TEX = 0 ] && setup_render
 
 # ---------------------------------------------------------------- TLS
 if [ $TLS = 1 ]; then
@@ -538,4 +579,5 @@ echo "Database:   $DB"
 [ -f "$ACCOUNTS" ] && echo "Accounts:   sudo cat $ACCOUNTS"
 [ $TEST = 1 ] && echo "Updates:    every 10 min from $BRANCH (systemctl list-timers 'gregobase-update@*')"
 echo "Open data:  http$([ $TLS = 1 ] && echo s)://$DOMAIN/downloads.php, written every night (systemctl list-timers 'gregobase-export@*')"
+echo "Rendering:  systemctl status gregobase-render@$SITE (queue of the scores to render)"
 exit 0

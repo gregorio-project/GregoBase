@@ -77,7 +77,7 @@ function api_int_param($name, $default, $min, $max) {
 }
 
 function api_chant($id) {
-	$rows = api_rows('SELECT * FROM '.db('chants').' WHERE id = ?', array($id));
+	$rows = api_rows('SELECT c.*, r.gregorio_version FROM '.db('chants').' c LEFT JOIN '.db('renderings').' r ON r.chant_id = c.id WHERE c.id = ?', array($id));
 	if(!$rows) api_error(404, 'No chant '.$id);
 	return $rows[0];
 }

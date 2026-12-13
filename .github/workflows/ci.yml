@@ -132,5 +132,17 @@ jobs:
           ! curl -fsS "$B/api/index.php/chants/0" > /dev/null 2>&1
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log
+      - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
+        run: |
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
+          php -r "require 'include/db.php'; require 'include/render_queue.php'; gb_render_request(132, 1); gb_render_request(132, 1);"
+          php deploy/render-worker.php --once
+          M="mariadb -h 127.0.0.1 -uroot -proot -N online"
+          $M -e "SELECT chant_id, status, log FROM gregobase_renderings"
+          [ "$($M -e "SELECT status FROM gregobase_renderings WHERE chant_id = 132")" = error ]
+          # gregobase_chants.gregorio_version moved to gregobase_renderings (deploy/schema/003-renderings.php)
+          [ -z "$($M -e "SHOW COLUMNS FROM gregobase_chants LIKE 'gregorio_version'")" ]
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_renderings WHERE gregorio_version IS NOT NULL")" -gt 1000 ]
+          rm include/config.php
       - name: api/openapi.yaml is valid
         run: pipx run openapi-spec-validator api/openapi.yaml

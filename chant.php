@@ -5,6 +5,7 @@ include('include/sources.php');
 require_once('include/readonly.php');
 require_once('include/gregorio.php');
 require_once('include/gabc.php');
+require_once('include/render_queue.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -123,9 +124,11 @@ echo '<div id="score"><br />';
 if($c['copyrighted']) {
 	echo 'This tune is still under copyright.';
 } elseif($c['gabc'] > '') {
-	$gv = $c['gregorio_version'] ?? null;
-	# The version in the URL makes the browser fetch the image again after a re-rendering
-	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').'" alt="" />';
+	$job = gb_render_job($id);
+	$gv = $job['gregorio_version'] ?? null;
+	# The version and the time of the rendering in the URL make the browser fetch the image again after a rendering
+	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').($job && $job['finished'] ? '&amp;r='.intval($job['finished']) : '').'" alt="" />';
+	echo gb_render_status_html($id, $logged_in);
 	$current = gregorio_current_version();
 	echo '<br /><small style="color:#888;">Rendered with gregorio '.($gv ? htmlspecialchars($gv) : '(unknown version)');
 	if($logged_in && !GB_READONLY && $current > '' && $gv != $current) {

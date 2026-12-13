@@ -4,7 +4,7 @@
 * PHP 8.3 or later with the `pdo_mysql` and `mbstring` extensions, and `exec()` allowed
 * MariaDB or MySQL
 * A `sendmail` command (e.g. `msmtp-mta` relaying to an SMTP service) for the registration and password e-mails
-* Score rendering (`chant_img.php`):
+* Score rendering (`include/render.php`):
   * [gregorio](https://gregorio-project.github.io/) and GregorioTeX, both of the same version
   * [LuaLaTeX](https://www.tug.org/texlive/) with the packages `geometry`, `fullpage`, `multicol`, `paracol`,
     `Tabbing`, `longtable`, `zref`, `babel` (Latin) and `fontspec`, and the Libertinus Serif font
@@ -71,10 +71,9 @@ The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older on
 `deploy/schema/NNN-name.sql` (or `.php`), applied once by `deploy/migrate.php`.
 
 ### Upgrading an existing database
-The version of gregorio used to render each score is stored in `gregobase_chants.gregorio_version`
-(`NULL` for scores rendered before it was recorded). Add the column with:
-
-    ALTER TABLE gregobase_chants ADD `gregorio_version` varchar(32) COLLATE utf8_unicode_ci DEFAULT NULL;
+The version of gregorio that made the images of each score is stored in `gregobase_renderings.gregorio_version`,
+with the state and the messages of its last rendering (`deploy/schema/003-renderings.php` moves it there from
+the former column `gregobase_chants.gregorio_version`; no row: rendered before the version was recorded).
 
 The chant page shows this version under the score and, to logged-in users, offers to render it again when it differs
 from the current version: the one used by the latest rendering, stored in `scores/gregorio_version`
@@ -84,14 +83,27 @@ from the current version: the one used by the latest rendering, stored in `score
 Create a file named `READONLY` next to `scores.php` to switch GregoBase to read-only, and delete it to switch back.
 See `include/readonly.php`.
 
+### Queue of the scores to render
+Saving a score puts it in a queue (`gregobase_renderings`, `include/render_queue.php`). The worker
+`deploy/render-worker.php`, a systemd service run as the site's user (`gregobase-render@<site>`, set up by
+`install.sh` and `update.sh`), renders the queued scores one at a time in the background, without keeping a database
+connection open while TeX runs. The chant page shows the state: waiting, rendering (the page reloads by itself),
+gregorio errors (the score may not be rendered as intended), or failure. Logged-in users see the messages of gregorio and
+LuaLaTeX. A rendering that fails keeps the previous images.
+
+Without the worker (development, `php -S`), `chant_img.php` renders the score itself during the request, as before;
+`php deploy/render-worker.php --once` renders what is queued. No score is ever re-rendered automatically
+(a newer gregorio may render some older scores less well).
+
 ### Security of score rendering
 Scores may contain TeX (TeX elements, hymn verses, `<v>` in GABC), so any contributor can run TeX code,
-including Lua code through `\directlua`, on the server. `chant_img.php` therefore:
+including Lua code through `\directlua`, on the server. The rendering (`include/render.php`) therefore:
 * renders each score in its own directory under the system temporary directory (or `GB_TEX_TMPDIR`), removed afterwards;
 * runs the TeX tools without shell escape, with kpathsea in paranoid mode for writing (`openout_any=p`)
   and in restricted mode for reading (`openin_any=r`: the paranoid mode stops luaotfload from loading its data files);
 * loads `include/tex_sandbox.lua` before any score content, which forbids running commands, loading native code
-  and reading or writing files of the site (`include/config.php`...).
+  and reading or writing files of the site (`include/config.php`...);
+* stops every command after `GB_RENDER_TIMEOUT` seconds (120 by default), e.g. a TeX loop.
 
 This is a defence in depth, not a perfect sandbox. In particular TeX's `\input` can still read files of the site by their
 absolute path: on a server with [bubblewrap](https://github.com/containers/bubblewrap)
@@ -105,9 +117,11 @@ absolute path: on a server with [bubblewrap](https://github.com/containers/bubbl
         .' --unshare-all --die-with-parent --new-session');
 
 ### Troubleshooting score rendering
-When a score can't be rendered, `chant_img.php` writes the reason to PHP's error log (with PHP-FPM, usually the
-site's Apache error log): the failing command with its exit code and output, or the errors of the LuaLaTeX log.
+The chant page shows the messages of the last rendering to logged-in users. The server's logs have more: the failing
+command with its exit code and output, or the errors of the LuaLaTeX log; in the journal of the worker, or in PHP's
+error log (with PHP-FPM, usually the site's Apache error log) for a rendering made by `chant_img.php`.
 
+    sudo journalctl -u gregobase-render@gregobase -n 100
     sudo grep -A15 "GregoBase rendering" /var/log/apache2/gregobase-error.log | tail -40
 
 On Ubuntu 26.04, AppArmor confines Ghostscript (used by PDFCrop and for the EPS files) and doesn't let it write

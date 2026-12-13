@@ -8,6 +8,7 @@
 # and the rendered scores aren't versioned and are kept.
 # After the update, deploy/migrate.php brings the database up to date, and the nightly export of the
 # open data (deploy/export.php, gregobase-export@<site>.timer) is set up if it isn't there yet.
+# So is the rendering worker (deploy/render-worker.php, gregobase-render@<site>), restarted after an update.
 #
 # Root never runs code from the site's checkout, which the site's user (that is, PHP) can change:
 # migrate.php and the installed scripts come from root's own copy of the repository
@@ -125,6 +126,18 @@ ensure_export() {
 	fi
 }
 
+# Rendering worker (phase 3), set up once with install.sh --render-only, from root's copy.
+# After an update, restarted so that it runs the new code.
+ensure_render() {
+	[ -f "$RUN/deploy/install.sh" ] && grep -q -- --render-only "$RUN/deploy/install.sh" && [ -d /run/systemd/system ] || return 0
+	[ -f "$PUBLIC/deploy/render-worker.php" ] || return 0
+	if ! systemctl -q is-enabled "gregobase-render@$SITE.service" 2>/dev/null; then
+		bash "$RUN/deploy/install.sh" --site "$SITE" --domain "$DOMAIN" --render-only
+	elif [ "${1:-}" = restart ]; then
+		systemctl restart "gregobase-render@$SITE.service"
+	fi
+}
+
 mirror_fetch
 NEW=$(git --git-dir="$MIRROR" rev-parse --verify --quiet "refs/heads/$BRANCH^{commit}") \
 	|| { echo "No branch $BRANCH in $REPO" >&2; exit 1; }
@@ -137,6 +150,7 @@ if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
 	export_deploy "$NEW"
 	install_tools
 	ensure_export
+	ensure_render
 	exit 0
 fi
 
@@ -193,3 +207,4 @@ fi
 
 install_tools
 ensure_export
+ensure_render restart

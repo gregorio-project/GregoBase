@@ -76,7 +76,7 @@ function add_file($path, $description, $extra = array()) {
 
 // ---------------------------------------------------------------- data
 $chants = array();
-foreach(db_all('SELECT * FROM '.db('chants').' ORDER BY id') as $c) $chants[(int)$c['id']] = $c;
+foreach(db_all('SELECT c.*, r.gregorio_version FROM '.db('chants').' c LEFT JOIN '.db('renderings').' r ON r.chant_id = c.id ORDER BY c.id') as $c) $chants[(int)$c['id']] = $c;
 $chant_sources = array();
 foreach(db_all('SELECT * FROM '.db('chant_sources').' ORDER BY chant_id, source, sequence') as $s) $chant_sources[(int)$s['chant_id']][] = $s;
 $tags = array();
