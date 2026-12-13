@@ -59,7 +59,8 @@ Pour qu'un mainteneur puisse restaurer une sauvegarde en votre absence, il faut 
 sauvegarde existe dans `/etc/gregobase-backup/repos/` (c'est le cas avec `b2.env`).
 
 À garder en tête : `gregobase-update` installe le code de la branche, et une partie de ce code (`deploy/migrate.php`,
-`deploy/update.sh`) tourne ensuite en root. Ceux qui peuvent pousser sur le dépôt GitHub ont donc, en pratique,
+`deploy/update.sh`) tourne ensuite en root. Root le prend dans sa propre copie du dépôt GitHub, jamais dans les
+fichiers du site, que PHP peut modifier (voir « What runs as root » dans `deploy/README.md`). Ceux qui peuvent pousser sur le dépôt GitHub ont donc, en pratique,
 la main sur le serveur quand une mise à jour est lancée. Ne donnez les droits d'écriture du dépôt qu'à des personnes
 de confiance.
 
@@ -69,7 +70,7 @@ Autres points à connaître :
   et le groupe `adm` à tous les journaux du serveur (adresses IP comprises) : ce sont des données personnelles ;
 * un compte SSH avec un shell reste un compte local : garder le système à jour (`unattended-upgrades`) ;
 * `gregobase-maint` n'écrit jamais en root dans les dossiers des sites (le fichier `READONLY` est écrit par
-  l'utilisateur du site) et refuse un fichier `.gregobase-install` qui n'appartient pas à root.
+  l'utilisateur du site) et ne lit les réglages des sites que dans `/etc/gregobase/sites`, qui appartient à root.
 
 ## Pour les mainteneurs : la maintenance en l'absence de l'administrateur principal
 

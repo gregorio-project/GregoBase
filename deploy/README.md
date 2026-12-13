@@ -21,6 +21,24 @@ The scripts can be run again: what is already in place (database, `include/confi
 changed by hand or by certbot) is kept. They only touch the site they are given, so they can run on a server
 that hosts other sites. Packages that are already installed are not upgraded.
 
+## What runs as root
+
+The site's files belong to the site's user, which is also the user of PHP: if the site were compromised, the
+attacker could change them. So root never runs code from the site's checkout, nor writes in its directories:
+
+* the settings of each site are in `/etc/gregobase/sites/<site>.conf` (root's), parsed and never sourced.
+  Until December 2026 they were in `/srv/www/<site>/.gregobase-install`; `update.sh` moves them, and removes the
+  old file once the installed scripts (`gregobase-backup`, `gregobase-restore`...) no longer read it;
+* `migrate.php`, `adduser.php` and the scripts installed in `/usr/local/sbin` come from root's own copy of the
+  repository, `/var/lib/gregobase/src.git` (`REPO=` of the settings, GitHub by default), exported at the commit
+  being deployed into `/var/lib/gregobase/run/<site>`;
+* inside `/srv/www/<site>`, directories and files (`sessions`, `READONLY`, `accounts.txt`...) are made by the
+  site's user.
+
+`update.sh` installs the new versions of the scripts only when it updates a production site: the branch of a
+test instance can be changed by the maintainers (`gregobase-maint branch`). The trust boundary is the write access
+to the GitHub repository: whoever can push to a branch can have code run as root by the next update.
+
 ## Test instance (test.gregobase.net on ks4)
 
     git clone https://github.com/gregorio-project/gregobase.git /tmp/gregobase
@@ -33,7 +51,7 @@ With `--test`:
 * there are two accounts, `admin` and `tester` (passwords in `/srv/www/gregobase-test/accounts.txt`);
 * every page shows a banner (`GB_SITE_NOTICE` in `include/config.php`) and search engines are asked not to index it;
 * `gregobase-update@gregobase-test.timer` updates the code from the branch every 10 minutes.
-  To try a pull request, change `BRANCH=` in `/srv/www/gregobase-test/.gregobase-install`
+  To try a pull request, change `BRANCH=` in `/etc/gregobase/sites/gregobase-test.conf`
   (or run `sudo gregobase-update gregobase-test` to update at once).
 
 Scores are rendered when they are first displayed.
@@ -77,7 +95,7 @@ version without it, on a site that still has WordPress:
 
 1. moves the WordPress files to `/srv/www/<site>/wordpress-retired`, `wp-content` and `wp-config.php` included
    (the only file of `wp-content/uploads` still in use, the Summary of GABC, is now in `docs/`);
-2. updates the code, creates the new tables, and copies from the WordPress database (`DB_WP=` in `.gregobase-install`)
+2. updates the code, creates the new tables, and copies from the WordPress database (`DB_WP=` in `/etc/gregobase/sites/<site>.conf`)
    the accounts that contributed (history, proofreading, "Please fix") and the administrators, with their ID and
    password hash: everybody logs in again once, with the same password. On a test instance all accounts are copied.
 
@@ -87,7 +105,7 @@ The blog posts and comments are not kept (they stay in the WordPress database wh
 The WordPress database is not modified. Keep it (and the nightly dumps of it) three months, in case something has to
 be taken back. To go back meanwhile: move the files of `wordpress-retired` back into `public/` and deploy the previous
 commit (`git reset --hard <commit>`); only accounts created and passwords changed since would be lost.
-After that, `DROP DATABASE` it, remove `DB_WP=` from `.gregobase-install` and delete `wordpress-retired`.
+After that, `DROP DATABASE` it, remove `DB_WP=` from `/etc/gregobase/sites/<site>.conf` and delete `wordpress-retired`.
 
 The sessions of the site are in `/srv/www/<site>/sessions` (created by `install.sh` and `update.sh`): the shared PHP
 directory is emptied every 24 minutes by Ubuntu, which would log everyone out.

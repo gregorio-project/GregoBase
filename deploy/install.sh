@@ -25,8 +25,9 @@ SKIP_TEX=0
 GREGORIO_VERSION=${GREGORIO_VERSION:-6.2.0}
 WWW_ROOT=/srv/www
 
+SELF=$(readlink -f "$0")
 usage() {
-	sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,8p' "$SELF" | sed 's/^# \{0,1\}//'
 	cat <<USAGE
 
 Options:
@@ -82,10 +83,19 @@ HOME_DIR=$WWW_ROOT/$SITE
 PUBLIC=$HOME_DIR/public
 DB=${DB:-${SITE//-/_}}
 DB_USER=${DB}
-STATE=$HOME_DIR/.gregobase-install   # settings of this installation, read by update.sh and backup.sh
-# The former WordPress database of an existing installation is remembered
-if [ -z "$DB_WP" ] && [ -f "$STATE" ]; then
-	DB_WP=$(sed -n 's/^DB_WP=//p' "$STATE")
+STATE=/etc/gregobase/sites/$SITE.conf   # settings of this installation, read by update.sh, backup.sh...
+OLD_STATE=$HOME_DIR/.gregobase-install  # where they were before December 2026 (moved by update.sh)
+MIRROR=/var/lib/gregobase/src.git
+cd /
+# Settings of an existing installation: the former WordPress database and the branch are remembered
+state_get() { # key: from the settings (or the old file, if root's); only plain values
+	local f=$STATE
+	[ -f "$f" ] || f=$OLD_STATE
+	[ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %u "$f")" = 0 ] || return 0
+	sed -n "s/^$1=\([A-Za-z0-9._\/:@+-]*\)\$/\1/p" "$f" | tail -1
+}
+if [ -z "$DB_WP" ]; then
+	DB_WP=$(state_get DB_WP)
 fi
 
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -104,19 +114,45 @@ service_ctl() {
 # ---------------------------------------------------------------- settings of this installation
 write_state() {
 	# A branch chosen since in the file (to test a pull request) is kept, unless --branch is given
-	if [ $BRANCH_SET = 0 ] && [ -f "$STATE" ]; then
-		BRANCH=$(sed -n 's/^BRANCH=//p' "$STATE")
+	if [ $BRANCH_SET = 0 ] && [ -n "$(state_get BRANCH)" ]; then
+		BRANCH=$(state_get BRANCH)
 	fi
-	cat > "$STATE" <<STATE
-# Written by deploy/install.sh on $(date -u +%F), read by update.sh, backup.sh and restore.sh
+	local prefix
+	prefix=$(state_get WP_PREFIX)
+	install -d -m 755 /etc/gregobase /etc/gregobase/sites
+	cat > "$STATE.new" <<STATE
+# Written by deploy/install.sh on $(date -u +%F), read by update.sh, backup.sh, restore.sh and gregobase-maint
 SITE=$SITE
 DOMAIN=$DOMAIN
 BRANCH=$BRANCH
 DB=$DB
 DB_WP=$DB_WP
 TEST=$TEST
+REPO=$REPO_URL
 STATE
-	chmod 644 "$STATE"
+	[ -n "$prefix" ] && echo "WP_PREFIX=$prefix" >> "$STATE.new"
+	chmod 644 "$STATE.new"
+	mv "$STATE.new" "$STATE"
+}
+
+# ---------------------------------------------------------------- code run as root
+# Root never runs code from the site's checkout, which the site's user (PHP) can change: the scripts and
+# migrate.php come from root's own copy of the repository, at the commit of the checkout (as in update.sh)
+RUN=/var/lib/gregobase/run/$SITE
+export_deploy() {
+	if [ ! -d "$MIRROR" ]; then
+		install -d -m 755 /var/lib/gregobase
+		git clone --quiet --bare "$REPO_URL" "$MIRROR"
+	fi
+	git --git-dir="$MIRROR" fetch --quiet --prune "$REPO_URL" '+refs/heads/*:refs/heads/*'
+	local commit
+	commit=$(as_site git -C "$PUBLIC" rev-parse HEAD)
+	git --git-dir="$MIRROR" cat-file -e "$commit^{commit}" 2>/dev/null \
+		|| { echo "Commit $commit of $PUBLIC isn't in $REPO_URL" >&2; exit 1; }
+	rm -rf "$RUN"
+	install -d -m 700 "$RUN" "$RUN/include"
+	git --git-dir="$MIRROR" archive "$commit" deploy | tar -x -C "$RUN"
+	printf "<?php\ndefine('DATABASE', '%s');\n" "$DB" > "$RUN/include/config.php"
 }
 
 # ---------------------------------------------------------------- nightly backup (deploy/backup.sh)
@@ -124,8 +160,8 @@ setup_backup() {
 	[ $TEST = 1 ] && echo "(--backup on a test instance: its data is the public dump, a backup is rarely useful)"
 	log "Nightly backup of $SITE"
 	command -v restic >/dev/null || apt-get install -y -q restic
-	install -m 755 "$PUBLIC/deploy/backup.sh" /usr/local/sbin/gregobase-backup
-	install -m 755 "$PUBLIC/deploy/restore.sh" /usr/local/sbin/gregobase-restore
+	install -m 755 "$RUN/deploy/backup.sh" /usr/local/sbin/gregobase-backup
+	install -m 755 "$RUN/deploy/restore.sh" /usr/local/sbin/gregobase-restore
 	install -d -m 700 /etc/gregobase-backup /etc/gregobase-backup/repos
 	if [ ! -f /etc/gregobase-backup/password ]; then
 		head -c 32 /dev/urandom | base64 > /etc/gregobase-backup/password
@@ -166,6 +202,7 @@ if [ $BACKUP_ONLY = 1 ]; then
 	# Existing installation (made before these scripts, e.g. ks4): only the nightly backup
 	[ -d "$PUBLIC/deploy" ] || { echo "$PUBLIC/deploy is missing: update the code first" >&2; exit 1; }
 	[ -f "$STATE" ] || write_state
+	export_deploy
 	setup_backup
 	exit 0
 fi
@@ -211,7 +248,9 @@ if ! id "$SITE" >/dev/null 2>&1; then
 fi
 chmod 750 "$HOME_DIR"
 usermod -a -G "$SITE" www-data              # Apache serves the static files
-install -d -o "$SITE" -g "$SITE" -m 700 "$HOME_DIR/tmp" "$HOME_DIR/sessions"
+# Inside the site's directories, the site's user does the work: root never writes where that user could
+# have put a symbolic link
+as_site install -d -m 700 "$HOME_DIR/tmp" "$HOME_DIR/sessions"
 
 if [ ! -d "$PUBLIC/.git" ]; then
 	as_site git clone --branch "$BRANCH" "$REPO_URL" "$PUBLIC"
@@ -219,16 +258,16 @@ else
 	echo "git checkout already there: $(as_site git -C "$PUBLIC" rev-parse --abbrev-ref HEAD)"
 fi
 for d in scores scores/pdf scores/png scores/svg scores/eps; do
-	install -d -o "$SITE" -g "$SITE" -m 2775 "$PUBLIC/$d"
+	as_site install -d -m 2775 "$PUBLIC/$d"
 done
-chmod 750 "$PUBLIC"
+as_site chmod 750 "$PUBLIC"
 
 # ---------------------------------------------------------------- database
 log "Database $DB"
 CONFIG=$PUBLIC/include/config.php
 if [ -f "$CONFIG" ]; then
 	# shellcheck disable=SC2016
-	DB_PASS=$(php -r 'include $argv[1]; echo PASSWORD;' "$CONFIG")
+	DB_PASS=$(as_site php -r 'include $argv[1]; echo PASSWORD;' "$CONFIG")
 else
 	DB_PASS=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 32)
 fi
@@ -338,7 +377,7 @@ if [ $SKIP_TEX = 0 ]; then
 	TEXMFVAR=$(as_site env HOME="$HOME_DIR" kpsewhich -var-value TEXMFVAR)
 	as_site env HOME="$HOME_DIR" luaotfload-tool --update >/dev/null 2>&1 || echo "(luaotfload-tool --update failed; the first rendering will build the cache)"
 	FONT_CACHE=$(dirname "$TEXMFVAR")     # ~/.texliveYYYY
-	install -d -o "$SITE" -g "$SITE" "$FONT_CACHE"
+	as_site install -d "$FONT_CACHE"
 	TEX_WRAPPER_LINE="define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
 	.' --tmpfs '.escapeshellarg(dirname(__DIR__))
 	.' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
@@ -351,7 +390,7 @@ if [ ! -f "$CONFIG" ]; then
 	log "include/config.php"
 	NOTICE="// define('GB_SITE_NOTICE', '...');"
 	[ $TEST = 1 ] && NOTICE="define('GB_SITE_NOTICE', 'This is the test instance of GregoBase: changes made here are not kept. The real site is https://gregobase.selapa.net');"
-	cat > "$CONFIG" <<PHP
+	as_site tee "$CONFIG" > /dev/null <<PHP
 <?php
 // Local settings of $SITE, written by deploy/install.sh (see include/config.sample.php)
 
@@ -368,8 +407,7 @@ $TEX_WRAPPER_LINE
 
 $NOTICE
 PHP
-	chown "$SITE:$SITE" "$CONFIG"
-	chmod 640 "$CONFIG"
+	as_site chmod 640 "$CONFIG"
 fi
 
 # ---------------------------------------------------------------- database tables and accounts
@@ -377,14 +415,20 @@ log "Database migrations and accounts"
 MIGRATE=(--root)
 [ -n "$DB_WP" ] && MIGRATE+=(--wp-db "$DB_WP")
 [ -n "$DB_WP" ] && [ $TEST = 1 ] && MIGRATE+=(--all-accounts)
-php "$PUBLIC/deploy/migrate.php" "${MIGRATE[@]}"
+export_deploy
+php "$RUN/deploy/migrate.php" "${MIGRATE[@]}"
 ACCOUNTS=$HOME_DIR/accounts.txt
 USERS=$(mariadb -N -e "SELECT COUNT(*) FROM \`$DB\`.gregobase_users")
 if [ "$USERS" = 0 ]; then
 	# New installation: an administrator, and a contributor on a test instance (passwords in $ACCOUNTS)
-	php "$PUBLIC/deploy/adduser.php" --root --login admin --email "admin@$DOMAIN" --role admin --name Administrator > "$ACCOUNTS"
-	[ $TEST = 1 ] && php "$PUBLIC/deploy/adduser.php" --root --login tester --email "tester@$DOMAIN" --name "Test contributor" >> "$ACCOUNTS"
-	chmod 600 "$ACCOUNTS"
+	# Written by the site's user (who can read the database anyway): see above
+	# shellcheck disable=SC2016
+	{
+		php "$RUN/deploy/adduser.php" --root --login admin --email "admin@$DOMAIN" --role admin --name Administrator
+		if [ $TEST = 1 ]; then
+			php "$RUN/deploy/adduser.php" --root --login tester --email "tester@$DOMAIN" --name "Test contributor"
+		fi
+	} | as_site sh -c 'umask 077; cat > "$0"' "$ACCOUNTS"
 else
 	echo "$USERS accounts already there: kept"
 fi
@@ -392,7 +436,7 @@ fi
 # ---------------------------------------------------------------- test instance: update from the branch
 if [ $TEST = 1 ]; then
 	log "Automatic update of $SITE from $BRANCH"
-	install -m 755 "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update
+	install -m 755 "$RUN/deploy/update.sh" /usr/local/sbin/gregobase-update
 	cat > "/etc/systemd/system/gregobase-update@.service" <<UNIT
 [Unit]
 Description=Update GregoBase %i from its git branch

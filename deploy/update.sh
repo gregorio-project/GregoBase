@@ -3,47 +3,144 @@
 #
 #   sudo deploy/update.sh gregobase-test
 #
-# The branch is BRANCH= in /srv/www/<site>/.gregobase-install: change it there to test another branch,
+# The branch is BRANCH= in /etc/gregobase/sites/<site>.conf: change it there to test another branch,
 # e.g. the branch of a pull request. Local changes to versioned files are discarded; include/config.php,
 # and the rendered scores aren't versioned and are kept.
 # After the update, deploy/migrate.php brings the database up to date.
 #
-# Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it
-# (run this new version of the script, not the one of the installed code, see deploy/README.md):
+# Root never runs code from the site's checkout, which the site's user (that is, PHP) can change:
+# migrate.php and the installed scripts come from root's own copy of the repository
+# (/var/lib/gregobase/src.git), at the same commit. The settings of the site used to be in
+# /srv/www/<site>/.gregobase-install, in the site's home: they are moved to /etc/gregobase/sites.
+#
+# Leaving WordPress (phase 1 of the modernisation), done once by the first update to a version without it:
 # the WordPress files are moved to /srv/www/<site>/wordpress-retired (with wp-content: the Summary of GABC is now in docs/),
 # and the contributors' accounts are copied from the WordPress database (which is kept, not modified). To go back: restore these files and deploy the previous commit.
 set -euo pipefail
+cd /
 
 SITE=${1:?usage: update.sh <site>}
+[[ $SITE =~ ^[a-z][a-z0-9-]{1,30}$ ]] || { echo "invalid site name" >&2; exit 1; }
 HOME_DIR=/srv/www/$SITE
 PUBLIC=$HOME_DIR/public
-DB_WP=
-WP_PREFIX=
-TEST=0
-# shellcheck source=/dev/null
-. "$HOME_DIR/.gregobase-install"
-git_site() { sudo -u "$SITE" -H git -C "$PUBLIC" "$@"; }
+DEFAULT_REPO=https://github.com/gregorio-project/gregobase.git
+MIRROR=/var/lib/gregobase/src.git
+STATE_DIR=/etc/gregobase/sites
+DOMAIN='' BRANCH='' DB='' DB_WP='' WP_PREFIX='' TEST=0 REPO=''
 
+# ---------------------------------------------------------------- settings (same functions in install.sh)
+# Parsed, never sourced: only known keys, with checked values
+read_state() {
+	local f=$STATE_DIR/$1.conf key value
+	[ -f "$f" ] || f=/srv/www/$1/.gregobase-install
+	if [ ! -f "$f" ] || [ -L "$f" ] || [ "$(stat -c %u "$f")" != 0 ]; then
+		echo "No settings of site $1 (or not owned by root): $f" >&2; return 1
+	fi
+	while IFS='=' read -r key value; do
+		case $key in
+			BRANCH|REPO) [[ $value =~ ^[A-Za-z0-9._/:@+-]*$ ]] ;;
+			DOMAIN) [[ $value =~ ^[A-Za-z0-9.-]*$ ]] ;;
+			DB|DB_WP|WP_PREFIX) [[ $value =~ ^[A-Za-z0-9_]*$ ]] ;;
+			TEST) [[ $value =~ ^[01]?$ ]] ;;
+			*) continue ;;
+		esac || { echo "$f: invalid value of $key" >&2; return 1; }
+		printf -v "$key" '%s' "$value"
+	done < "$f"
+}
+write_state() {
+	install -d -m 755 /etc/gregobase "$STATE_DIR"
+	cat > "$STATE_DIR/$SITE.conf.new" <<STATE
+# Settings of GregoBase $SITE, read by update.sh, backup.sh, restore.sh and gregobase-maint
+SITE=$SITE
+DOMAIN=$DOMAIN
+BRANCH=$BRANCH
+DB=$DB
+DB_WP=$DB_WP
+TEST=$TEST
+REPO=${REPO:-$DEFAULT_REPO}
+STATE
+	[ -n "$WP_PREFIX" ] && echo "WP_PREFIX=$WP_PREFIX" >> "$STATE_DIR/$SITE.conf.new"
+	chmod 644 "$STATE_DIR/$SITE.conf.new"
+	mv "$STATE_DIR/$SITE.conf.new" "$STATE_DIR/$SITE.conf"
+}
+# Root's own copy of the repository: what root runs never comes from the site's checkout
+mirror_fetch() {
+	if [ ! -d "$MIRROR" ]; then
+		install -d -m 755 /var/lib/gregobase
+		git clone --quiet --bare "$REPO" "$MIRROR"
+	fi
+	git --git-dir="$MIRROR" fetch --quiet --prune "$REPO" '+refs/heads/*:refs/heads/*'
+}
+# deploy/ of a commit, in /var/lib/gregobase/run/<site>, with an include/config.php that only names the database
+export_deploy() {
+	RUN=/var/lib/gregobase/run/$SITE
+	rm -rf "$RUN"
+	install -d -m 700 "$RUN" "$RUN/include"
+	git --git-dir="$MIRROR" archive "$1" deploy | tar -x -C "$RUN"
+	printf "<?php\ndefine('DATABASE', '%s');\n" "$DB" > "$RUN/include/config.php"
+}
+
+if [ ! -f "$STATE_DIR/$SITE.conf" ]; then
+	read_state "$SITE"
+	write_state
+	echo "Settings of $SITE moved to $STATE_DIR/$SITE.conf"
+fi
+read_state "$SITE"
+REPO=${REPO:-$DEFAULT_REPO}
+as_site() { sudo -u "$SITE" -H "$@"; }
+git_site() { as_site git -C "$PUBLIC" "$@"; }
+# The WordPress table prefix used to be in wordpress-retired/wordpress.env
+if [ -n "$DB_WP" ] && [ -z "$WP_PREFIX" ] && [ -f "$HOME_DIR/wordpress-retired/wordpress.env" ]; then
+	WP_PREFIX=$(as_site sed -n 's/^WP_PREFIX=//p' "$HOME_DIR/wordpress-retired/wordpress.env" | head -1)
+	[[ $WP_PREFIX =~ ^[A-Za-z0-9_]+$ ]] && write_state || WP_PREFIX=''
+fi
+
+# Production only (the branch of a test instance can be changed by the maintainers): install the scripts
+# of the deployed commit, and remove the old settings files once the scripts that read them are replaced
+install_tools() {
+	[ "$TEST" = 1 ] && return 0
+	local f name
+	for f in update backup restore maint; do
+		case $f in update) name=gregobase-update ;; *) name=gregobase-$f ;; esac
+		[ "$f" = update ] || [ -f "/usr/local/sbin/$name" ] || continue
+		[ -f "$RUN/deploy/$f.sh" ] || continue
+		cmp -s "$RUN/deploy/$f.sh" "/usr/local/sbin/$name" || install -m 755 "$RUN/deploy/$f.sh" "/usr/local/sbin/$name"
+	done
+	for f in "$STATE_DIR"/*.conf; do
+		name=$(basename "$f" .conf)
+		[ -f "/srv/www/$name/.gregobase-install" ] || continue
+		rm -f "/srv/www/$name/.gregobase-install"
+		echo "Removed /srv/www/$name/.gregobase-install (now $f)"
+	done
+}
+
+mirror_fetch
+NEW=$(git --git-dir="$MIRROR" rev-parse --verify --quiet "refs/heads/$BRANCH^{commit}") \
+	|| { echo "No branch $BRANCH in $REPO" >&2; exit 1; }
 git_site fetch --quiet --prune origin
-NEW=$(git_site rev-parse --verify --quiet "origin/$BRANCH") || { echo "No branch $BRANCH on origin" >&2; exit 1; }
+git_site cat-file -e "$NEW^{commit}" 2>/dev/null \
+	|| { echo "The checkout of $SITE doesn't have $NEW: is its origin $REPO?" >&2; exit 1; }
 OLD=$(git_site rev-parse HEAD)
 CURRENT=$(git_site rev-parse --abbrev-ref HEAD)
 if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
+	export_deploy "$NEW"
+	install_tools
 	exit 0
 fi
 
 # ---------------------------------------------------------------- leaving WordPress (once)
+# Done by the site's user: root never moves files in directories that user controls
 RETIRED=$HOME_DIR/wordpress-retired
 if [ -f "$PUBLIC/wp-includes/version.php" ] && git_site cat-file -e "$NEW:include/auth.php" 2>/dev/null; then
 	echo "Leaving WordPress: its files go to $RETIRED"
 	if [ -z "$WP_PREFIX" ] && [ -f "$PUBLIC/wp-config.php" ]; then
-		WP_PREFIX=$(sed -n "s/^[[:space:]]*\$table_prefix[[:space:]]*=[[:space:]]*['\"]\([A-Za-z0-9_]*\)['\"].*/\1/p" "$PUBLIC/wp-config.php" | head -1)
+		WP_PREFIX=$(as_site sed -n "s/^[[:space:]]*\$table_prefix[[:space:]]*=[[:space:]]*['\"]\([A-Za-z0-9_]*\)['\"].*/\1/p" "$PUBLIC/wp-config.php" | head -1)
 	fi
-	install -d -o "$SITE" -g "$SITE" -m 750 "$RETIRED" "$RETIRED/wp-content"
+	as_site install -d -m 750 "$RETIRED" "$RETIRED/wp-content"
 	retire() { # file or directory, destination directory (an interrupted run can be run again)
 		[ -e "$1" ] || return 0
 		if [ -e "$2/$(basename "$1")" ]; then echo "NOTE: $2/$(basename "$1") already exists, $1 left in place"; return 0; fi
-		mv "$1" "$2/"
+		as_site mv "$1" "$2/"
 	}
 	shopt -s nullglob
 	for f in "$PUBLIC"/wp-*.php "$PUBLIC"/index.php "$PUBLIC"/xmlrpc.php "$PUBLIC"/license.txt "$PUBLIC"/readme.html \
@@ -53,39 +150,33 @@ if [ -f "$PUBLIC/wp-includes/version.php" ] && git_site cat-file -e "$NEW:includ
 	for f in "$PUBLIC"/wp-content/*; do
 		retire "$f" "$RETIRED/wp-content"
 	done
-	rmdir "$PUBLIC/wp-content" 2>/dev/null || true
+	as_site rmdir "$PUBLIC/wp-content" 2>/dev/null || true
 	shopt -u nullglob
-	echo "WP_PREFIX=${WP_PREFIX:-wp_}" > "$RETIRED/wordpress.env"
+	[[ ${WP_PREFIX:-wp_} =~ ^[A-Za-z0-9_]+$ ]] || WP_PREFIX=wp_
+	WP_PREFIX=${WP_PREFIX:-wp_}
+	write_state     # the prefix is kept with the settings
 	if [ -f "$PUBLIC/.htaccess" ] && grep -q "BEGIN WordPress" "$PUBLIC/.htaccess"; then
 		echo "NOTE: $PUBLIC/.htaccess has WordPress rules: check it"
 	fi
 fi
-[ -z "$WP_PREFIX" ] && [ -f "$RETIRED/wordpress.env" ] && WP_PREFIX=$(sed -n 's/^WP_PREFIX=//p' "$RETIRED/wordpress.env")
 
-git_site checkout --quiet -B "$BRANCH" "origin/$BRANCH"
-git_site reset --quiet --hard "origin/$BRANCH"
+git_site checkout --quiet -B "$BRANCH" "$NEW"
+git_site reset --quiet --hard "$NEW"
 echo "$SITE updated to $BRANCH $(git_site log -1 --format='%h %s')"
 
 # ---------------------------------------------------------------- database and files
-if [ -f "$PUBLIC/deploy/migrate.php" ]; then
+export_deploy "$NEW"
+if [ -f "$RUN/deploy/migrate.php" ]; then
 	# Sessions of the site (include/auth.php): not in the shared directory cleaned every 24 minutes
-	install -d -o "$SITE" -g "$SITE" -m 700 "$HOME_DIR/sessions"
+	as_site install -d -m 700 "$HOME_DIR/sessions"
 	ARGS=(--root --quiet)
 	if [ -n "$DB_WP" ]; then
 		ARGS=(--root --wp-db "$DB_WP" --wp-prefix "${WP_PREFIX:-wp_}")
 		[ "$TEST" = 1 ] && ARGS+=(--all-accounts)
 	fi
-	php "$PUBLIC/deploy/migrate.php" "${ARGS[@]}"
-	grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
+	php "$RUN/deploy/migrate.php" "${ARGS[@]}"
+	as_site grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
 		|| echo "NOTE: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent (deploy/README.md)"
 fi
 
-# The copy run by the timer follows the versioned script
-if [ -f /usr/local/sbin/gregobase-update ] && ! cmp -s "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update; then
-	install -m 755 "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update
-fi
-# Same for the command of the maintainers (deploy/add-maintainer.sh), when it is installed; only from a
-# production site, since the branch of a test instance can be changed by the maintainers themselves
-if [ "$TEST" != 1 ] && [ -f /usr/local/sbin/gregobase-maint ] && [ -f "$PUBLIC/deploy/maint.sh" ] && ! cmp -s "$PUBLIC/deploy/maint.sh" /usr/local/sbin/gregobase-maint; then
-	install -m 755 "$PUBLIC/deploy/maint.sh" /usr/local/sbin/gregobase-maint
-fi
+install_tools
