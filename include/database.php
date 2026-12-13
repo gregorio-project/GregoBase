@@ -18,13 +18,7 @@ function sql_error($sql, $e = null) {
 	die('Erreur SQL !');
 }
 
-function db_connect($host, $user, $password, $database) {
-	return new PDO('mysql:host='.$host.';dbname='.$database.';charset=utf8mb4', $user, $password, array(
-		PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-		PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-		PDO::ATTR_STRINGIFY_FETCHES => true,
-	));
-}
+require_once(__DIR__.'/../deploy/connect.php'); // db_connect()
 
 // Runs a query with its parameters; integers are bound as such (LIMIT ?, ?)
 function db_query($sql, $params = array()) {
