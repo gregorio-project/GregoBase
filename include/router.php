@@ -25,6 +25,7 @@ const GB_ROUTES = array(
 	'incipit(?:/([^/]+))?' => array('incipit', 'letter'),
 	'usage/([a-z]+)' => array('usage', 'id'),
 	'tag/(\d+)' => array('tag', 'id'),
+	'tags/suggestions' => array('tag_suggestions'),
 	'source/(\d+|none)' => array('source', 'id'),
 	'updates' => array('updates'),
 	'feed' => array('feed'),
