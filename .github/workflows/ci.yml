@@ -129,7 +129,7 @@ jobs:
           check downloads
           # The pages of the site (database queries)
           for p in "" scores chant/132 incipit/A "incipit/K?mode=1" incipit usage/an "usage/ps?mode=none" tag/5 source/3 source/none \
-                   updates feed pleasefix gregorio-errors missing mgabc chant/132/edit chant/new login register lost-password \
+                   updates feed pleasefix gregorio-errors missing mgabc nabc euouae chant/132/edit chant/new login register lost-password \
                    about privacy downloads; do
             curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }

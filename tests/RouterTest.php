@@ -17,6 +17,7 @@ class RouterTest extends TestCase {
 		$this->assertSame(array('incipit', array('letter' => 'Æ')), gb_route('incipit/%C3%86'));
 		$this->assertSame(array('source', array('id' => 'none')), gb_route('source/none'));
 		$this->assertSame(array('page', array('p' => 'about')), gb_route('about'));
+		$this->assertSame(array('feature', array('f' => 'nabc')), gb_route('nabc'));
 		$this->assertNull(gb_route('news'));
 		$this->assertNull(gb_route('chant/abc'));
 		$this->assertNull(gb_route('chant/132/exe'));
@@ -35,6 +36,7 @@ class RouterTest extends TestCase {
 		$this->assertSame('/chant/132', gb_legacy_url('chant', array('id' => '132')));
 		$this->assertSame('/scores', gb_legacy_url('chant', array('id' => 'x')));
 		$this->assertSame('/chant/new?source=3&page=12', gb_legacy_url('chant_edit', array('source' => '3', 'page' => '12')));
+		$this->assertSame('/euouae', gb_legacy_url('euouae', array()));
 		$this->assertSame('/chant/5/edit', gb_legacy_url('chant_edit', array('id' => '5')));
 		$this->assertSame('/chant/5/image?force=1&back=1', gb_legacy_url('chant_img', array('id' => '5', 'force' => '1', 'back' => '1')));
 		$this->assertSame('/chant/5/pdf?1verse=1', gb_legacy_url('download', array('id' => '5', 'format' => 'pdf', '1verse' => '1')));

@@ -29,7 +29,7 @@ const GB_ROUTES = array(
 	'updates' => array('updates'),
 	'feed' => array('feed'),
 	'booklets' => array('booklets'),
-	'mgabc' => array('mgabc'),
+	'(mgabc|nabc|euouae)' => array('feature', 'f'),
 	'missing' => array('missing'),
 	'pleasefix' => array('pleasefix'),
 	'gregorio-errors' => array('gregorio-errors'),
@@ -103,7 +103,7 @@ function gb_legacy_url($script, $get) {
 			if($action === 'logout') return u('scores');
 			if($action === 'lostpassword' || $action === 'rp' || $action === 'resetpass') return u('lost-password');
 			return u('login', isset($get['redirect_to']) ? array('redirect_to' => $get['redirect_to']) : array());
-		case 'scores': case 'updates': case 'feed': case 'booklets': case 'mgabc': case 'missing': case 'pleasefix':
+		case 'scores': case 'updates': case 'feed': case 'booklets': case 'mgabc': case 'nabc': case 'euouae': case 'missing': case 'pleasefix':
 		case 'gregorio-errors': case 'downloads': case 'login': case 'logout': case 'register': case 'account':
 			return u($script, $get);
 	}
