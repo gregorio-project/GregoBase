@@ -84,12 +84,17 @@ jobs:
           extensions: pdo_mysql, mbstring, zip, intl
           coverage: none
       - name: deploy/migrate.php on both, then deploy/adduser.php
+        # As update.sh runs them: from a copy of deploy/ alone, with a generated include/config.php
         run: |
+          RUN=$(mktemp -d)
+          mkdir "$RUN/include"
+          git archive HEAD deploy | tar -x -C "$RUN"
           for db in structure online; do
-            printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', '%s');\n" $db > include/config.php
-            php deploy/migrate.php
-            php deploy/migrate.php
-            php deploy/adduser.php --login admin --email admin@example.org --role admin
+            printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', '%s');\n" $db > "$RUN/include/config.php"
+            php "$RUN/deploy/migrate.php"
+            php "$RUN/deploy/migrate.php"
+            php "$RUN/deploy/adduser.php" --login admin --email admin@example.org --role admin
+            cp "$RUN/include/config.php" include/config.php
           done
       - name: deploy/export.php, then import of its dump
         run: |

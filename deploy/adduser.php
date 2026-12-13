@@ -15,7 +15,7 @@ if(empty($o['login']) || empty($o['email'])) {
 $role = $o['role'] ?? 'contributor';
 if(!in_array($role, array('contributor', 'editor', 'admin'), true)) { fwrite(STDERR, "invalid role\n"); exit(2); }
 require(dirname(__DIR__).'/include/config.php');
-require(dirname(__DIR__).'/include/database.php');
+require(__DIR__.'/connect.php');
 $db = isset($o['root']) ? db_connect('localhost', 'root', '', DATABASE) : db_connect(HOST, USER, PASSWORD, DATABASE);
 $password = rtrim(strtr(base64_encode(random_bytes(12)), '+/', 'xy'), '=');
 $hash = password_hash($password, PASSWORD_DEFAULT);
