@@ -7,6 +7,7 @@ include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
 require_once('include/readonly.php');
+require_once('include/render_queue.php');
 
 // Tags typed in the form, as tag id => tag name, each tag once. Unknown tags are created.
 // Two names are the same tag when MariaDB compares them as equal (the tags table ignores case,
@@ -139,6 +140,7 @@ if(GB_READONLY) {
 	$uid = intval($current_user->ID);
 	$sql = 'INSERT into '.db('changesets').' VALUES (?,?,?, "Added to the database")';
 	db_exec($sql, [intval($uid), intval($id), intval($t)]);
+	if($mypost['gabc'] !== NULL && gb_render_worker_alive()) gb_render_request($id, $current_user->ID);
 	header('Location: chant.php?id='.$id);
 } elseif(array_key_exists('comment',$mypost)) {
 	$chgset = array_map('intval', explode('|',(string)($mypost['changeset'] ?? '')) + array(0, 0, 0));
@@ -247,7 +249,11 @@ if(GB_READONLY) {
 		}
 		echo '<input type="submit" /></form>';
 		if($mod) {
-			echo '<img src="chant_img.php?id='.$id.'&amp;force=1" width="1" height="1" alt="" />';
+			if(gb_render_worker_alive()) {
+				gb_render_request($id, $current_user->ID);
+			} else {
+				echo '<img src="chant_img.php?id='.$id.'&amp;force=1" width="1" height="1" alt="" />';
+			}
 		}
 	} else {
 		echo "<p>No changes made</p>";

@@ -1,0 +1,109 @@
+<?php
+/*
+ * Queue of the scores to render.
+ *
+ * Saving a score asks for its rendering (gb_render_request); deploy/render-worker.php, a systemd
+ * service (gregobase-render@<site>), renders the requests one by one in the background, without
+ * keeping a database connection open while TeX runs. The chant page shows the state of the request
+ * (queued, rendering, error with the log).
+ *
+ * The worker touches scores/render-worker every few seconds: when this file is older than
+ * GB_RENDER_WORKER_TIMEOUT, no worker runs (development, installation without the service) and
+ * chant_img.php renders the score itself, as before.
+ */
+
+require_once(__DIR__.'/gregorio.php');
+
+const GB_RENDER_WORKER_TIMEOUT = 90;
+
+function gb_render_heartbeat_file() {
+	return dirname(__DIR__).'/scores/render-worker';
+}
+
+function gb_render_worker_alive() {
+	$f = gb_render_heartbeat_file();
+	clearstatcache(true, $f);
+	return is_file($f) && filemtime($f) > time() - GB_RENDER_WORKER_TIMEOUT;
+}
+
+// Asks for the rendering of a chant. A request made while it is being rendered is kept
+// for a new rendering afterwards (the score may have changed meanwhile).
+function gb_render_request($id, $user_id = null) {
+	db_exec('INSERT INTO '.db('render_queue').' (chant_id, status, requested, requested_by) VALUES (?, \'queued\', ?, ?)
+		ON DUPLICATE KEY UPDATE again = (status = \'running\'), status = IF(status = \'running\', status, \'queued\'),
+			requested = VALUES(requested), requested_by = VALUES(requested_by)',
+		[intval($id), time(), $user_id ? intval($user_id) : null]);
+}
+
+// The request of a chant (row of gregobase_render_queue), or null
+function gb_render_job($id) {
+	return db_row('SELECT * FROM '.db('render_queue').' WHERE chant_id = ?', [intval($id)]);
+}
+
+// Number of requests waiting before this one
+function gb_render_position($job) {
+	return (int)db_value('SELECT COUNT(*) FROM '.db('render_queue').' WHERE status = \'queued\' AND requested < ?', [intval($job['requested'])]);
+}
+
+// Takes the oldest request; returns array(chant id, time it was taken), or null
+function gb_render_claim() {
+	for($i = 0; $i < 5; $i++) {
+		$id = db_value('SELECT chant_id FROM '.db('render_queue').' WHERE status = \'queued\' ORDER BY requested, chant_id LIMIT 1');
+		if($id === null) return null;
+		$now = time();
+		// Several workers: only one takes it
+		if(db_exec('UPDATE '.db('render_queue').' SET status = \'running\', again = 0, started = ? WHERE chant_id = ? AND status = \'queued\'', [$now, intval($id)]) == 1) {
+			return array(intval($id), $now);
+		}
+	}
+	return null;
+}
+
+// Result of a rendering (gb_render_chant). A request made during the rendering puts it back in the queue.
+function gb_render_store($id, $result) {
+	$log = implode("\n", $result['log']);
+	if(strlen($log) > 20000) $log = substr($log, 0, 20000)."\n[...]";
+	db_exec('UPDATE '.db('render_queue').' SET status = IF(again, \'queued\', ?), again = 0, finished = ?, gregorio_version = ?, log = ? WHERE chant_id = ?',
+		[$result['ok'] ? (empty($result['gregorio_errors']) ? 'done' : 'warning') : 'error', time(), $result['gregorio_version'], $log, intval($id)]);
+	if($result['ok'] && $result['gregorio_version']) {
+		gregorio_set_current_version($result['gregorio_version']);
+		db_exec('UPDATE '.db('chants').' SET `gregorio_version` = ? WHERE id = ?', [(string)$result['gregorio_version'], intval($id)]);
+	}
+}
+
+// Requests left "running" by a worker that was stopped: back to the queue
+function gb_render_recover() {
+	return db_exec('UPDATE '.db('render_queue').' SET status = \'queued\' WHERE status = \'running\'');
+}
+
+// Result of a rendering made outside the queue (chant_img.php without worker)
+function gb_render_record($id, $user_id, $result) {
+	gb_render_request($id, $user_id);
+	db_exec('UPDATE '.db('render_queue').' SET status = \'running\', again = 0, started = ? WHERE chant_id = ?', [time(), intval($id)]);
+	gb_render_store($id, $result);
+}
+
+// State of the rendering for the chant page (HTML), and the parameter that makes the browser
+// fetch the image again after a rendering
+function gb_render_status_html($id, $logged_in) {
+	$job = gb_render_job($id);
+	if(!$job) return '';
+	$out = '';
+	if(in_array($job['status'], array('queued', 'running'), true)) {
+		$n = $job['status'] == 'queued' ? gb_render_position($job) : 0;
+		$out .= '<p class="render-status">'.($job['status'] == 'running' ? 'Rendering in progress…'
+			: 'Waiting to be rendered'.($n ? ' ('.$n.' score'.($n > 1 ? 's' : '').' before it)' : '').'…')
+			.' This page will reload by itself.</p>'
+			.'<script>setTimeout(function () { location.reload(); }, 5000);</script>';
+	} elseif($job['status'] == 'warning') {
+		$out .= '<p class="render-status render-error">gregorio reported errors in this score: it may not be rendered as intended.</p>';
+	} elseif($job['status'] == 'error') {
+		$out .= '<p class="render-status render-error">The last rendering failed'
+			.(is_file(dirname(__DIR__).'/scores/svg/'.intval($id).'.svg') ? ': the score shown is the previous one.' : '.').'</p>';
+	}
+	if($logged_in && trim((string)$job['log']) !== '' && !in_array($job['status'], array('queued', 'running'), true)) {
+		$out .= '<details class="render-log"><summary>Messages of the last rendering ('.date('Y-m-d H:i', (int)$job['finished']).')</summary><pre>'
+			.h($job['log']).'</pre></details>';
+	}
+	return $out;
+}

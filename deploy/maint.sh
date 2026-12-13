@@ -222,12 +222,16 @@ cmd_restore() {
 }
 
 cmd_reload() {
-	note "reload apache2 and php-fpm"
+	note "reload apache2, php-fpm and the rendering workers"
 	apache2ctl configtest || die "Apache settings have an error: not reloaded"
 	systemctl reload apache2
 	local fpm
 	for fpm in $(systemctl list-units --type=service --plain --no-legend 'php*-fpm.service' | awk '{print $1}'); do
 		systemctl restart "$fpm" && echo "$fpm restarted"
+	done
+	local w
+	for w in $(systemctl list-units --type=service --plain --no-legend 'gregobase-render@*.service' | awk '{print $1}'); do
+		systemctl restart "$w" && echo "$w restarted"
 	done
 	echo "Apache reloaded"
 }
@@ -242,7 +246,8 @@ cmd_logs() {
 		echo "==== $f"; tail -n "$n" "$f"
 	done
 	echo "==== journal of gregobase-*@$SITE"
-	journalctl -u "gregobase-update@$SITE.service" -u "gregobase-backup@$SITE.service" -n "$n" --no-pager || true
+	journalctl -u "gregobase-update@$SITE.service" -u "gregobase-backup@$SITE.service" -u "gregobase-render@$SITE.service" \
+		-u "gregobase-export@$SITE.service" -n "$n" --no-pager || true
 }
 
 CMD=${1:-}

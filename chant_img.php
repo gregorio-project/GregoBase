@@ -1,8 +1,17 @@
 <?php
+/*
+ * Image (SVG) of a score, as shown on the chant page.
+ *
+ * The rendering itself is in include/render.php. When the rendering worker runs
+ * (deploy/render-worker.php), a score to render is put in the queue and a placeholder is shown
+ * meanwhile; without worker (development), it is rendered here, during the request.
+ *   force=1: render again (logged-in users only: it is expensive)
+ *   back=1: then go back to the chant page
+ */
 include('include/db.php');
 require_once('include/readonly.php');
-require_once('include/gregorio.php');
-require_once('include/gabc.php');
+require_once('include/render.php');
+require_once('include/render_queue.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -10,303 +19,55 @@ if(array_key_exists("id", $_GET)) {
 	die('No id');
 }
 
-// Returns false if the main score couldn't be rendered
-function makeimg($c) {
-	$ok = false;
-	$tex = mgabc2tex($c);
-	if($tex) {
-		$ok = makeimgfiles($c['id'],$tex);
-	}
-	if($c['gabc_verses'] || $c['tex_verses']) {
-		$tex = mgabc2tex($c,True);
-		if($tex) {
-			makeimgfiles($c['id'],$tex,'.1verse');
-		}
-	}
-	return $ok;
-}
-
-// Each rendering happens in its own private directory, outside the web root,
-// removed afterwards: files written by TeX (\openout...) can't end up on the site.
-function workdir() {
-	static $dir = null;
-	if($dir === null) {
-		$base = defined('GB_TEX_TMPDIR') ? GB_TEX_TMPDIR : sys_get_temp_dir();
-		$dir = $base.'/gregobase-'.bin2hex(random_bytes(8));
-		if(!mkdir($dir, 0700)) die('Cannot create a working directory');
-		$dir = realpath($dir);
-		register_shutdown_function('remove_workdir', $dir);
-	}
-	return $dir;
-}
-
-function remove_workdir($dir) {
-	foreach(scandir($dir) ?: array() as $f) {
-		if($f == '.' || $f == '..') continue;
-		if(is_dir($dir.'/'.$f) && !is_link($dir.'/'.$f)) {
-			remove_workdir($dir.'/'.$f);
-		} else {
-			@unlink($dir.'/'.$f);
-		}
-	}
-	@rmdir($dir);
-}
-
-function mkstemp($suffix) {
-	$dir = workdir();
-	for($count = 0; $count < 100; ++$count) {
-		$randomFile = $dir.'/'.bin2hex(random_bytes(6)).$suffix;
-		if( !($fd = @fopen($randomFile, "x+")) )
-			continue;
-		return array($fd,$randomFile);
-	}
-	die('Cannot create a temporary file');
-}
-
-// Run a command of the TeX toolchain in the working directory, with restrictions:
-// no shell escape, no writing outside the working directory (kpathsea "paranoid" mode for output),
-// no reading of hidden files and, for lualatex, the Lua restrictions of include/tex_sandbox.lua.
-// Reading is only "restricted" (openin_any=r), not "paranoid": the paranoid mode refuses the absolute
-// paths that luaotfload uses for its own data files (ScriptExtensions.txt), and LuaLaTeX can't start.
-// The site's files are hidden from TeX's \input by GB_TEX_WRAPPER (bubblewrap), see README.md.
-// GB_TEX_WRAPPER (in include/config.php) can prefix the commands, e.g. to run them in a bubblewrap sandbox.
-function tex_exec($cmd, &$out = null, $log_failure = true) {
-	$dir = workdir();
-	chdir($dir);
-	$env = 'shell_escape=f openin_any=r openout_any=p TEXMFOUTPUT='.escapeshellarg($dir)
-		.' GB_SANDBOX_SITE='.escapeshellarg(__DIR__)
-		.' GB_SANDBOX_TEMP='.escapeshellarg($dir)
-		.' GB_SANDBOX_LUA='.escapeshellarg(__DIR__.'/include/tex_sandbox.lua');
-	$wrapper = defined('GB_TEX_WRAPPER') ? GB_TEX_WRAPPER.' ' : '';
-	return run_cmd('env '.$env.' '.$wrapper.$cmd, $out, $log_failure);
-}
-
-// Run a command; on failure, write the command, its exit code and the end of its output
-// to the error log (the site's Apache error log, through PHP-FPM).
-function run_cmd($cmd, &$out = null, $log_failure = true) {
-	$out = array();
-	$status = 0;
-	exec($cmd.' < /dev/null 2>&1', $out, $status);
-	if($status != 0 && $log_failure) {
-		render_error('exit code '.$status.' for: '.$cmd, array_slice($out, -15));
-	}
-	return $status == 0;
-}
-
-function render_error($message, $lines = array()) {
-	global $id;
-	error_log('GregoBase rendering of chant '.intval($id).': '.$message
-		.($lines ? "\n  | ".implode("\n  | ", $lines) : ''));
-}
-
-// Errors of a LuaLaTeX log (lines starting with "!" and the two following ones), for the error log
-function tex_log_errors($log) {
-	$lines = is_readable($log) ? file($log, FILE_IGNORE_NEW_LINES) : false;
-	if(!$lines) return array();
-	$errors = array();
-	foreach($lines as $i => $l) {
-		if(substr($l, 0, 1) == '!' || strpos($l, 'GregoBase:') !== false) {
-			$errors = array_merge($errors, array_slice($lines, $i, 3));
-		}
-	}
-	return array_slice($errors ?: array_slice($lines, -15), 0, 30);
-}
-
-function gregorio($s) {
-	global $gregorio_version;
-	$f = mkstemp('.gabc');
-	fwrite($f[0],"nabc-lines: 1;\n%%\n".$s);
-	fclose($f[0]);
-	tex_exec('gregorio '.escapeshellarg(basename($f[1])));
-	unlink($f[1]);
-	$gf = substr($f[1],0,-5).'.gtex';
-	if(!is_file($gf)) {
-		render_error('gregorio produced no .gtex file');
-		return '';
-	}
-	$tex = file_get_contents($gf);
-	unlink($gf);
-	# First line of the .gtex file: "% File generated by gregorio X.Y.Z"
-	if(preg_match('/^% File generated by gregorio (\S+)/', $tex, $m)) {
-		$gregorio_version = $m[1];
-	}
-	$tex = substr($tex,0,-12)."\n\\relax\n";
-
-	return $tex;
-}
-
-function mgabc2tex($c, $firstverse = False) {
-	#
-	#  Document header
-	#
-	$tex = '% !TEX TS-program = lualatex
-% !TEX encoding = UTF-8
-
-\documentclass[12pt]{article}
-\usepackage{geometry}
-\geometry{paperwidth=16cm,paperheight=575cm}
-\usepackage{gregoriotex}
-\usepackage{fullpage}
-\usepackage{multicol}
-\usepackage{paracol}
-\usepackage{Tabbing}
-\usepackage{longtable}
-\usepackage[savepos]{zref}
-
-\let\grelocalleftbox\localleftbox
-\let\grelocalrightbox\localrightbox
-
-\usepackage[latin]{babel}
-
-\usepackage{fontspec}
-\defaultfontfeatures{Ligatures=TeX}
-\setmainfont{Libertinus Serif}
-
-\pagestyle{empty}
-\begin{document}
-\directlua{dofile(os.getenv("GB_SANDBOX_LUA"))}
-\newcommand{\red}[1]{\textcolor{red}{#1}}
-\newcommand{\black}[1]{\textcolor{black}{#1}}
-\setlength{\parindent}{0pt}
-\gresetbracerendering{font}
-';
-
-	$c['initial'] = in_array((string)$c['initial'], array('0','1','2'), true) ? $c['initial'] : 1;
-	if($c['initial'] == 1) $tex .= '\grechangestyle{initial}{\fontsize{38}{38}\selectfont}{}
-';
-	if($c['initial'] == 2) $tex .= '\grechangestyle{initial}{\fontsize{120}{120}\selectfont}{}
-\grechangedim{initialraise}{1.2mm}{scalable}
-';
-	# Same annotations as in the downloaded GABC files (include/gabc.php)
-	foreach(array(gb_usage_annotation($c), gb_mode_annotation($c)) as $a) {
-		if($a > '') $tex .= '\\greannotation{\\small \\textbf{'.$a."}}\n";
-	}
-	if($c['commentary']) {
-		if(strpos($c['gabc'], '|') === false) {
-			$tex .= '\grecommentary{{\small \emph{'.$c['commentary']."}}}\n";
-		} else {
-			$tex .= '\grecommentary[1em]{{\small \emph{'.$c['commentary']."}}}\n";
-		}
-		$tex .= '\nolinebreak[4]'."\n";
-	}
-	#
-	# Parsing gabc
-	#
-	$g = json_decode($c['gabc'] ?? '');
-	if($c['initial'] != 1) $tex .= "\\gresetinitiallines{".$c['initial']."}\n";
-	if(is_array($g)) {
-		# Chant stored as a list: the verses follow the last GABC element (issue #20)
-		$last = -1;
-		foreach($g as $k => $l) if(is_array($l) && ($l[0] ?? '') == 'gabc') $last = $k;
-		foreach($g as $k => $l) {
-			if(!is_array($l) || !isset($l[1])) continue;
-			if($l[0] == 'gabc') {
-				$tex .= gregorio($l[1].(($k == $last && $c['gabc_verses'] && !$firstverse) ? "\n".$c['gabc_verses'] : ''));
-			} elseif($l[0] == 'tex') {
-				$tex .= "\\vspace{10pt}\n".$l[1]."\\par\n";
-			}
-		}
-		if($c['tex_verses'] && !$firstverse) {
-			$tex .= "\\vspace{10pt}\n".$c['tex_verses']."\\par\n";
-		}
-	} elseif($c['gabc_verses'] && !$firstverse) {
-		$tex .= gregorio($g."\n".$c['gabc_verses']);
-	} elseif($c['tex_verses'] && !$firstverse) {
-		$tex .= gregorio($g);
-		$tex .= "\\vspace{10pt}\n".$c['tex_verses']."\\par\n";
-	} else {
-		$tex .= gregorio($g);
-	}
-	#
-	#  Document footer
-	#
-	$tex .= '
-\end{document}
-';
-	return $tex;
-}
-
-// Recent mutool versions give the SVG size without unit (px) where older ones used pt,
-// which makes the scores 25% smaller in the browser: put the pt back.
-function svg_pt_units($file) {
-	$svg = @file_get_contents($file);
-	if($svg === false) return;
-	$svg = preg_replace_callback('/<svg\b[^>]*>/', function($m) {
-		return preg_replace('/\b(width|height)="([0-9.]+)"/', '$1="$2pt"', $m[0]);
-	}, $svg, 1);
-	file_put_contents($file, $svg);
-}
-
-function makeimgfiles($id, $tex, $suffix = '') {
-	$path = __DIR__.'/scores/';
-	$id = intval($id);
-	$f = mkstemp('.tex');
-	fwrite($f[0],$tex);
-	fclose($f[0]);
-	$tf = escapeshellarg(basename($f[1]));
-	$pdf = escapeshellarg($path.'pdf/'.$id.$suffix.'.pdf');
-	$texpdf = substr($f[1],0,-4).'.pdf';
-	# LuaLaTeX exits with an error code as soon as a score has a TeX error, even if the PDF is fine:
-	# only a missing PDF is a failure
-	tex_exec('lualatex --no-shell-escape --nosocket --interaction=nonstopmode '.$tf, $out, false);
-	tex_exec('lualatex --no-shell-escape --nosocket --interaction=nonstopmode '.$tf, $out, false); # for variable line height
-	if(!is_file($texpdf)) {
-		$log = substr($f[1],0,-4).'.log';
-		render_error('LuaLaTeX produced no PDF'.($suffix ? ' ('.$suffix.')' : ''),
-			is_file($log) ? tex_log_errors($log) : array_slice($out, -15));
-		return false;
-	}
-	if(!run_cmd('pdfcrop '.escapeshellarg($texpdf).' '.$pdf)) return false;
-	@chmod($path.'pdf/'.$id.$suffix.'.pdf', 0666);
-	run_cmd('mutool draw -F png -r 300 -o '.escapeshellarg($path.'png/'.$id.$suffix.'.png').' '.$pdf);
-	@chmod($path.'png/'.$id.$suffix.'.png', 0666);
-	run_cmd('mutool draw -F png -r 100 -o '.escapeshellarg($path.$id.$suffix.'.png').' '.$pdf);
-	@chmod($path.$id.$suffix.'.png', 0666);
-	# Recent mutool versions append the page number to SVG file names: name the page explicitly
-	$svg_ok = run_cmd('mutool draw -F svg -o '.escapeshellarg($path.'svg/'.$id.$suffix.'.%d.svg').' '.$pdf.' 1')
-		&& rename($path.'svg/'.$id.$suffix.'.1.svg', $path.'svg/'.$id.$suffix.'.svg');
-	if($svg_ok) {
-		svg_pt_units($path.'svg/'.$id.$suffix.'.svg');
-		@chmod($path.'svg/'.$id.$suffix.'.svg', 0666);
-	} else {
-		render_error('no SVG file written in '.$path.'svg/');
-	}
-	run_cmd('gs -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=eps2write -dCompatibilityLevel=1.3 -dEmbedAllFonts=true -dSubsetFonts=true -sOutputFile='.escapeshellarg($path.'eps/'.$id.$suffix.'.eps').' '.$pdf);
-	@chmod($path.'eps/'.$id.$suffix.'.eps', 0666);
-	# The working directory (.tex, .log, .aux, .gaux, .pdf...) is removed at the end of the request
-	return $svg_ok;
-}
-
 $uri = __DIR__.'/scores/svg/'.$id.'.svg';
-# Re-rendering is expensive: only for logged-in users
-if(!is_file($uri) || (!GB_READONLY && $logged_in && array_key_exists("force", $_GET) && $_GET["force"] == "1")) {
-	$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = ?';
-	$req1 = db_query($sql1, [intval($id)]);
-	$c = $req1->fetch();
+$force = !GB_READONLY && $logged_in && ($_GET['force'] ?? '') == '1';
+$back = ($_GET['back'] ?? '') == '1';
+
+if(!is_file($uri) || $force) {
+	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
 	if(!$c) {
 		die('Wrong id');
 	}
-	$gregorio_version = null;
-	$rendered = makeimg($c);
-	# Version of gregorio used for this rendering (NULL: rendered before it was recorded)
-	if($rendered && $gregorio_version) {
-		gregorio_set_current_version($gregorio_version);
-		$sql2 = 'UPDATE '.db('chants').' SET `gregorio_version` = ? WHERE id = ?';
-		db_exec($sql2, [(string)$gregorio_version, intval($id)]);
-	}
-	# Re-rendering requested from the chant page: go back to it
-	if(array_key_exists("back", $_GET) && $_GET["back"] == "1") {
-		header('Location: chant.php?id='.$id);
-		exit;
+	if(GB_READONLY) {
+		// Nothing is rendered in read-only mode
+	} elseif(gb_render_worker_alive()) {
+		$job = gb_render_job($id);
+		if($force || !$job || !in_array($job['status'], array('queued', 'running'), true)) {
+			gb_render_request($id, $logged_in ? $current_user->ID : null);
+		}
+		if($back) {
+			header('Location: chant.php?id='.$id);
+			exit;
+		}
+		if(!is_file($uri)) {
+			placeholder('Rendering in progress…');
+		}
+	} else {
+		// No worker: rendered now. The database connection isn't needed meanwhile.
+		$pdo = null;
+		$result = gb_render_chant($c);
+		$pdo = db_connect(HOST, USER, PASSWORD, DATABASE);
+		gb_render_record($id, $logged_in ? $current_user->ID : null, $result);
+		if($back) {
+			header('Location: chant.php?id='.$id);
+			exit;
+		}
 	}
 }
 if(!is_file($uri)) {
-	render_error('no score to show ('.$uri.' is missing)');
-	# WordPress has already set the status with header('HTTP/1.1 200 OK'): replace that line
-	header(($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1').' 500 Internal Server Error', true, 500);
-	exit;
+	error_log('GregoBase rendering of chant '.$id.': no score to show ('.$uri.' is missing)');
+	placeholder(GB_READONLY ? 'Not rendered yet' : 'The score could not be rendered', 500);
 }
 header('Content-Disposition: inline; filename='.$id.'.svg');
 header("Content-type: image/svg+xml");
 readfile($uri);
-?>
+
+// A small SVG with a message, not kept by the browser
+function placeholder($text, $code = 200) {
+	http_response_code($code);
+	header('Content-type: image/svg+xml');
+	header('Cache-Control: no-store');
+	echo '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="40"><text x="10" y="25" font-family="serif" font-size="16" fill="#888">'
+		.htmlspecialchars($text, ENT_XML1).'</text></svg>';
+	exit;
+}

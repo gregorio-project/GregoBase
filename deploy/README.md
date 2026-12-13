@@ -12,6 +12,7 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `backup.sh <site>` | root | Dumps the databases, then backs up the site and its settings with restic to every configured repository |
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
 | `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
+| `render-worker.php` | site user | Renders the queued scores in the background (`gregobase-render@<site>.service`) |
 | `add-maintainer.sh <login> --github <name>` | root | Gives a co-administrator SSH, `gregobase-maint` through sudo and MariaDB, without root (`--remove` takes it back) |
 | `maint.sh` (installed as `gregobase-maint`) | maintainers | Update, rollback, read-only mode, backup, restore, reload, logs |
 
@@ -176,6 +177,19 @@ The new files are written in `downloads.new/` and put in place together at the e
 
 The API (`api/index.php`) needs `AllowOverride All` (set by `install.sh`) and `mod_rewrite` for its short addresses
 (`/api/chants/12`, from `api/.htaccess`); without them, `/api/index.php/chants/12` works too.
+
+## Rendering worker
+
+`install.sh` installs `gregobase-render@<site>.service`, which runs `deploy/render-worker.php` as the site's user,
+with the same `HOME` and `TMPDIR` as PHP-FPM (LuaTeX font cache, AppArmor rule of Ghostscript). On an existing
+installation, `update.sh` sets it up (with `install.sh --render-only`) and restarts it after each update, so that
+it runs the new code. While the site is read-only (`READONLY`), the worker waits.
+
+    sudo systemctl status gregobase-render@gregobase
+    sudo journalctl -u gregobase-render@gregobase -n 50
+
+If the worker is stopped, nothing is lost: after 90 seconds without it, `chant_img.php` renders the scores itself
+again, as before the queue; the queued ones are rendered when the worker is back.
 
 ## Reinstalling after a disaster
 
