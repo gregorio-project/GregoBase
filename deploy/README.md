@@ -169,7 +169,8 @@ A restore should be tried now and then, on a scratch server or a second site nam
 ## Other administrators
 
 `add-maintainer.sh` lets other people maintain the server without root and without the backup secrets:
-see [MAINTENANCE.fr.md](MAINTENANCE.fr.md) (in French) for what they get and how they update the site.
+see [MAINTENANCE.md](MAINTENANCE.md) (French: [MAINTENANCE.fr.md](MAINTENANCE.fr.md)) for what they get and how
+they update the site.
 
 ## Development copy
 

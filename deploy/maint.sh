@@ -19,7 +19,7 @@
 # <site> is the name of the installation (directory /srv/www/<site>), e.g. gregobase or gregobase-test.
 # <repo> is the name of a backup destination, a file /etc/gregobase-backup/repos/<repo>.env.
 # The secrets (restic password, keys of the storage) stay readable by root only: this script uses them
-# without showing them. See deploy/MAINTENANCE.fr.md.
+# without showing them. See deploy/MAINTENANCE.md.
 set -euo pipefail
 
 if [ "$(id -u)" != 0 ]; then exec sudo "$0" "$@"; fi
