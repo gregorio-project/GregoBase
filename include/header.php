@@ -4,28 +4,29 @@
 require_once('include/functions.php');
 require_once('include/readonly.php');
 require_once('include/template.php');
+require_once('include/router.php');
 header('Content-Type: text/html; charset=utf-8');
 
-// Main menu; the current page is highlighted
-$here = basename(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: 'index.php');
-$here_page = $here == 'page.php' ? (string)($_GET['p'] ?? '') : '';
-$back = urlencode(gb_current_path());
+// Main menu; the current page is highlighted. $GB_SCRIPT: page being shown (index.php)
+$here = $GB_SCRIPT ?? '';
+$here_page = $here == 'page' ? (string)($_GET['p'] ?? '') : '';
+$back = gb_current_path();
 $menu = array(
-	array('Scores', 'scores.php', !in_array($here, array('index.php', 'page.php', 'downloads.php', 'pleasefix.php', 'login.php', 'register.php', 'lostpassword.php', 'account.php'))),
-	array('Participate', 'page.php?p=participate', $here_page == 'participate'),
-	array('Todo', 'page.php?p=todo', $here_page == 'todo'),
-	array('About', 'page.php?p=about', $here_page == 'about'),
-	array('Summary of GABC', 'page.php?p=gabc', $here_page == 'gabc'),
-	array('Open data', 'downloads.php', $here == 'downloads.php'),
+	array('Scores', u('scores'), !in_array($here, array('home', 'page', 'downloads', 'pleasefix', 'login', 'register', 'lostpassword', 'account'))),
+	array('Participate', u('participate'), $here_page == 'participate'),
+	array('Todo', u('todo'), $here_page == 'todo'),
+	array('About', u('about'), $here_page == 'about'),
+	array('Summary of GABC', u('gabc'), $here_page == 'gabc'),
+	array('Open data', u('downloads'), $here == 'downloads'),
 );
 if($logged_in) {
-	$menu[] = array('Account', 'account.php', $here == 'account.php');
-	$menu[] = array('Logout', 'logout.php?redirect_to='.$back.'&t='.csrf_token('logout'), false);
+	$menu[] = array('Account', u('account'), $here == 'account');
+	$menu[] = array('Logout', u('logout', array('redirect_to' => $back, 't' => csrf_token('logout'))), false);
 } else {
-	$menu[] = array('Login', 'login.php?redirect_to='.$back, in_array($here, array('login.php', 'register.php', 'lostpassword.php')));
+	$menu[] = array('Login', u('login', array('redirect_to' => $back)), in_array($here, array('login', 'register', 'lostpassword')));
 }
 if(db_value('SELECT 1 FROM '.db('pleasefix').' WHERE fixed = 0 LIMIT 1')) {
-	$menu[] = array('Please fix', 'pleasefix.php', $here == 'pleasefix.php', 'pleasefix');
+	$menu[] = array('Please fix', u('pleasefix'), $here == 'pleasefix', 'pleasefix');
 }
 
 // Notices (read-only mode, test instance banner) in a bar at the bottom of the window

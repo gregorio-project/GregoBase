@@ -6,9 +6,9 @@ or their last rendering failed. Most were rendered long ago by an older version 
 their images may look right, but the GABC needs fixing before they can be rendered again.
 After a syntax error, gregorio ignores the rest of the score.</p>
 <p class="version"><?= count($scores) ?> scores<?php if($checked): ?>, out of <?= $checked ?> checked<?php if($last_check): ?> (last check <?= date('Y-m-d', (int)$last_check) ?>)<?php endif; ?><?php endif; ?>.
-See also the <a href="pleasefix.php">problems reported by users</a>.</p>
+See also the <a href="<?= u('pleasefix') ?>">problems reported by users</a>.</p>
 <?php foreach($scores as $s): ?>
-<h4><a href="chant.php?id=<?= intval($s['id']) ?>"><?= $s['incipit'] > '' ? format_incipit($s['incipit']) : '░░'.intval($s['id']).'░░' ?></a>
+<h4><a href="<?= u('chant/'.intval($s['id'])) ?>"><?= $s['incipit'] > '' ? format_incipit($s['incipit']) : '░░'.intval($s['id']).'░░' ?></a>
 <?php if($s['usage']): ?><span class="version"><?= h($s['usage']) ?></span><?php endif; ?></h4>
 <ul class="gregorio-errors">
 <?php if($s['failed']): ?><li>The last rendering failed.</li><?php endif; ?>

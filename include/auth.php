@@ -313,7 +313,8 @@ function csrf_check($post, $action) {
 // ---------------------------------------------------------------- redirections
 
 // Only local paths, so that ?redirect_to= can't send visitors to another site
-function gb_safe_redirect_target($url, $default = 'scores.php') {
+function gb_safe_redirect_target($url, $default = null) {
+	$default = $default ?? gb_base_path().'scores';
 	$url = (string)$url;
 	if($url === '' || preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|\\\\)#i', $url) || preg_match('/[\r\n]/', $url)) {
 		// Absolute URL of this site (WordPress used them): keep its path

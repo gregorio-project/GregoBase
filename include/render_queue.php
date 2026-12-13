@@ -13,6 +13,7 @@
  */
 
 require_once(__DIR__.'/gregorio.php');
+require_once(__DIR__.'/router.php');
 
 const GB_RENDER_WORKER_TIMEOUT = 90;
 
@@ -127,7 +128,7 @@ function gb_render_status_html($id, $logged_in) {
 	$checked_after = !empty($job['check_errors']) && (int)$job['checked'] > (int)$job['finished'];
 	if($checked_after && $job['status'] == 'done') {
 		$out .= '<p class="render-status render-error">gregorio '.h($job['checked_version']).' reports errors in this score:'
-			.' if it is rendered again, it may not look as intended (<a href="gregorio-errors.php">all the scores with errors</a>).</p>';
+			.' if it is rendered again, it may not look as intended (<a href="'.u('gregorio-errors').'">all the scores with errors</a>).</p>';
 	}
 	if($logged_in && !in_array($job['status'], array('queued', 'running'), true)) {
 		if($checked_after && trim((string)$job['check_log']) !== '') {

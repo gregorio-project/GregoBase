@@ -107,7 +107,7 @@ jobs:
           unzip -tq downloads/gabc/gregobase-gabc-by-source.zip
       - name: API and downloads
         run: |
-          php -S 127.0.0.1:8080 > /tmp/php.log 2>&1 &
+          php -S 127.0.0.1:8080 index.php > /tmp/php.log 2>&1 &
           sleep 1
           B=http://127.0.0.1:8080
           check() { curl -fsS "$B/$1" -o /tmp/out && head -c 300 /tmp/out && echo; }
@@ -119,17 +119,22 @@ jobs:
           check api/index.php/tags
           check api/index.php/usages
           check "api/index.php/changes?since=2020-01-01"
-          check "download.php?id=132&format=gabc"
+          check "chant/132/gabc"
           grep -q '^annotation: Intr.;$' /tmp/out
-          check downloads.php
+          check downloads
           # The pages of the site (database queries)
-          for p in index.php scores.php "chant.php?id=132" "incipit.php?letter=A" "incipit.php?letter=K&mode=1" \
-                   "usage.php?id=an" "usage.php?id=ps&mode=none" "tag.php?id=5" "source.php?id=3" "source.php?id=none" \
-                   updates.php feed.php pleasefix.php gregorio-errors.php missing.php mgabc.php "chant_edit.php?id=132" login.php register.php; do
+          for p in "" scores chant/132 incipit/A "incipit/K?mode=1" incipit usage/an "usage/ps?mode=none" tag/5 source/3 source/none \
+                   updates feed pleasefix gregorio-errors missing mgabc chant/132/edit chant/new login register lost-password \
+                   about privacy downloads; do
             curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
           done
           ! curl -fsS "$B/api/index.php/chants/0" > /dev/null 2>&1
+          ! curl -fsS "$B/no-such-page" > /dev/null 2>&1
+          # Former addresses: redirected (301) to the new ones
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/chant.php?id=132")" = "301 $B/chant/132" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/download.php?id=132&format=gabc&elem=2")" = "301 $B/chant/132/gabc?elem=2" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/page.php?p=about")" = "301 $B/about" ]
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)

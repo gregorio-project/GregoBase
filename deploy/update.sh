@@ -186,6 +186,12 @@ if [ -f "$PUBLIC/wp-includes/version.php" ] && git_site cat-file -e "$NEW:includ
 	fi
 fi
 
+# The site's .htaccess is versioned (single entry point, phase 3): an untracked one (WordPress rules) is kept aside
+if [ -f "$PUBLIC/.htaccess" ] && git_site cat-file -e "$NEW:.htaccess" 2>/dev/null \
+		&& ! git_site ls-files --error-unmatch .htaccess >/dev/null 2>&1; then
+	as_site mv "$PUBLIC/.htaccess" "$PUBLIC/.htaccess.before-$(date +%Y%m%d%H%M%S)"
+	echo "NOTE: the former .htaccess was renamed $PUBLIC/.htaccess.before-*"
+fi
 git_site checkout --quiet -B "$BRANCH" "$NEW"
 git_site reset --quiet --hard "$NEW"
 echo "$SITE updated to $BRANCH $(git_site log -1 --format='%h %s')"

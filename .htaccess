@@ -1,0 +1,8 @@
+# Every address that isn't an existing file goes to index.php, the single entry point
+# (include/router.php). Former addresses (chant.php?id=132...) too: index.php redirects them.
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule ^index\.php$ - [L]
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteRule ^ index.php [QSA,L]
+</IfModule>

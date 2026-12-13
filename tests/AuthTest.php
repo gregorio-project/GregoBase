@@ -56,8 +56,9 @@ final class AuthTest extends TestCase
 
 	public function testSafeRedirect(): void
 	{
-		$this->assertSame('scores.php', gb_safe_redirect_target('https://evil.example/'));
-		$this->assertSame('scores.php', gb_safe_redirect_target('//evil.example/'));
+		$_SERVER['SCRIPT_NAME'] = '/index.php';
+		$this->assertSame('/scores', gb_safe_redirect_target('https://evil.example/'));
+		$this->assertSame('/scores', gb_safe_redirect_target('//evil.example/'));
 		$this->assertSame('chant.php?id=3', gb_safe_redirect_target('chant.php?id=3'));
 	}
 }

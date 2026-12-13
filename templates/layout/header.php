@@ -4,13 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>GregoBase - <?= h($title) ?></title>
-<link rel="stylesheet" href="style.css?v=<?= h($asset_version) ?>" />
-<script src="gregobase.js?v=<?= h($asset_version) ?>" defer></script>
+<link rel="stylesheet" href="<?= u('style.css') ?>?v=<?= h($asset_version) ?>" />
+<script src="<?= u('gregobase.js') ?>?v=<?= h($asset_version) ?>" defer></script>
 <?= $head_html ?>
 </head>
 <body<?php if($notices_html): ?> class="with-notices" style="--notices: <?= 3 * count($notices_html) ?>em;"<?php endif; ?>>
 <header id="header">
-<div id="title"><h1><a href="./">GregoBase</a></h1></div>
+<div id="title"><h1><a href="<?= u() ?>">GregoBase</a></h1></div>
 <div id="description">A database of gregorian scores</div>
 <nav id="access">
 <ul class="menu">

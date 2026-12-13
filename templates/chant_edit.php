@@ -1,9 +1,9 @@
 <?php
 /* Edit form of a chant (chant_edit.php). $c: row of gregobase_chants (empty for a new chant);
  * $gabc: list of [type, content]; $tags: list of names; $chant_sources: rows of gregobase_chant_sources */
-$remove = ' <a class="remove" href="#"><img src="list-remove.png" alt="Remove" /></a>';
+$remove = ' <a class="remove" href="#"><img src="'.u('list-remove.png').'" alt="Remove" /></a>';
 ?>
-<form action="chant_edit.php<?= $id ? "?id=".$id : "" ?>" method="post" class="chant-edit">
+<form action="<?= u($id ? 'chant/'.$id.'/edit' : 'chant/new') ?>" method="post" class="chant-edit">
 <?= csrf_field('edit-'.$id) ?>
 <div id="score">
 <h4>Score</h4>
@@ -16,7 +16,7 @@ $remove = ' <a class="remove" href="#"><img src="list-remove.png" alt="Remove" /
 <textarea name="content[]" class="gabc" aria-label="Content"><?= h($g[1]) ?></textarea><?= $i > 0 ? $remove : '' ?>
 </p>
 <?php endforeach; ?>
-<a href="#" class="add" data-clone=".clone1"><img src="list-add.png" alt="Add more" /></a>
+<a href="#" class="add" data-clone=".clone1"><img src="<?= u('list-add.png') ?>" alt="Add more" /></a>
 <h4><label for="gabc_verses">Hymn verses (GABC)</label></h4>
 <textarea id="gabc_verses" name="gabc_verses" class="gabc"><?= h($c['gabc_verses']) ?></textarea>
 <h4><label for="tex_verses">Hymn verses (TeX)</label></h4>
@@ -60,7 +60,7 @@ $remove = ' <a class="remove" href="#"><img src="list-remove.png" alt="Remove" /
 <?php foreach($tags as $i => $t): ?>
 <p class="clone3"><input name="tags[]" value="<?= h($t) ?>" aria-label="Tag" /><?= $i > 0 ? $remove : '' ?></p>
 <?php endforeach; ?>
-<a href="#" class="add" data-clone=".clone3"><img src="list-add.png" alt="Add more" /></a>
+<a href="#" class="add" data-clone=".clone3"><img src="<?= u('list-add.png') ?>" alt="Add more" /></a>
 
 <h4><label for="remarks">Remarks</label></h4>
 <textarea id="remarks" name="remarks" class="gabc"><?= h($c['remarks']) ?></textarea>
@@ -80,7 +80,7 @@ $remove = ' <a class="remove" href="#"><img src="list-remove.png" alt="Remove" /
 <input class="sourcesi" name="extent[]" value="<?= h($s['extent']) ?>" aria-label="Extent" placeholder="Ext." /><?= $i > 0 ? $remove : '' ?>
 </p>
 <?php endforeach; ?>
-<a href="#" class="add" data-clone=".clone2"><img src="list-add.png" alt="Add more" /></a>
+<a href="#" class="add" data-clone=".clone2"><img src="<?= u('list-add.png') ?>" alt="Add more" /></a>
 
 <p><input type="hidden" name="id" value="<?= $id ?>" /><input type="submit" value="Save" /></p>
 
