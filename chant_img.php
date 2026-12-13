@@ -2,6 +2,7 @@
 include('include/db.php');
 require_once('include/readonly.php');
 require_once('include/gregorio.php');
+require_once('include/gabc.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -135,24 +136,6 @@ function gregorio($s) {
 }
 
 function mgabc2tex($c, $firstverse = False) {
-	$ann = array('al' => False,
-	             'an' => 'Ant',
-	             'ca' => 'Cant',
-	             'co' => 'Comm',
-	             'gr' => 'Grad',
-	             'hy' => 'Hymn',
-	             'in' => 'Intr',
-	             'im' => False,
-	             'ky' => False,
-	             'of' => 'Offert',
-	             'or' => False,
-	             'pr' => False,
-	             'ps' => False,
-	             're' => 'Resp',
-	             'rb' => 'R. br',
-	             'se' => 'Seq',
-	             'tr' => 'Tract',
-	             'va' => False);
 	#
 	#  Document header
 	#
@@ -194,18 +177,9 @@ function mgabc2tex($c, $firstverse = False) {
 	if($c['initial'] == 2) $tex .= '\grechangestyle{initial}{\fontsize{120}{120}\selectfont}{}
 \grechangedim{initialraise}{1.2mm}{scalable}
 ';
-	if($ann[$c['office-part']] ?? false) {
-		$tex .= '\greannotation{\small \textbf{'.$ann[$c['office-part']].".}}\n";
-	}
-	if($c['mode'] || $c['mode_var']) {
-		if($c['mode'] == 'p') {
-			$mode = "T. pereg.";
-		} elseif(in_array($c['mode'], array('c','d','e'))) {
-			$mode = strtoupper($c['mode']).($c['mode_var']?' '.$c['mode_var']:'');
-		} else {
-			$mode = $c['mode'].($c['mode_var']?' '.$c['mode_var']:'');
-		}
-		$tex .= '\greannotation{\small \textbf{'.$mode.".}}\n";
+	# Same annotations as in the downloaded GABC files (include/gabc.php)
+	foreach(array(gb_usage_annotation($c), gb_mode_annotation($c)) as $a) {
+		if($a > '') $tex .= '\\greannotation{\\small \\textbf{'.$a."}}\n";
 	}
 	if($c['commentary']) {
 		if(strpos($c['gabc'], '|') === false) {
@@ -221,12 +195,19 @@ function mgabc2tex($c, $firstverse = False) {
 	$g = json_decode($c['gabc'] ?? '');
 	if($c['initial'] != 1) $tex .= "\\gresetinitiallines{".$c['initial']."}\n";
 	if(is_array($g)) {
-		foreach($g as $l) {
+		# Chant stored as a list: the verses follow the last GABC element (issue #20)
+		$last = -1;
+		foreach($g as $k => $l) if(is_array($l) && ($l[0] ?? '') == 'gabc') $last = $k;
+		foreach($g as $k => $l) {
+			if(!is_array($l) || !isset($l[1])) continue;
 			if($l[0] == 'gabc') {
-				$tex .= gregorio($l[1]);
+				$tex .= gregorio($l[1].(($k == $last && $c['gabc_verses'] && !$firstverse) ? "\n".$c['gabc_verses'] : ''));
 			} elseif($l[0] == 'tex') {
 				$tex .= "\\vspace{10pt}\n".$l[1]."\\par\n";
 			}
+		}
+		if($c['tex_verses'] && !$firstverse) {
+			$tex .= "\\vspace{10pt}\n".$c['tex_verses']."\\par\n";
 		}
 	} elseif($c['gabc_verses'] && !$firstverse) {
 		$tex .= gregorio($g."\n".$c['gabc_verses']);

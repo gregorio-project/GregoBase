@@ -28,7 +28,10 @@ if(array_key_exists($s, $sources)) {
 	$title = 'Sources - no source';
 }
 include('include/header.php');
+require_once('include/downloads.php');
 echo "<h2>$title</h2>\n";
+$zip = gb_download_link('gabc/source-'.$s.'.zip', 'Download all the GABC files of this source');
+if($zip) echo '<p>'.$zip."</p>\n";
 if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 	$ipp = 25;
 	if(is_array($sources[$s]['pages'] ?? null)) {

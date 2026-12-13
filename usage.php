@@ -19,6 +19,9 @@ $title = 'Usage - '.$txt['usage'][$id];
 include('include/header.php');
 
 echo "<h2>$title</h2>\n";
+require_once('include/downloads.php');
+$zip = gb_download_link('gabc/usage-'.$id.'.zip', 'Download all the GABC files of this usage');
+if($zip) echo '<p>'.$zip."</p>\n";
 print_mode_filter($mode, array('id' => $id));
 
 $sql1 = 'SELECT * FROM '.db('chants')

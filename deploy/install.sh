@@ -14,11 +14,13 @@ DOMAIN=
 ALIASES=()
 BRANCH=master
 BRANCH_SET=0
-DATA=public          # public: gregobase_online.sql, empty: structure only, none: nothing (restore a backup)
+DATA=public          # public: the nightly public dump of the site, empty: structure only, none: nothing (restore a backup)
+DUMP_URL=https://gregobase.selapa.net/downloads/gregobase.sql.gz
 TEST=0
 TLS=0
 BACKUP=0
 BACKUP_ONLY=0
+EXPORT_ONLY=0
 DB=
 DB_WP=
 SKIP_TEX=0
@@ -37,11 +39,14 @@ Options:
   --branch NAME          git branch to deploy (default: master)
   --repo URL             git repository (default: $REPO_URL)
   --data public|empty|none
-                         public: import gregobase_online.sql (default); empty: tables only;
+                         public: import the public dump of the site (default, see --dump-url); empty: tables only;
                          none: no data, to restore a backup afterwards with deploy/restore.sh
+  --dump-url URL         public dump to import (default: $DUMP_URL)
   --test                 test instance: banner, noindex, test accounts, automatic update from the branch
   --backup               nightly restic backup (deploy/backup.sh); repositories in /etc/gregobase-backup/repos
   --backup-only          only set up the nightly backup of an existing installation
+  --export-only          only set up the nightly export of the open data (deploy/export.php) of an
+                         existing installation (deploy/update.sh does it after an update)
   --db NAME              database name (default: <site>, with _ for -)
   --db-wp NAME           former WordPress database, whose contributors' accounts and blog are imported
                          once (only for a site that still had WordPress; default: none)
@@ -60,10 +65,12 @@ while [ $# -gt 0 ]; do
 		--branch) BRANCH=$2; BRANCH_SET=1; shift ;;
 		--repo) REPO_URL=$2; shift ;;
 		--data) DATA=$2; shift ;;
+		--dump-url) DUMP_URL=$2; shift ;;
 		--test) TEST=1 ;;
 		--tls) TLS=1 ;;
 		--backup) BACKUP=1 ;;
 		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
+		--export-only) EXPORT_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
 		--gregorio) GREGORIO_VERSION=$2; shift ;;
@@ -198,6 +205,55 @@ UNIT
 		|| echo "No repository yet: add /etc/gregobase-backup/repos/<name>.env, then: sudo gregobase-backup $SITE init"
 }
 
+# ---------------------------------------------------------------- nightly export of the open data (deploy/export.php)
+setup_export() {
+	log "Nightly export of the open data of $SITE"
+	# The GABC archives need PHP's zip extension (command line)
+	if ! php -m | grep -qi '^zip$'; then
+		PHPV=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+		apt-get install -y -q --no-upgrade "php$PHPV-zip" || echo "NOTE: php$PHPV-zip couldn't be installed: the export will have no GABC archives"
+	fi
+	cat > "/etc/systemd/system/gregobase-export@.service" <<UNIT
+[Unit]
+Description=Export the open data of GregoBase %i (public/downloads)
+After=mariadb.service
+
+[Service]
+Type=oneshot
+User=%i
+Group=%i
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/php $WWW_ROOT/%i/public/deploy/export.php --quiet
+UNIT
+	cat > "/etc/systemd/system/gregobase-export@.timer" <<UNIT
+[Unit]
+Description=Export the open data of GregoBase %i every night
+
+[Timer]
+OnCalendar=*-*-* 02:30
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-export@$SITE.timer"
+	# A first export right away, in the background (about a minute)
+	if [ -d /run/systemd/system ]; then
+		systemctl start --no-block "gregobase-export@$SITE.service"
+	else
+		as_site php "$PUBLIC/deploy/export.php" --quiet || echo "NOTE: the export failed"
+	fi
+}
+
+if [ $EXPORT_ONLY = 1 ]; then
+	[ -f "$PUBLIC/deploy/export.php" ] || { echo "$PUBLIC/deploy/export.php is missing: update the code first" >&2; exit 1; }
+	setup_export
+	exit 0
+fi
+
 if [ $BACKUP_ONLY = 1 ]; then
 	# Existing installation (made before these scripts, e.g. ks4): only the nightly backup
 	[ -d "$PUBLIC/deploy" ] || { echo "$PUBLIC/deploy is missing: update the code first" >&2; exit 1; }
@@ -280,7 +336,10 @@ SQL
 TABLES=$(mariadb -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB'")
 if [ "$TABLES" = 0 ]; then
 	case $DATA in
-		public) echo "importing gregobase_online.sql"; mariadb "$DB" < "$PUBLIC/gregobase_online.sql" ;;
+		public)
+			echo "importing the public dump $DUMP_URL"
+			curl -fsSL "$DUMP_URL" | gunzip | mariadb "$DB" \
+				|| { echo "The public dump couldn't be imported: try again later, or use --data empty" >&2; exit 1; } ;;
 		empty) echo "importing gregobase_structure.sql"; mariadb "$DB" < "$PUBLIC/gregobase_structure.sql" ;;
 		none) echo "no data imported: restore a backup with deploy/restore.sh" ;;
 	esac
@@ -463,6 +522,7 @@ fi
 write_state
 
 [ $BACKUP = 1 ] && setup_backup
+setup_export
 
 # ---------------------------------------------------------------- TLS
 if [ $TLS = 1 ]; then
@@ -477,4 +537,5 @@ echo "Files:      $HOME_DIR (user $SITE)"
 echo "Database:   $DB"
 [ -f "$ACCOUNTS" ] && echo "Accounts:   sudo cat $ACCOUNTS"
 [ $TEST = 1 ] && echo "Updates:    every 10 min from $BRANCH (systemctl list-timers 'gregobase-update@*')"
+echo "Open data:  http$([ $TLS = 1 ] && echo s)://$DOMAIN/downloads.php, written every night (systemctl list-timers 'gregobase-export@*')"
 exit 0

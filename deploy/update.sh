@@ -6,7 +6,8 @@
 # The branch is BRANCH= in /etc/gregobase/sites/<site>.conf: change it there to test another branch,
 # e.g. the branch of a pull request. Local changes to versioned files are discarded; include/config.php,
 # and the rendered scores aren't versioned and are kept.
-# After the update, deploy/migrate.php brings the database up to date.
+# After the update, deploy/migrate.php brings the database up to date, and the nightly export of the
+# open data (deploy/export.php, gregobase-export@<site>.timer) is set up if it isn't there yet.
 #
 # Root never runs code from the site's checkout, which the site's user (that is, PHP) can change:
 # migrate.php and the installed scripts come from root's own copy of the repository
@@ -114,6 +115,16 @@ install_tools() {
 	done
 }
 
+# Nightly export of the open data (phase 2), set up once with install.sh --export-only, from root's copy.
+# Also checked when there is nothing to update: the first update to a version that has it may be
+# run by the former copy of this script.
+ensure_export() {
+	if [ -f "$RUN/deploy/export.php" ] && [ -f "$RUN/deploy/install.sh" ] && [ -d /run/systemd/system ] \
+			&& ! systemctl -q is-enabled "gregobase-export@$SITE.timer" 2>/dev/null; then
+		bash "$RUN/deploy/install.sh" --site "$SITE" --domain "$DOMAIN" --export-only
+	fi
+}
+
 mirror_fetch
 NEW=$(git --git-dir="$MIRROR" rev-parse --verify --quiet "refs/heads/$BRANCH^{commit}") \
 	|| { echo "No branch $BRANCH in $REPO" >&2; exit 1; }
@@ -125,6 +136,7 @@ CURRENT=$(git_site rev-parse --abbrev-ref HEAD)
 if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
 	export_deploy "$NEW"
 	install_tools
+	ensure_export
 	exit 0
 fi
 
@@ -180,3 +192,4 @@ if [ -f "$RUN/deploy/migrate.php" ]; then
 fi
 
 install_tools
+ensure_export

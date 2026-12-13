@@ -32,9 +32,20 @@ By hand:
 * Create an administrator with `php deploy/adduser.php --login admin --email you@example.org --role admin`
   (it prints the password)
 
-If you want to have a local copy of http://gregobase.selapa.net
+If you want to have a local copy of https://gregobase.selapa.net
 
-* Import `gregobase_online.sql` into your db (of course the user data aren't in that file so you won't see who made the changes)
+* Import its public dump, written every night, instead of `gregobase_structure.sql`:
+  `curl -fsSL https://gregobase.selapa.net/downloads/gregobase.sql.gz | gunzip | mariadb <database>`
+  (no accounts nor history of the changes in it), then run `php deploy/migrate.php`
+
+### Open data
+* `deploy/export.php`, run every night, writes to `downloads/` the public dump (SQL and JSON) and ZIP archives of the
+  GABC files by source and by usage, listed on `downloads.php` (see [deploy/README.md](deploy/README.md)).
+* `api/` is a read-only JSON API (chants, sources, tags, usages, changes since a date), described in
+  [api/openapi.yaml](api/openapi.yaml).
+* The GABC files (`download.php`, the API and the archives) are made by `include/gabc.php`: their headers come from the
+  chant's metadata (usage and mode annotations as on the rendered score, `mode-differentia`, `book`, `nabc-lines`...).
+  `$GB_GABC_OPTIONS` there is the place for options of the download (none yet).
 
 ### Updating
 `include/config.php` isn't versioned, so an installation made with `git clone` is updated with `git pull`,

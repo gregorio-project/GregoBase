@@ -50,18 +50,20 @@ jobs:
         options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
-      - name: Import gregobase_structure.sql and gregobase_online.sql
+        with:
+          fetch-depth: 0  # the last versioned public dump is taken from the history
+      - name: Import gregobase_structure.sql and the last versioned public dump
         run: |
           sudo apt-get install -y -q mariadb-client > /dev/null
           M="mariadb -h 127.0.0.1 -uroot -proot"
-          $M -e 'CREATE DATABASE structure; CREATE DATABASE online'
+          $M -e 'CREATE DATABASE structure; CREATE DATABASE online; CREATE DATABASE reimport'
           $M structure < gregobase_structure.sql
-          $M online < gregobase_online.sql
+          git show 1c5165d:gregobase_online.sql | $M online
           $M -N -e 'SELECT COUNT(*) FROM online.gregobase_chants'
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mysqli, mbstring
+          extensions: mysqli, mbstring, zip, intl
           coverage: none
       - name: deploy/migrate.php on both, then deploy/adduser.php
         run: |
@@ -71,4 +73,39 @@ jobs:
             php deploy/migrate.php
             php deploy/adduser.php --login admin --email admin@example.org --role admin
           done
+      - name: deploy/export.php, then import of its dump
+        run: |
+          php deploy/export.php
+          php deploy/export.php --quiet   # a second run replaces the first one
+          ls -l downloads downloads/gabc | head -20
+          M="mariadb -h 127.0.0.1 -uroot -proot"
+          gunzip < downloads/gregobase.sql.gz | $M reimport
+          for t in chants chant_sources chant_tags sources tags; do
+            a=$($M -N -e "SELECT COUNT(*) FROM online.gregobase_$t")
+            b=$($M -N -e "SELECT COUNT(*) FROM reimport.gregobase_$t")
+            echo "$t: $a / $b"; [ "$a" = "$b" ]
+          done
+          gunzip < downloads/gregobase.json.gz | php -r 'json_decode(stream_get_contents(STDIN), false, 512, JSON_THROW_ON_ERROR);'
+          unzip -tq downloads/gabc/gregobase-gabc-by-source.zip
+      - name: API and downloads
+        run: |
+          php -S 127.0.0.1:8080 > /tmp/php.log 2>&1 &
+          sleep 1
+          B=http://127.0.0.1:8080
+          check() { curl -fsS "$B/$1" -o /tmp/out && head -c 300 /tmp/out && echo; }
+          check api/index.php
+          check api/index.php/chants?usage=an\&per_page=2
+          check api/index.php/chants/132
+          check api/index.php/chants/132/gabc
+          check api/index.php/sources/3
+          check api/index.php/tags
+          check api/index.php/usages
+          check "api/index.php/changes?since=2020-01-01"
+          check "download.php?id=132&format=gabc"
+          grep -q '^annotation: Intr.;$' /tmp/out
+          check downloads.php
+          ! curl -fsS "$B/api/index.php/chants/0" > /dev/null 2>&1
           rm include/config.php
+          ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log
+      - name: api/openapi.yaml is valid
+        run: pipx run openapi-spec-validator api/openapi.yaml

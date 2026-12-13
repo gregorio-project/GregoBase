@@ -4,6 +4,7 @@ include('include/txt.php');
 include('include/sources.php');
 require_once('include/readonly.php');
 require_once('include/gregorio.php');
+require_once('include/gabc.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -289,22 +290,18 @@ POPUP1;
 if(!$c['copyrighted']) {
 	echo "<h4>Download</h4>\n<ul>\n";
 	$content = json_decode($c['gabc'] ?? '');
-	if(is_string($content)) {
-		echo '<li><a href="download.php?id='.$c['id'].'&amp;format=gabc">GABC</a></li>'."\n";
-	} elseif(is_array($content)) {
-		$gabcs = array();
-		foreach($content as $e) {
-			if($e[0] == 'gabc') $gabcs[] = $e[1];
+	$gabcs = gb_chant_gabcs($c);
+	$view = ' <small>(<a href="%s&amp;view=1" title="Show the GABC in the browser">view</a>)</small>';
+	if(count($gabcs) > 1) {
+		echo "<li>GABC<ul>";
+		for($i = 0; $i < count($gabcs); $i++) {
+			$u = 'download.php?id='.$c['id'].'&amp;format=gabc&amp;elem='.($i+1);
+			echo '<li><a href="'.$u.'">Element '.($i+1).'</a>'.sprintf($view, $u)."</li>\n";
 		}
-		if(count($gabcs) > 1) {
-			echo "<li>GABC<ul>";
-			for($i = 0; $i < count($gabcs); $i++) {
-				echo '<li><a href="download.php?id='.$c['id'].'&amp;format=gabc&amp;elem='.($i+1).'">Element '.($i+1)."</a></li>\n";
-			}
-			echo "</ul></li>\n";
-		} else {
-			echo '<li><a href="download.php?id='.$c['id'].'&amp;format=gabc&amp;elem=1">GABC</a></li>'."\n";
-		}
+		echo "</ul></li>\n";
+	} elseif($gabcs) {
+		$u = 'download.php?id='.$c['id'].'&amp;format=gabc';
+		echo '<li><a href="'.$u.'">GABC</a>'.sprintf($view, $u)."</li>\n";
 	}
 	foreach(array('pdf','svg','eps','png') as $a) {
 		echo '<li><a href="download.php?id='.$c['id'].'&amp;format='.$a.'">'.strtoupper($a).'</a></li>'."\n";
@@ -312,7 +309,9 @@ if(!$c['copyrighted']) {
 	echo "</ul>\n";
 	if($c['gabc_verses'] || $c['tex_verses']){
 		echo "<ul>\n";
-		foreach(array('gabc','pdf','svg','eps','png') as $a) {
+		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
+		$formats = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');
+		foreach($formats as $a) {
 			echo '<li><a href="download.php?id='.$c['id'].'&amp;format='.$a.'&amp;1verse=1">'.strtoupper($a).' (1st verse only)</a></li>'."\n";
 		}
 		echo "</ul>\n";
