@@ -5,7 +5,8 @@
 #
 #   gregobase-maint status    <site>                      code version, read-only mode, timers, last backup
 #   gregobase-maint update    <site>                      update the code from its branch (gregobase-update)
-#   gregobase-maint rollback  <site> [commit]             back to the code before the last update (or to a commit)
+#   gregobase-maint rollback  <site> [commit]             back to the code before the last update (or to an
+#                                                         earlier version deployed with gregobase-maint)
 #   gregobase-maint readonly  <site> on [message]|off     read-only mode (file READONLY of the site)
 #   gregobase-maint branch    <site> <branch>             test instance only: deploy another branch (a pull request)
 #   gregobase-maint backup    <site>                      backup now (gregobase-backup@<site>), waits for the end
@@ -23,12 +24,14 @@ set -euo pipefail
 
 if [ "$(id -u)" != 0 ]; then exec sudo "$0" "$@"; fi
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+cd /     # never run git or anything else as root in the caller's directory
+umask 022
 
 WHO=${SUDO_USER:-root}
 HISTORY_DIR=/var/lib/gregobase-maint
 REPOS_DIR=/etc/gregobase-backup/repos
 
-usage() { sed -n '5,17p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '5,18p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 die() { echo "gregobase-maint: $*" >&2; exit 1; }
 note() { logger -t gregobase-maint -- "$WHO: $*" 2>/dev/null || true; }
 
@@ -63,7 +66,7 @@ cmd_status() {
 	behind=$(git_site rev-list --count "HEAD..origin/$BRANCH" 2>/dev/null || echo '?')
 	echo "Behind:    $behind commit(s) not yet deployed on origin/$BRANCH"
 	if [ -f "$PUBLIC/READONLY" ]; then
-		echo "Read-only: ON$([ -s "$PUBLIC/READONLY" ] && echo " ($(head -c 200 "$PUBLIC/READONLY"))")"
+		echo "Read-only: ON ($(sudo -u "$SITE" head -c 200 "$PUBLIC/READONLY" 2>/dev/null | tr -d '\000-\010\013-\037'))"
 	else
 		echo "Read-only: off"
 	fi
@@ -105,6 +108,9 @@ cmd_rollback() {
 	target=$commit
 	# Only versions that were on the branch of the site
 	git_site merge-base --is-ancestor "$target" "origin/$BRANCH" || die "$target isn't on origin/$BRANCH"
+	# Only a version that was deployed here before: an old commit could bring back fixed security holes
+	awk '{print $4; print $5}' "$HISTORY_DIR/$SITE.history" 2>/dev/null | grep -qxF "$target" \
+		|| die "$target was never deployed with gregobase-maint on $SITE (see 'gregobase-maint status $SITE')"
 	local old
 	old=$(git_site rev-parse HEAD)
 	note "rollback $SITE from $old to $target"
@@ -125,12 +131,12 @@ cmd_readonly() {
 	local mode=${2:-}; shift 2 || true
 	case $mode in
 		on)
-			printf '%s\n' "$*" > "$PUBLIC/READONLY"
-			chmod 644 "$PUBLIC/READONLY"
+			# Written by the site user: root never writes in a directory that user controls (symlinks)
+			printf '%s\n' "$*" | sudo -u "$SITE" tee "$PUBLIC/READONLY" >/dev/null
 			note "readonly $SITE on"
 			echo "$SITE is read-only$([ $# -gt 0 ] && echo ", message: $*")" ;;
 		off)
-			rm -f "$PUBLIC/READONLY"
+			sudo -u "$SITE" rm -f "$PUBLIC/READONLY"
 			note "readonly $SITE off"
 			echo "$SITE accepts edits again" ;;
 		*) die "usage: gregobase-maint readonly <site> on [message] | off" ;;
@@ -209,7 +215,7 @@ cmd_logs() {
 	local n=${2:-50}
 	[[ $n =~ ^[0-9]{1,5}$ ]] || die "lines: a number"
 	local f
-	for f in /var/log/apache2/error.log /var/log/php*-fpm.log; do
+	for f in /var/log/apache2/*error.log /var/log/php*-fpm.log; do
 		[ -f "$f" ] || continue
 		echo "==== $f"; tail -n "$n" "$f"
 	done

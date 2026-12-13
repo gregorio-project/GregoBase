@@ -63,6 +63,14 @@ sauvegarde existe dans `/etc/gregobase-backup/repos/` (c'est le cas avec `b2.env
 la main sur le serveur quand une mise à jour est lancée. Ne donnez les droits d'écriture du dépôt qu'à des personnes
 de confiance.
 
+Autres points à connaître :
+
+* l'accès MariaDB en écriture donne aussi accès aux adresses e-mail et aux empreintes de mots de passe des comptes,
+  et le groupe `adm` à tous les journaux du serveur (adresses IP comprises) : ce sont des données personnelles ;
+* un compte SSH avec un shell reste un compte local : garder le système à jour (`unattended-upgrades`) ;
+* `gregobase-maint` n'écrit jamais en root dans les dossiers des sites (le fichier `READONLY` est écrit par
+  l'utilisateur du site) et refuse un fichier `.gregobase-install` qui n'appartient pas à root.
+
 ## Pour les mainteneurs : la maintenance en l'absence de l'administrateur principal
 
 Connexion : `ssh LOGIN@<serveur>`. Toutes les commandes ci-dessous se lancent telles quelles (le `sudo` est ajouté
@@ -102,7 +110,9 @@ Retour au code d'avant la dernière mise à jour :
 
     gregobase-maint rollback gregobase
 
-ou à un commit précis de la branche : `gregobase-maint rollback gregobase 1c5165d`.
+ou à une version plus ancienne déjà déployée avec `gregobase-maint` (liste dans `gregobase-maint status gregobase`) :
+`gregobase-maint rollback gregobase 1c5165d`. Un commit qui n'a jamais été déployé ainsi est refusé, pour ne pas
+ramener par erreur une version qui avait des failles de sécurité depuis corrigées.
 Seul le code revient en arrière, pas la base. La prochaine `update` ramène la dernière version : corriger d'abord
 le problème dans le dépôt.
 

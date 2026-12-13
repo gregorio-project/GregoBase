@@ -84,7 +84,8 @@ fi
 if [ -f /usr/local/sbin/gregobase-update ] && ! cmp -s "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update; then
 	install -m 755 "$PUBLIC/deploy/update.sh" /usr/local/sbin/gregobase-update
 fi
-# Same for the command of the maintainers (deploy/add-maintainer.sh), when it is installed
-if [ -f /usr/local/sbin/gregobase-maint ] && [ -f "$PUBLIC/deploy/maint.sh" ] && ! cmp -s "$PUBLIC/deploy/maint.sh" /usr/local/sbin/gregobase-maint; then
+# Same for the command of the maintainers (deploy/add-maintainer.sh), when it is installed; only from a
+# production site, since the branch of a test instance can be changed by the maintainers themselves
+if [ "$TEST" != 1 ] && [ -f /usr/local/sbin/gregobase-maint ] && [ -f "$PUBLIC/deploy/maint.sh" ] && ! cmp -s "$PUBLIC/deploy/maint.sh" /usr/local/sbin/gregobase-maint; then
 	install -m 755 "$PUBLIC/deploy/maint.sh" /usr/local/sbin/gregobase-maint
 fi
