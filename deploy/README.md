@@ -11,6 +11,8 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `update.sh <site>` | root | `git fetch` + reset to the branch of the site (every 10 minutes on a test instance), then `migrate.php` |
 | `backup.sh <site>` | root | Dumps the databases, then backs up the site and its settings with restic to every configured repository |
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
+| `add-maintainer.sh <login> --github <name>` | root | Gives a co-administrator SSH, `gregobase-maint` through sudo and MariaDB, without root (`--remove` takes it back) |
+| `maint.sh` (installed as `gregobase-maint`) | maintainers | Update, rollback, read-only mode, backup, restore, reload, logs |
 
 Two PHP scripts are used by them and can be run by hand: `migrate.php` (new tables, and the one-time import from
 WordPress) and `adduser.php` (creates an account or gives it a new password).
@@ -145,6 +147,11 @@ To restore the latest backup of another site name, give it last:
 `sudo gregobase-restore gregobase-new <repo.env> latest gregobase`.
 
 A restore should be tried now and then, on a scratch server or a second site name, never on the test instance.
+
+## Other administrators
+
+`add-maintainer.sh` lets other people maintain the server without root and without the backup secrets:
+see [MAINTENANCE.fr.md](MAINTENANCE.fr.md) (in French) for what they get and how they update the site.
 
 ## Development copy
 
