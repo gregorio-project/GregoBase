@@ -197,7 +197,7 @@ foreach($chants as $id => $c) {
 	if($n == 0) continue;
 	$exported++;
 	for($e = 1; $e <= $n; $e++) {
-		$g = gb_gabc_file($c, $chant_sources[$id] ?? array(), $sources, $e, false, array(), $base_url.'chant.php?id='.$id);
+		$g = gb_gabc_file($c, $chant_sources[$id] ?? array(), $sources, $e, false, array(), $base_url.'chant/'.$id);
 		if($g === null) continue;
 		$gabc_files[$id][] = array(gb_chant_filename($c).'--'.$id.($n > 1 ? '.'.$e : ''), $g);
 	}

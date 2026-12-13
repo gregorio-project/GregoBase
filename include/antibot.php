@@ -19,7 +19,7 @@ function antibot_fields($form) {
 	return '<p class="hp-field" aria-hidden="true"><label>Leave this empty <input type="text" name="website" value="" tabindex="-1" autocomplete="off" /></label></p>'
 		.'<input type="hidden" name="pow" value="" data-challenge="'.$challenge.'" data-bits="'.GB_POW_BITS.'" />'
 		.'<noscript><p class="form-errors">This form needs JavaScript (a small computation protects it against robots).</p></noscript>'
-		.'<script src="antibot.js" defer="defer"></script>';
+		.'<script src="'.gb_base_path().'antibot.js" defer="defer"></script>';
 }
 
 // '' if the submission looks human, otherwise an error message

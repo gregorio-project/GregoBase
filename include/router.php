@@ -1,0 +1,111 @@
+<?php
+/*
+ * Addresses of the site. index.php is the single entry point: Apache sends it every request that
+ * isn't an existing file (.htaccess), it finds the page in GB_ROUTES and runs its script in app/.
+ *
+ *   /chant/132            app/chant.php with $_GET['id'] = 132
+ *   /chant/132/edit       ...
+ *
+ * The former addresses (chant.php?id=132...) are redirected (301) to the new ones (gb_legacy_url).
+ * Links are written with u(): u('chant/132') gives the path from the root of the site.
+ */
+
+require_once(__DIR__.'/pages.php');
+
+// Pattern of the path (without the leading /) => script in app/, names of the captured parameters
+const GB_ROUTES = array(
+	'' => array('home'),
+	'scores' => array('scores'),
+	'chant/new' => array('chant_edit'),
+	'chant/(\d+)' => array('chant', 'id'),
+	'chant/(\d+)/edit' => array('chant_edit', 'id'),
+	'chant/(\d+)/image' => array('chant_img', 'id'),
+	'chant/(\d+)/(gabc|pdf|svg|eps|png)' => array('download', 'id', 'format'),
+	'chant/(\d+)/history/(\d+)/(\d+)' => array('history', 'id', 'time', 'user'),
+	'incipit(?:/([^/]+))?' => array('incipit', 'letter'),
+	'usage/([a-z]+)' => array('usage', 'id'),
+	'tag/(\d+)' => array('tag', 'id'),
+	'source/(\d+|none)' => array('source', 'id'),
+	'updates' => array('updates'),
+	'feed' => array('feed'),
+	'booklets' => array('booklets'),
+	'mgabc' => array('mgabc'),
+	'missing' => array('missing'),
+	'pleasefix' => array('pleasefix'),
+	'gregorio-errors' => array('gregorio-errors'),
+	'downloads' => array('downloads'),
+	'login' => array('login'),
+	'logout' => array('logout'),
+	'register' => array('register'),
+	'lost-password' => array('lostpassword'),
+	'account' => array('account'),
+	'(participate|todo|about|gabc|privacy)' => array('page', 'p'),
+);
+
+// Path from the root of the site for a page, e.g. u('chant/132', array('v' => 2)) => /chant/132?v=2
+function u($path = '', $query = array()) {
+	$query = array_filter($query, function($v) { return $v !== null; });
+	return gb_base_path().ltrim($path, '/').($query ? '?'.http_build_query($query) : '');
+}
+
+// The page of a path: array(script, parameters), or null
+function gb_route($path) {
+	$path = trim($path, '/');
+	foreach(GB_ROUTES as $pattern => $route) {
+		if(preg_match('#^'.$pattern.'$#', $path, $m)) {
+			$params = array();
+			foreach(array_slice($route, 1) as $i => $name) {
+				$params[$name] = rawurldecode($m[$i + 1] ?? '');
+			}
+			return array($route[0], $params);
+		}
+	}
+	return null;
+}
+
+// New address of a former one (script name without .php, its query parameters), or null
+function gb_legacy_url($script, $get) {
+	$id = isset($get['id']) ? (string)$get['id'] : '';
+	$rest = $get;
+	unset($rest['id']);
+	switch($script) {
+		case 'index':
+			return null; // handled by app/home.php (former WordPress addresses)
+		case 'chant':
+			return ctype_digit($id) ? u('chant/'.$id, $rest) : u('scores');
+		case 'chant_edit':
+			return ctype_digit($id) && $id !== '0' ? u('chant/'.$id.'/edit', $rest) : u('chant/new', $rest);
+		case 'chant_img':
+			return ctype_digit($id) ? u('chant/'.$id.'/image', $rest) : null;
+		case 'download':
+			$format = (string)($get['format'] ?? '');
+			unset($rest['format']);
+			return ctype_digit($id) && in_array($format, array('gabc', 'pdf', 'svg', 'eps', 'png'), true) ? u('chant/'.$id.'/'.$format, $rest) : null;
+		case 'history':
+			$c = explode('|', (string)($get['changeset'] ?? ''));
+			return count($c) == 3 ? u('chant/'.intval($c[1]).'/history/'.intval($c[0]).'/'.intval($c[2])) : null;
+		case 'incipit':
+			$letter = (string)($get['letter'] ?? '');
+			unset($rest['letter']);
+			return u($letter === '' ? 'incipit' : 'incipit/'.rawurlencode($letter), $rest);
+		case 'usage':
+		case 'tag':
+		case 'source':
+			return $id !== '' ? u($script.'/'.rawurlencode($id), $rest) : u('scores');
+		case 'page':
+			$p = (string)($get['p'] ?? '');
+			return $p === 'news' ? u() : (array_key_exists($p, GB_PAGES) ? u($p) : null);
+		case 'lostpassword':
+			return u('lost-password', $get);
+		case 'wp-login':
+			$action = $get['action'] ?? '';
+			if($action === 'register') return u('register');
+			if($action === 'logout') return u('scores');
+			if($action === 'lostpassword' || $action === 'rp' || $action === 'resetpass') return u('lost-password');
+			return u('login', isset($get['redirect_to']) ? array('redirect_to' => $get['redirect_to']) : array());
+		case 'scores': case 'updates': case 'feed': case 'booklets': case 'mgabc': case 'missing': case 'pleasefix':
+		case 'gregorio-errors': case 'downloads': case 'login': case 'logout': case 'register': case 'account':
+			return u($script, $get);
+	}
+	return null;
+}

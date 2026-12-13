@@ -40,10 +40,10 @@ If you want to have a local copy of https://gregobase.selapa.net
 
 ### Open data
 * `deploy/export.php`, run every night, writes to `downloads/` the public dump (SQL and JSON) and ZIP archives of the
-  GABC files by source and by usage, listed on `downloads.php` (see [deploy/README.md](deploy/README.md)).
+  GABC files by source and by usage, listed on `/downloads` (see [deploy/README.md](deploy/README.md)).
 * `api/` is a read-only JSON API (chants, sources, tags, usages, changes since a date), described in
   [api/openapi.yaml](api/openapi.yaml).
-* The GABC files (`download.php`, the API and the archives) are made by `include/gabc.php`: their headers come from the
+* The GABC files (`/chant/<id>/gabc`, the API and the archives) are made by `include/gabc.php`: their headers come from the
   chant's metadata (usage and mode annotations as on the rendered score, `mode-differentia`, `book`, `nabc-lines`...).
   `$GB_GABC_OPTIONS` there is the place for options of the download (none yet).
 
@@ -70,10 +70,24 @@ They use PDO with prepared statements, so values are always passed as parameters
 The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older ones). Changes of the schema are files
 `deploy/schema/NNN-name.sql` (or `.php`), applied once by `deploy/migrate.php`.
 
-### Pages and templates
+### Addresses and pages
+`index.php` is the single entry point: `.htaccess` (mod_rewrite, `AllowOverride All` in the vhost written by
+`deploy/install.sh`) sends it every address that isn't a file, and it runs the page's script in `app/`
+(closed to the web). The addresses are listed in `include/router.php`:
+
+    /                      news            /chant/132             a chant
+    /scores                lists           /chant/132/edit        its edit form (/chant/new: a new chant)
+    /incipit/A, /usage/an, /tag/5, /source/3                      /chant/132/gabc, .../pdf, svg, eps, png
+    /updates, /feed, /downloads, /pleasefix, /gregorio-errors      /chant/132/history/<time>/<user>
+    /about, /participate, /todo, /gabc, /privacy, /login, /register, /lost-password, /account
+
+Links are written with `u()`: `u('chant/'.$id)` gives the path from the root of the site (also when it is installed in
+a subdirectory). The former addresses (`chant.php?id=132`, `page.php?p=about`, `wp-login.php`...) are redirected (301).
+The API stays in `api/`. Development server: `php -S localhost:8000 index.php`.
+
 Every page has the same layout: `include/header.php` prepares the menu and the notices and writes
 `templates/layout/header.php`; `include/footer.php` writes `templates/layout/footer.php`.
-The main pages (`chant.php`, `chant_edit.php`, `scores.php`) only read the database and prepare variables;
+The main pages (`app/chant.php`, `app/chant_edit.php`, `app/scores.php`) only read the database and prepare variables;
 their HTML is in `templates/`, plain PHP files where every value is escaped with `h()`:
 
     template('chant', array('c' => $c, ...));   // writes templates/chant.php
@@ -92,7 +106,7 @@ from the current version: the one used by the latest rendering, stored in `score
 (see `include/gregorio.php`).
 
 ### Read-only mode
-Create a file named `READONLY` next to `scores.php` to switch GregoBase to read-only, and delete it to switch back.
+Create a file named `READONLY` next to `index.php` to switch GregoBase to read-only, and delete it to switch back.
 See `include/readonly.php`.
 
 ### Queue of the scores to render
@@ -103,7 +117,7 @@ connection open while TeX runs. The chant page shows the state: waiting, renderi
 gregorio errors (the score may not be rendered as intended), or failure. Logged-in users see the messages of gregorio and
 LuaLaTeX. A rendering that fails keeps the previous images.
 
-Without the worker (development, `php -S`), `chant_img.php` renders the score itself during the request, as before;
+Without the worker (development, `php -S`), `/chant/<id>/image` (`app/chant_img.php`) renders the score itself during the request, as before;
 `php deploy/render-worker.php --once` renders what is queued. No score is ever re-rendered automatically
 (a newer gregorio may render some older scores less well).
 
@@ -131,7 +145,7 @@ absolute path: on a server with [bubblewrap](https://github.com/containers/bubbl
 ### Troubleshooting score rendering
 The chant page shows the messages of the last rendering to logged-in users. The server's logs have more: the failing
 command with its exit code and output, or the errors of the LuaLaTeX log; in the journal of the worker, or in PHP's
-error log (with PHP-FPM, usually the site's Apache error log) for a rendering made by `chant_img.php`.
+error log (with PHP-FPM, usually the site's Apache error log) for a rendering made by `app/chant_img.php`.
 
     sudo journalctl -u gregobase-render@gregobase -n 100
     sudo grep -A15 "GregoBase rendering" /var/log/apache2/gregobase-error.log | tail -40

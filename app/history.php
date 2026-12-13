@@ -2,8 +2,9 @@
 include('include/db.php');
 include('include/finediff.php');
 
-if(array_key_exists("changeset", $_GET)) {
-	$chgset = explode('|',$_GET['changeset']);
+// /chant/<id>/history/<time>/<user>
+if(isset($_GET['id'], $_GET['time'], $_GET['user'])) {
+	$chgset = array((string)$_GET['time'], (string)$_GET['id'], (string)$_GET['user']);
 } else {
 	die('No changeset');
 }
@@ -38,7 +39,7 @@ function tags_text($tags) {
 	return json_encode($tags, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }
 $sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = ? ORDER BY field';
-$req2 = db_query($sql2, [(string)($_GET['changeset'])]);
+$req2 = db_query($sql2, [intval($chgset[0]).'|'.intval($chgset[1]).'|'.intval($chgset[2])]);
 while($f = $req2->fetch()) {
 	echo '<p><i>'.h($f['field'])."</i><br />\n";
 	$from_text = $f['changed'];

@@ -40,7 +40,7 @@ function gb_source_record($s, $base_url) {
 		'year' => gb_int_or_null($s['year']),
 		'period' => gb_str_or_null($s['period']),
 		'description' => gb_str_or_null($s['description']),
-		'url' => $base_url.'source.php?id='.(int)$s['id'],
+		'url' => $base_url.'source/'.(int)$s['id'],
 	);
 }
 
@@ -58,7 +58,7 @@ function gb_chant_record($c, $chant_sources, $tags, $sources, $base_url, $last_c
 	$usage = gb_str_or_null($c['office-part']);
 	$r = array(
 		'id' => $id,
-		'url' => $base_url.'chant.php?id='.$id,
+		'url' => $base_url.'chant/'.$id,
 		'incipit' => $c['incipit'],
 		'usage' => $usage,
 		'usage_label' => $usage !== null ? ($txt['usage'][$usage] ?? null) : null,
@@ -104,11 +104,11 @@ function gb_chant_record($c, $chant_sources, $tags, $sources, $base_url, $last_c
 		$r['gabc_verses'] = gb_str_or_null($c['gabc_verses']);
 		$r['tex_verses'] = gb_str_or_null($c['tex_verses']);
 		$n = count(gb_chant_gabcs($c));
-		$d = $base_url.'download.php?id='.$id.'&format=';
+		$d = $base_url.'chant/'.$id.'/';
 		if($n == 1) {
 			$r['downloads']['gabc'] = $d.'gabc';
 		} else {
-			for($i = 1; $i <= $n; $i++) $r['downloads']['gabc_'.$i] = $d.'gabc&elem='.$i;
+			for($i = 1; $i <= $n; $i++) $r['downloads']['gabc_'.$i] = $d.'gabc?elem='.$i;
 		}
 		foreach(array('pdf', 'svg', 'png', 'eps') as $f) $r['downloads'][$f] = $d.$f;
 	}
@@ -124,6 +124,6 @@ function gb_chant_summary($c, $base_url) {
 		'mode' => gb_str_or_null($c['mode']),
 		'version' => gb_str_or_null($c['version']),
 		'duplicate_of' => ($c['duplicateof'] ?? 0) > 0 ? (int)$c['duplicateof'] : null,
-		'url' => $base_url.'chant.php?id='.(int)$c['id'],
+		'url' => $base_url.'chant/'.(int)$c['id'],
 	);
 }

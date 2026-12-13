@@ -66,11 +66,11 @@ $title = $c['incipit']?$c['incipit']:'New score';
 include('include/header.php');
 
 if(GB_READONLY) {
-	echo '<p><a href="'.($id ? 'chant.php?id='.$id : 'scores.php').'">Back</a></p>';
+	echo '<p><a href="'.($id ? u('chant/'.$id) : u('scores')).'">Back</a></p>';
 } elseif(!$logged_in) {
-	echo '<p>Please <a href="login.php?redirect_to='.h(urlencode(gb_current_path())).'">login</a></p>';
+	echo '<p>Please <a href="'.h(u('login', array('redirect_to' => gb_current_path()))).'">login</a></p>';
 } elseif(count($mypost) > 0 && !csrf_check($mypost, 'edit-'.$id)) {
-	echo '<p>Your session has expired or the form is invalid. Please <a href="chant_edit.php?id='.$id.'">try again</a>.</p>';
+	echo '<p>Your session has expired or the form is invalid. Please <a href="'.u($id ? 'chant/'.$id.'/edit' : 'chant/new').'">try again</a>.</p>';
 } elseif($id == '0' && count($mypost) > 0) {
 	$gabc = array();
 	for($i=0;$i<count($mypost['type'] ?? array());$i++) {
@@ -124,7 +124,7 @@ if(GB_READONLY) {
 	$sql = 'INSERT into '.db('changesets').' VALUES (?,?,?, "Added to the database")';
 	db_exec($sql, [intval($uid), intval($id), intval($t)]);
 	if($mypost['gabc'] !== NULL && gb_render_worker_alive()) gb_render_request($id, $current_user->ID);
-	header('Location: chant.php?id='.$id);
+	header('Location: '.u('chant/'.$id));
 } elseif(array_key_exists('comment',$mypost)) {
 	$chgset = array_map('intval', explode('|',(string)($mypost['changeset'] ?? '')) + array(0, 0, 0));
 	// Only the author of a changeset can describe it, for the chant being edited
@@ -137,7 +137,7 @@ if(GB_READONLY) {
 		$sql = 'UPDATE '.db('pleasefix').' SET `fixed` = 1, `fixed_by` = ?, `fixed_time` = ?  WHERE `id` = ? AND `chant_id` = ?';
 		db_exec($sql, [intval($chgset[2]), intval($chgset[0]), intval($fix), intval($id)]);
 	}
-	header('Location: chant.php?id='.$id);
+	header('Location: '.u('chant/'.$id));
 } elseif(count($mypost) > 0) {
 	$gabc = array();
 	for($i=0;$i<count($mypost['type'] ?? array());$i++) {
@@ -217,7 +217,7 @@ if(GB_READONLY) {
 			$sql = 'INSERT into '.db('changes').' VALUES (?,"sources",?)';
 			db_exec($sql, [(string)$chgset, (string)(json_encode($c_s, JSON_UNESCAPED_SLASHES))]);
 		}
-		echo '<form action="chant_edit.php?id='.$id.'" method="post">'.csrf_field('edit-'.$id).'<input type="hidden" name="changeset" value="'.h($chgset).'" />';
+		echo '<form action="'.u('chant/'.$id.'/edit').'" method="post">'.csrf_field('edit-'.$id).'<input type="hidden" name="changeset" value="'.h($chgset).'" />';
 		echo "<h4>Please describe your changes</h4>\n".'<input name="comment" style="width:640px" />'."<br />\n";
 		$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = ? AND fixed = 0';
 		$req = db_query($sql, [intval($id)]);
@@ -235,7 +235,7 @@ if(GB_READONLY) {
 			if(gb_render_worker_alive()) {
 				gb_render_request($id, $current_user->ID);
 			} else {
-				echo '<img src="chant_img.php?id='.$id.'&amp;force=1" width="1" height="1" alt="" />';
+				echo '<img src="'.h(u('chant/'.$id.'/image', array('force' => 1))).'" width="1" height="1" alt="" />';
 			}
 		}
 	} else {
@@ -259,7 +259,7 @@ if(GB_READONLY) {
 		if($src && is_dir('./sources/'.$s['source']) && !(is_array($src['pages']) && !in_array($s['page'],$src['pages']))) {
 			$images = array();
 			for($i = 0; $i < max(1,$s['extent']); $i++) {
-				$images[] = 'sources/'.$s['source'].'/'.((is_array($src['pages']) ? array_search($s['page'],$src['pages']) : null)+$i).'.png';
+				$images[] = gb_base_path().'sources/'.$s['source'].'/'.((is_array($src['pages']) ? array_search($s['page'],$src['pages']) : null)+$i).'.png';
 			}
 			$source_pages[] = array('label_html' => "<i>".$src['title'].", ".$src['editor'].", ".$src['year']."</i>".($s['page']>''?", p. ".h($s['page']):''), 'images' => $images);
 		}

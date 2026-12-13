@@ -28,7 +28,7 @@ if($key !== '') {
 			// All the reset links of the account are now useless
 			db_exec('DELETE FROM '.db('tokens').' WHERE purpose = \'reset\' AND user_id = ?', [(int)$u['id']]);
 			gb_login_user($u, false);
-			gb_redirect('account.php?reset=1');
+			gb_redirect(u('account', array('reset' => 1)));
 		} else {
 			$errors[] = 'This link has already been used. Please ask for a new one.';
 			$key = '';
@@ -53,7 +53,7 @@ if($key !== '') {
 			gb_mail($u['email'], 'GregoBase: password reset',
 				"Someone (probably you) asked to reset the password of the GregoBase account \"".$u['login']."\".\n\n"
 				."To choose a new password, open this link within one hour:\n"
-				.gb_base_url()."lostpassword.php?key=".$k."\n\n"
+				.gb_base_url()."lost-password?key=".$k."\n\n"
 				."If you didn't ask for it, ignore this e-mail: your password stays the same.\n");
 		}
 		// Same answer whether the account exists or not
@@ -68,7 +68,7 @@ echo gb_form_errors($errors);
 if($message) {
 	echo gb_form_message($message);
 } elseif($key !== '') {
-	echo '<form action="lostpassword.php" method="post">'.csrf_field('reset').'<input type="hidden" name="key" value="'.h($key).'" />
+	echo '<form action="'.u('lost-password').'" method="post">'.csrf_field('reset').'<input type="hidden" name="key" value="'.h($key).'" />
 <p>Account: <b>'.h($u['login']).'</b></p>
 <input type="text" name="username" value="'.h($u['login']).'" autocomplete="username" hidden="hidden" />
 <p><label for="password">New password</label> <span class="version">(at least '.GB_PASSWORD_MIN_LENGTH.' characters)</span><br /><input type="password" name="password" id="password" autocomplete="new-password" required="required" minlength="'.GB_PASSWORD_MIN_LENGTH.'" autofocus="autofocus" /></p>
@@ -78,12 +78,12 @@ if($message) {
 ';
 } else {
 	echo '<p>Give your username or e-mail address: you will receive a link to choose a new password.</p>
-<form action="lostpassword.php" method="post">'.csrf_field('lostpassword').'
+<form action="'.u('lost-password').'" method="post">'.csrf_field('lostpassword').'
 <p><label for="user_login">Username or e-mail address</label><br /><input type="text" name="user_login" id="user_login" autocomplete="username" required="required" autofocus="autofocus" /></p>
 '.antibot_fields('lostpassword').'
 <p><input type="submit" value="Get a new password" /></p>
 </form>
-<p><a href="login.php">Log in</a> · <a href="register.php">Register</a></p>
+<p><a href="'.u('login').'">Log in</a> · <a href="'.u('register').'">Register</a></p>
 ';
 }
 echo "</div>\n";

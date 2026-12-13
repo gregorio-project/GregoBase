@@ -31,7 +31,9 @@
 
 	// Repeated rows of the edit form: <a class="add" data-clone=".clone1"> adds an empty copy
 	// of the first row after the last one; <a class="remove"> removes its row
-	var removeLink = ' <a class="remove" href="#"><img src="list-remove.png" alt="Remove" /></a>';
+	// Images are next to this script, at the root of the site
+	var root = document.currentScript ? new URL('.', document.currentScript.src).pathname : '/';
+	var removeLink = ' <a class="remove" href="#"><img src="' + root + 'list-remove.png" alt="Remove" /></a>';
 	document.addEventListener('click', function (e) {
 		var add = e.target.closest('a.add[data-clone]');
 		if (add) {

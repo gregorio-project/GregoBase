@@ -111,7 +111,7 @@ case '':
 		'documentation' => $api.'openapi.yaml',
 		'license' => GB_DATA_LICENSE,
 		'license_url' => GB_DATA_LICENSE_URL,
-		'downloads' => $base.'downloads.php',
+		'downloads' => $base.'downloads',
 		'endpoints' => array(
 			'chants' => $api.'chants',
 			'chant' => $api.'chants/{id}',
@@ -179,7 +179,7 @@ case 'chants':
 		if($elem === null && count($gabcs) > 1) api_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with ?elem=1 to '.count($gabcs));
 		$options = gb_parse_gabc_options($_GET['options'] ?? '');
 		if($options === false) api_error(400, 'Unknown option');
-		$g = gb_gabc_file($c, $cs, $sources, $elem, ($_GET['first_verse'] ?? '') === '1', $options, $base.'chant.php?id='.$id);
+		$g = gb_gabc_file($c, $cs, $sources, $elem, ($_GET['first_verse'] ?? '') === '1', $options, $base.'chant/'.$id);
 		if($g === null) api_error(404, 'No GABC');
 		header('Content-Type: text/plain; charset=UTF-8');
 		header('Cache-Control: public, max-age=300');
@@ -235,7 +235,7 @@ case 'tags':
 	$id = (int)$id;
 	$t = api_rows('SELECT id, tag FROM '.db('tags').' WHERE id = ?', array($id));
 	if(!$t) api_error(404, 'No tag '.$id);
-	$r = array('id' => (int)$t[0]['id'], 'tag' => $t[0]['tag'], 'url' => $base.'tag.php?id='.(int)$t[0]['id'], 'chants' => array());
+	$r = array('id' => (int)$t[0]['id'], 'tag' => $t[0]['tag'], 'url' => $base.'tag/'.(int)$t[0]['id'], 'chants' => array());
 	foreach(api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.duplicateof FROM '.db('chant_tags').' ct JOIN '
 			.db('chants').' c ON c.id = ct.chant_id WHERE ct.tag_id = ? ORDER BY c.id', array($id)) as $c) {
 		$s = gb_chant_summary($c, $base);

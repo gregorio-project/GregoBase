@@ -6,7 +6,7 @@ info:
   description: |
     Read-only JSON API of [GregoBase](https://gregobase.selapa.net/), a database of Gregorian chant scores in GABC.
     No key is needed and it can be called from any web page (CORS). The whole database is also exported every
-    night (SQL, JSON with the same records as this API, and ZIP archives of GABC files): see /downloads.php.
+    night (SQL, JSON with the same records as this API, and ZIP archives of GABC files): see /downloads.
 
     The transcriptions are in the public domain (CC0). The GABC of the chants still under copyright is not given.
     No personal data is served: the history of the changes gives their date and comment, not who made them.

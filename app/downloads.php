@@ -46,7 +46,7 @@ if(!$index) {
 		if($l) echo '<li>'.$l."</li>\n";
 	}
 	echo "</ul>\n";
-	echo '<p><small>The list of these files, with their SHA-256, is in <a href="downloads/index.json">index.json</a>.</small></p>'."\n";
+	echo '<p><small>The list of these files, with their SHA-256, is in <a href="'.gb_base_path().'downloads/index.json">index.json</a>.</small></p>'."\n";
 }
 
 echo "<h4>API</h4>\n";

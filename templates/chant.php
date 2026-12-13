@@ -11,7 +11,7 @@
 <?= $score['status_html'] ?>
 <p class="version">Rendered with gregorio <?= $score['gregorio_version'] ? h($score['gregorio_version']) : '(unknown version)' ?>
 <?php if($score['render_again']): ?>
- · <a href="chant_img.php?id=<?= $id ?>&amp;force=1&amp;back=1">render again with <?= h($score['render_again']) ?></a>
+ · <a href="<?= h(u('chant/'.$id.'/image', array('force' => 1, 'back' => 1))) ?>">render again with <?= h($score['render_again']) ?></a>
 <?php endif; ?>
 </p>
 <?php else: ?>
@@ -29,17 +29,17 @@ Please log-in or register if you would like to do it.
 <div id="info">
 <h3><?= $c['incipit'] ? format_incipit($c['incipit']) : h($title) ?>
 <?php if($fixes): ?>
- <a href="#popup2" data-dialog="popup2" title="Reported problems"><img src="warning.png" alt="Warning!" /></a>
+ <a href="<?= u('chant/'.$id) ?>#popup2" data-dialog="popup2" title="Reported problems"><img src="<?= u('warning.png') ?>" alt="Warning!" /></a>
 <?php endif; ?>
 <?php if($can_edit): ?>
- <span class="edit"><a href="chant_edit.php?id=<?= $id ?>">Edit</a></span>
+ <span class="edit"><a href="<?= u('chant/'.$id.'/edit') ?>">Edit</a></span>
 <?php endif; ?>
 </h3>
 <?php if($fixes): ?>
 <dialog id="popup2" class="popup">
 <?php foreach($fixes as $i => $fix): ?>
 <?php if($i > 0): ?><hr /><?php endif; ?>
-<p><img src="warning.png" alt="Warning!" /> <?= nl2br(h($fix)) ?></p>
+<p><img src="<?= u('warning.png') ?>" alt="Warning!" /> <?= nl2br(h($fix)) ?></p>
 <?php endforeach; ?>
 <p class="popup-buttons"><button type="button" data-close>Close</button></p>
 </dialog>
@@ -60,7 +60,7 @@ Please log-in or register if you would like to do it.
 <h4>Tags</h4>
 <ul>
 <?php foreach($tags as $tid => $tag): ?>
-<li><a href="tag.php?id=<?= intval($tid) ?>"><?= h($tag) ?></a></li>
+<li><a href="<?= u('tag/'.intval($tid)) ?>"><?= h($tag) ?></a></li>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
@@ -68,7 +68,7 @@ Please log-in or register if you would like to do it.
 <h4>Sources</h4>
 <ul>
 <?php foreach($source_list as $s): ?>
-<li><?php if($s['anchor']): ?><a href="#<?= $s['anchor'] ?>"><?= $s['label_html'] ?></a><?php else: ?><?= $s['label_html'] ?><?php endif; ?></li>
+<li><?php if($s['anchor']): ?><a href="<?= u('chant/'.$id) ?>#<?= $s['anchor'] ?>"><?= $s['label_html'] ?></a><?php else: ?><?= $s['label_html'] ?><?php endif; ?></li>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
@@ -76,7 +76,7 @@ Please log-in or register if you would like to do it.
 <h4>Proofread by:</h4>
 <ul>
 <?php if($can_proofread): ?>
-<li><form action="chant.php?id=<?= $id ?>" method="post"><?= csrf_field('proofread-'.$id) ?><input type="submit" name="proofread" value="Me" /></form></li>
+<li><form action="<?= u('chant/'.$id) ?>" method="post"><?= csrf_field('proofread-'.$id) ?><input type="submit" name="proofread" value="Me" /></form></li>
 <?php endif; ?>
 <?php foreach($proof as $r): ?>
 <li><?= h($r['name']) ?> (<?= date('M d, Y', $r['time']) ?>)</li>
@@ -84,9 +84,9 @@ Please log-in or register if you would like to do it.
 </ul>
 <?php endif; ?>
 <?php if($can_edit): ?>
-<p><a href="#popup1" data-dialog="popup1">Report a problem</a></p>
+<p><a href="<?= u('chant/'.$id) ?>#popup1" data-dialog="popup1">Report a problem</a></p>
 <dialog id="popup1" class="popup">
-<form action="chant.php?id=<?= $id ?>" method="post">
+<form action="<?= u('chant/'.$id) ?>" method="post">
 <?= csrf_field('pleasefix-'.$id) ?>
 <p><label for="pleasefix">Please describe the problem:</label><br />
 <textarea id="pleasefix" name="pleasefix" class="gabc" required></textarea></p>
@@ -101,19 +101,19 @@ Please log-in or register if you would like to do it.
 <li>GABC<ul>
 <?php endif; ?>
 <?php foreach($downloads['gabc'] as $g): ?>
-<li><a href="<?= h($g['url']) ?>"><?= h($g['label']) ?></a> <small>(<a href="<?= h($g['url']) ?>&amp;view=1" title="Show the GABC in the browser">view</a>)</small></li>
+<li><a href="<?= h($g['url']) ?>"><?= h($g['label']) ?></a> <small>(<a href="<?= h($g['url'].(strpos($g['url'], '?') ? '&' : '?').'view=1') ?>" title="Show the GABC in the browser">view</a>)</small></li>
 <?php endforeach; ?>
 <?php if(count($downloads['gabc']) > 1): ?>
 </ul></li>
 <?php endif; ?>
 <?php foreach($downloads['formats'] as $f): ?>
-<li><a href="download.php?id=<?= $c['id'] ?>&amp;format=<?= $f ?>"><?= strtoupper($f) ?></a></li>
+<li><a href="<?= u('chant/'.$c['id'].'/'.$f) ?>"><?= strtoupper($f) ?></a></li>
 <?php endforeach; ?>
 </ul>
 <?php if($downloads['first_verse']): ?>
 <ul>
 <?php foreach($downloads['first_verse'] as $f): ?>
-<li><a href="download.php?id=<?= $c['id'] ?>&amp;format=<?= $f ?>&amp;1verse=1"><?= strtoupper($f) ?> (1st verse only)</a></li>
+<li><a href="<?= h(u('chant/'.$c['id'].'/'.$f, array('1verse' => 1))) ?>"><?= strtoupper($f) ?> (1st verse only)</a></li>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
@@ -142,8 +142,8 @@ Please log-in or register if you would like to do it.
 <hr />
 <?php foreach($source_pages as $s): ?>
 <p id="<?= $s['anchor'] ?>"><?= $s['label_html'] ?> &nbsp;
-<?php if($s['prev']): ?> <a class="prevnext" href="chant.php?id=<?= $s['prev'] ?>" title="Previous chant in this source">◀</a><?php endif; ?>
-<?php if($s['next']): ?> <a class="prevnext" href="chant.php?id=<?= $s['next'] ?>" title="Next chant in this source">▶</a><?php endif; ?>
+<?php if($s['prev']): ?> <a class="prevnext" href="<?= u('chant/'.$s['prev']) ?>" title="Previous chant in this source">◀</a><?php endif; ?>
+<?php if($s['next']): ?> <a class="prevnext" href="<?= u('chant/'.$s['next']) ?>" title="Next chant in this source">▶</a><?php endif; ?>
 <br />
 <?php foreach($s['images'] as $img): ?>
 <?php if($img['href']): ?><a target="_blank" href="<?= h($img['href']) ?>"><?php endif; ?><img class="source-page" src="<?= h($img['src']) ?>" alt="" /><?php if($img['href']): ?></a><?php endif; ?><br />

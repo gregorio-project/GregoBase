@@ -28,7 +28,7 @@ if(!$logged_in) {
 		include('include/footer.php');
 		exit;
 	}
-	gb_redirect('login.php?redirect_to=account.php');
+	gb_redirect(u('login', array('redirect_to' => u('account'))));
 }
 
 $u = gb_user_by('id', $current_user->ID);
@@ -75,7 +75,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 				$k = gb_token_create('email', (int)$u['id'], GB_EMAIL_CHANGE_LIFETIME, array('email' => $email));
 				gb_mail($email, 'GregoBase: confirm your new e-mail address',
 					"To use this address for the GregoBase account \"".$u['login']."\", open this link within 48 hours:\n"
-					.gb_base_url()."account.php?confirm_email=".$k."\n\n"
+					.gb_base_url()."account?confirm_email=".$k."\n\n"
 					."If you didn't ask for it, ignore this e-mail.\n");
 			}
 			$message = 'An e-mail has been sent to <b>'.h($email).'</b>: open the link it contains to confirm the new address.';
@@ -88,15 +88,15 @@ include('include/header.php');
 echo '<div class="page account-form">'."\n<h2>$title</h2>\n";
 echo gb_form_errors($errors).gb_form_message($message);
 echo '<p>Username: <b>'.h($u['login']).'</b> · Registered: '.($u['created'] ? date('F j, Y', $u['created']) : '?')
-	.' · <a href="updates.php?user='.(int)$u['id'].'&amp;days=365">My changes this year</a></p>
+	.' · <a href="'.h(u('updates', array('user' => (int)$u['id'], 'days' => 365))).'">My changes this year</a></p>
 
 <h3>Display name</h3>
-<form action="account.php" method="post">'.csrf_field('account-profile').'<input type="hidden" name="action" value="profile" />
+<form action="'.u('account').'" method="post">'.csrf_field('account-profile').'<input type="hidden" name="action" value="profile" />
 <p><label for="display_name">Shown next to your changes</label><br /><input type="text" name="display_name" id="display_name" value="'.h($u['display_name']).'" maxlength="100" /> <input type="submit" value="Save" /></p>
 </form>
 
 <h3>E-mail address</h3>
-<form action="account.php" method="post">'.csrf_field('account-email').'<input type="hidden" name="action" value="email" />
+<form action="'.u('account').'" method="post">'.csrf_field('account-email').'<input type="hidden" name="action" value="email" />
 <p>Current address: <b>'.h($u['email']).'</b></p>
 <p><label for="email">New address</label><br /><input type="email" name="email" id="email" maxlength="100" required="required" autocomplete="email" /></p>
 <p><label for="pw_email">Current password</label><br /><input type="password" name="current_password" id="pw_email" required="required" autocomplete="current-password" /></p>
@@ -104,14 +104,14 @@ echo '<p>Username: <b>'.h($u['login']).'</b> · Registered: '.($u['created'] ? d
 </form>
 
 <h3>Password</h3>
-<form action="account.php" method="post">'.csrf_field('account-password').'<input type="hidden" name="action" value="password" />
+<form action="'.u('account').'" method="post">'.csrf_field('account-password').'<input type="hidden" name="action" value="password" />
 <input type="text" name="username" value="'.h($u['login']).'" autocomplete="username" hidden="hidden" />
 <p><label for="pw_current">Current password</label><br /><input type="password" name="current_password" id="pw_current" required="required" autocomplete="current-password" /></p>
 <p><label for="password">New password</label> <span class="version">(at least '.GB_PASSWORD_MIN_LENGTH.' characters)</span><br /><input type="password" name="password" id="password" required="required" minlength="'.GB_PASSWORD_MIN_LENGTH.'" autocomplete="new-password" /></p>
 <p><label for="password2">New password again</label><br /><input type="password" name="password2" id="password2" required="required" autocomplete="new-password" /></p>
 <p><input type="submit" value="Change the password" /></p>
 </form>
-<p>To delete your account, see the <a href="page.php?p=privacy">privacy policy</a>.</p>
+<p>To delete your account, see the <a href="'.u('privacy').'">privacy policy</a>.</p>
 </div>
 ';
 include('include/footer.php');

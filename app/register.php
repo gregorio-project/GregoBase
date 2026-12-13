@@ -3,7 +3,7 @@ include('include/db.php');
 require_once('include/antibot.php');
 require_once('include/readonly.php');
 
-if($logged_in) gb_redirect('account.php');
+if($logged_in) gb_redirect(u('account'));
 
 const GB_REGISTER_LIFETIME = 48 * 3600;
 
@@ -25,7 +25,7 @@ if($open && isset($_GET['key'])) {
 		$d = $t['data'];
 		db_exec('INSERT INTO '.db('users').' (login, email, display_name, password_hash, role, active, created) VALUES (?, ?, ?, ?, \'contributor\', 1, ?)',
 			[(string)$d['login'], (string)$d['email'], (string)$d['display_name'], (string)$d['password_hash'], time()]);
-		gb_redirect('login.php?registered=1');
+		gb_redirect(u('login', array('registered' => 1)));
 	}
 } elseif($open && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	foreach($f as $k => $v) $f[$k] = trim((string)($_POST[$k] ?? ''));
@@ -59,15 +59,15 @@ if($open && isset($_GET['key'])) {
 				gb_mail($f['email'], 'GregoBase: you already have an account',
 					"Someone (probably you) tried to register on GregoBase with this e-mail address,\n"
 					."which already has an account (username: ".$existing['login'].").\n\n"
-					."To log in: ".gb_base_url()."login.php\n"
-					."If you forgot your password: ".gb_base_url()."lostpassword.php\n");
+					."To log in: ".gb_base_url()."login\n"
+					."If you forgot your password: ".gb_base_url()."lost-password\n");
 			} else {
 				$key = gb_token_create('register', 0, GB_REGISTER_LIFETIME, array('login' => $f['login'], 'email' => $f['email'],
 					'display_name' => $f['display_name'], 'password_hash' => gb_hash_password($password)));
 				gb_mail($f['email'], 'GregoBase: confirm your registration',
 					"Welcome to GregoBase!\n\n"
 					."To activate your account \"".$f['login']."\", open this link within 48 hours:\n"
-					.gb_base_url()."register.php?key=".$key."\n\n"
+					.gb_base_url()."register?key=".$key."\n\n"
 					."If you didn't register on GregoBase, ignore this e-mail: no account will be created.\n");
 			}
 			$message = 'Almost done: we sent an e-mail to <b>'.h($f['email']).'</b>. Open the link it contains within 48 hours to activate your account.';
@@ -85,7 +85,7 @@ if(!$open) {
 	echo gb_form_message($message);
 } elseif(!isset($_GET['key'])) {
 	echo '<p>With an account, you can add and edit scores, proofread them and report problems. Your display name is shown next to your changes.</p>
-<form action="register.php" method="post">'.csrf_field('register').'
+<form action="'.u('register').'" method="post">'.csrf_field('register').'
 <p><label for="login">Username</label><br /><input type="text" name="login" id="login" value="'.h($f['login']).'" autocomplete="username" required="required" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,39}" /></p>
 <p><label for="email">E-mail address</label><br /><input type="email" name="email" id="email" value="'.h($f['email']).'" autocomplete="email" required="required" maxlength="100" /></p>
 <p><label for="display_name">Display name</label> <span class="version">(shown next to your changes; defaults to the username)</span><br /><input type="text" name="display_name" id="display_name" value="'.h($f['display_name']).'" autocomplete="name" maxlength="100" /></p>
@@ -94,7 +94,7 @@ if(!$open) {
 '.antibot_fields('register').'
 <p><input type="submit" value="Register" /></p>
 </form>
-<p>See the <a href="page.php?p=privacy">privacy policy</a>. Already registered? <a href="login.php">Log in</a>.</p>
+<p>See the <a href="'.u('privacy').'">privacy policy</a>. Already registered? <a href="'.u('login').'">Log in</a>.</p>
 ';
 }
 echo "</div>\n";

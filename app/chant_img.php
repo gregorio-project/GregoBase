@@ -19,7 +19,7 @@ if(array_key_exists("id", $_GET)) {
 	die('No id');
 }
 
-$uri = __DIR__.'/scores/svg/'.$id.'.svg';
+$uri = dirname(__DIR__).'/scores/svg/'.$id.'.svg';
 $force = !GB_READONLY && $logged_in && ($_GET['force'] ?? '') == '1';
 $back = ($_GET['back'] ?? '') == '1';
 
@@ -36,7 +36,7 @@ if(!is_file($uri) || $force) {
 			gb_render_request($id, $logged_in ? $current_user->ID : null);
 		}
 		if($back) {
-			header('Location: chant.php?id='.$id);
+			header('Location: '.u('chant/'.$id));
 			exit;
 		}
 		if(!is_file($uri)) {
@@ -49,7 +49,7 @@ if(!is_file($uri) || $force) {
 		$pdo = db_connect(HOST, USER, PASSWORD, DATABASE);
 		gb_render_record($id, $logged_in ? $current_user->ID : null, $result);
 		if($back) {
-			header('Location: chant.php?id='.$id);
+			header('Location: '.u('chant/'.$id));
 			exit;
 		}
 	}

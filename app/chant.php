@@ -40,13 +40,13 @@ if($c['duplicateof'] > 0) {
 	}
 	if($target != $id) {
 		header('HTTP/1.1 301 Moved Permanently');
-		header('Location: chant.php?id='.$target);
+		header('Location: '.u('chant/'.$target));
 		header('Connection: close');
 		exit;
 	}
 } elseif($c['duplicateof']) {
 	header('HTTP/1.1 301 Moved Permanently');
-	header('Location: ./scores.php');
+	header('Location: '.u('scores'));
 	header('Connection: close');
 	exit;
 }
@@ -112,7 +112,7 @@ if($score['transcribed'] && !$score['copyrighted']) {
 	$gv = $job['gregorio_version'] ?? null;
 	$current = gregorio_current_version();
 	// The version and the time of the rendering in the URL make the browser fetch the image again after a rendering
-	$score['img'] = 'chant_img.php?id='.$id.($gv ? '&v='.urlencode($gv) : '').($job && $job['finished'] ? '&r='.intval($job['finished']) : '');
+	$score['img'] = u('chant/'.$id.'/image', array('v' => $gv ?: null, 'r' => $job && $job['finished'] ? intval($job['finished']) : null));
 	$score['status_html'] = gb_render_status_html($id, $logged_in);
 	$score['gregorio_version'] = $gv;
 	$score['render_again'] = $logged_in && !GB_READONLY && $current > '' && $gv != $current ? $current : null;
@@ -173,7 +173,7 @@ foreach($c_p as $s) {
 		$images = array();
 		for($i = 0; $i < max(1, $s[3]); $i++) {
 			$images[] = array(
-				'src' => 'sources/'.$s[0].'/'.((int)$s[2]+$i).'.png',
+				'src' => u('sources/'.$s[0].'/'.((int)$s[2]+$i).'.png'),
 				'href' => is_array($urls) ? $urls[0].$urls[1][(int)$s[2]+$i].$urls[2] : null,
 			);
 		}
@@ -200,10 +200,10 @@ if(!$c['copyrighted']) {
 	$downloads = array('gabc' => array(), 'formats' => array('pdf','svg','eps','png'), 'first_verse' => array());
 	if(count($gabcs) > 1) {
 		for($i = 0; $i < count($gabcs); $i++) {
-			$downloads['gabc'][] = array('label' => 'Element '.($i+1), 'url' => 'download.php?id='.$c['id'].'&format=gabc&elem='.($i+1));
+			$downloads['gabc'][] = array('label' => 'Element '.($i+1), 'url' => u('chant/'.$c['id'].'/gabc', array('elem' => $i+1)));
 		}
 	} elseif($gabcs) {
-		$downloads['gabc'][] = array('label' => 'GABC', 'url' => 'download.php?id='.$c['id'].'&format=gabc');
+		$downloads['gabc'][] = array('label' => 'GABC', 'url' => u('chant/'.$c['id'].'/gabc'));
 	}
 	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
@@ -243,7 +243,7 @@ if(!$c['copyrighted']) {
 $history = array();
 foreach(db_all('SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC', [intval($c['id'])]) as $m) {
 	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => user_display_name($m['user_id']),
-		'url' => 'history.php?changeset='.intval($m['time']).'|'.$id.'|'.intval($m['user_id']));
+		'url' => u('chant/'.$id.'/history/'.intval($m['time']).'/'.intval($m['user_id'])));
 }
 
 include('include/header.php');

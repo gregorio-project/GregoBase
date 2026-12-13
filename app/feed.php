@@ -1,8 +1,8 @@
 <?php
-$dir = htmlspecialchars('http'.(empty($_SERVER['HTTPS'])?'':'s').'://'.$_SERVER['HTTP_HOST'].substr($_SERVER['SCRIPT_NAME'],0,-8), ENT_QUOTES | ENT_XML1, 'UTF-8');
-
+// The <id> of the feed and of its entries keep the former addresses: feed readers know the entries by them
 include('include/db.php');
 require_once('include/functions.php');
+$dir = htmlspecialchars(gb_base_url(), ENT_QUOTES | ENT_XML1, 'UTF-8');
 header('Content-Type:application/atom+xml; charset=UTF-8');
 echo '<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -10,8 +10,8 @@ echo '<?xml version="1.0" encoding="utf-8"?>
 <id>'.$dir.'scores.php</id>
 <title>GregoBase</title>
 <subtitle>A database of gregorian scores</subtitle>
-<link href="'.$dir.'scores.php" />
-<link href="'.$dir.'feed.php" rel="self" />
+<link href="'.$dir.'scores" />
+<link href="'.$dir.'feed" rel="self" />
 ';
 
 $start = array_key_exists('start-index', $_GET)?intval($_GET['start-index']):0;
@@ -29,7 +29,7 @@ echo '<updated>'.date(DATE_ATOM,$m['time']).'</updated>
 ';
 echo '<entry>
 	<title type="html">'.h(chant_from_id($m['chant_id'])[1] ?? '').'</title>
-	<link href="'.$dir.'chant.php?id='.$m['chant_id'].'" />
+	<link href="'.$dir.'chant/'.$m['chant_id'].'" />
 	<summary>'.htmlspecialchars($m['comment'] ?? '').'</summary>
 	<updated>'.date(DATE_ATOM,$m['time']).'</updated>
 	<author>
@@ -46,7 +46,7 @@ while($m = $req1->fetch()) {
 	if($t) {
 		echo '<entry>
 	<title type="html">'.h($t[1]).'</title>
-	<link href="'.$dir.'chant.php?id='.$m['chant_id'].'" />
+	<link href="'.$dir.'chant/'.$m['chant_id'].'" />
 	<summary>'.htmlspecialchars($m['comment'] ?? '').'</summary>
 	<updated>'.date(DATE_ATOM,$m['time']).'</updated>
 	<author>

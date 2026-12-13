@@ -41,7 +41,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 		if($start > $np) $start = 0;
 		$n = [];
 		for($i = 0; $i < $np; $i += $ipp) {
-			$n[$i] = ($i == $start) ? '' : '<a href="source.php?id='.$s.'&images=1&index='.($i/$ipp).'">';
+			$n[$i] = ($i == $start) ? '' : '<a href="'.h(u('source/'.$s, array('images' => 1, 'index' => $i/$ipp))).'">';
 			$n[$i] .= $sources[$s]['pages'][$i].'-'.$sources[$s]['pages'][min($i+$ipp-1, $np-1)];
 			$n[$i] .= ($i == $start) ? '' : '</a>';
 		}
@@ -59,21 +59,21 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 					if($t) {
 						echo '<li class="usage-marker '.h($t[0]).'">';
 						if($t[2]) {
-							echo '<a href="chant.php?id='.$c[0].'">'.format_incipit($t[1])."</a>";
+							echo '<a href=\"'.u('chant/'.$c[0]).'\">'.format_incipit($t[1])."</a>";
 						} else {
-							echo '<span class="todo">'.format_incipit($t[1]).'</span>'.(GB_READONLY ? '' : ' (<a href="chant_edit.php?id='.$c[0].'">TODO</a>)');
+							echo '<span class="todo">'.format_incipit($t[1]).'</span>'.(GB_READONLY ? '' : ' (<a href=\"'.u('chant/'.$c[0].'/edit').'\">TODO</a>)');
 						}
 						echo "</li>\n";
 					}
 				}
 			}
-			if(!GB_READONLY) echo '<li class="add-chant"><a href="chant_edit.php?source='.$s.'&amp;page='.urlencode($p).'">Add chant</a></li>'."\n";
+			if(!GB_READONLY) echo '<li class="add-chant"><a href="'.h(u('chant/new', array('source' => $s, 'page' => $p))).'">Add chant</a></li>'."\n";
 			echo "</ul>\n";
 			echo "</td>\n";
 			if(is_dir('./sources/'.$s)) {
 				echo '<td>';
 				if(is_array($urls)) echo '<a target="_new" href="'.$urls[0].$urls[1][$i].$urls[2].'">';
-				echo '<img src="sources/'.$s.'/'.$i.'.png" />';
+				echo '<img src="'.u('sources/'.$s.'/'.$i.'.png').'" alt="" />';
 				if(is_array($urls)) echo '</a>';
 				echo '</td>';
 			}
@@ -83,7 +83,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 	}
 } else {
 	if(is_array($sources[$s]['pages'] ?? null)) {
-		echo '<p><a href="source.php?id='.$s.'&images=1">Show source images</a></p>'."\n";
+		echo '<p><a href="'.h(u('source/'.$s, array('images' => 1))).'">Show source images</a></p>'."\n";
 	}
 	echo "<table>\n<tr>".($s == "none"?"":"<th>Page</th>")."<th>Incipit</th></tr>";
 	if(is_array($sources[$s]['pages'] ?? null)) {
@@ -98,7 +98,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 					if($t) {
 						echo '<li class="usage-marker '.h($t[0]).'">';
 						if($t[2]) {
-							echo '<a href="chant.php?id='.$c[0].'">'.format_incipit($t[1])."</a>";
+							echo '<a href=\"'.u('chant/'.$c[0]).'\">'.format_incipit($t[1])."</a>";
 						} else {
 							echo '<span class="todo">'.format_incipit($t[1]).'</span>';
 						}
@@ -122,7 +122,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 		natcasesort($l);
 		foreach($l as $ll) {
 			$ll = explode('=-=',$ll);
-			echo '<li class="usage-marker '.h($ll[1]).'"><a href="chant.php?id='.intval($ll[2]).'">'.format_incipit($ll[0])."</a></li>\n";
+			echo '<li class="usage-marker '.h($ll[1]).'"><a href=\"'.u('chant/'.intval($ll[2])).'\">'.format_incipit($ll[0])."</a></li>\n";
 		}
 		echo "</ul></td></tr>\n";
 	}

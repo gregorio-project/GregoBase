@@ -17,7 +17,7 @@ while($b = $req1->fetch()) {
 		if($l[0] == 'score') {
 			if(is_int($l[1])) {
 				$t = chant_from_id($l[1]);
-				$e = array($t[0],'<a href="chant.php?id='.$l[1].'">'.format_incipit($t[1]).'</a> <span class="version">('.h($t[3]).')</span>');
+				$e = array($t[0],'<a href=\"'.u('chant/'.$l[1]).'\">'.format_incipit($t[1]).'</a> <span class="version">('.h($t[3]).')</span>');
 				if(array_key_exists("annotation_prefix",$l[2])) {
 					$e[1] = $l[2]["annotation_prefix"].' '.$e[1];
 				}

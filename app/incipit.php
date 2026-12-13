@@ -15,7 +15,7 @@ include('include/header.php');
 
 echo "<h2>".h($title)."</h2>\n";
 
-print_mode_filter($mode, array('letter' => $l));
+print_mode_filter($mode, array());
 
 $params = array();
 if($l) {
@@ -39,7 +39,7 @@ foreach($chants as $c) {
 	echo '<li class="usage-marker '.h($c['office-part']).'">';
 
 	if($c['gabc'] > '') {
-		echo '<a href="chant.php?id='.$c['id'].'">'.$incipit."</a>";
+		echo '<a href=\"'.u('chant/'.$c['id']).'\">'.$incipit."</a>";
 	} else {
 		echo '<span class="todo">'.$incipit.'</span>';
 	}

@@ -8,7 +8,7 @@ if(!$page) {
 	http_response_code(404);
 	$title = 'Page not found';
 	include('include/header.php');
-	echo "<h2>$title</h2>\n<p><a href=\"./\">Home</a></p>\n";
+	echo "<h2>$title</h2>\n<p><a href=\"".u()."\">Home</a></p>\n";
 	include('include/footer.php');
 	exit;
 }

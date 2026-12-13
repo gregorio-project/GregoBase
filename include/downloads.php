@@ -27,5 +27,5 @@ function gb_human_size($bytes) {
 function gb_download_link($path, $label) {
 	$f = gb_download_file($path);
 	if(!$f) return '';
-	return '<a href="downloads/'.h($f['path']).'">'.h($label).'</a> <small>('.gb_human_size($f['size']).')</small>';
+	return '<a href="'.gb_base_path().'downloads/'.h($f['path']).'">'.h($label).'</a> <small>('.gb_human_size($f['size']).')</small>';
 }

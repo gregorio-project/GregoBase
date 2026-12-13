@@ -40,7 +40,7 @@ if($f == 'gabc') {
 	if($elem === null && count($gabcs) > 1) download_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with &elem=1 to '.count($gabcs));
 	$options = gb_parse_gabc_options($_GET['options'] ?? '');
 	if($options === false) download_error(400, 'Unknown option');
-	$gabc = gb_gabc_file($c, gb_chant_sources($id), $sources, $elem, $firstverse, $options, gb_base_url().'chant.php?id='.$id);
+	$gabc = gb_gabc_file($c, gb_chant_sources($id), $sources, $elem, $firstverse, $options, gb_base_url().'chant/'.$id);
 	if($gabc === null) download_error(404, 'No GABC');
 	if($elem !== null && count($gabcs) > 1) $suffix = '.'.$elem.$suffix;
 	header('Content-Type: text/plain; charset=UTF-8');
@@ -48,7 +48,7 @@ if($f == 'gabc') {
 	header('Access-Control-Allow-Origin: *');
 	echo $gabc;
 } elseif(isset($formats[$f])) {
-	$file = __DIR__.'/scores/'.$f.'/'.$id.$suffix.'.'.$f;
+	$file = dirname(__DIR__).'/scores/'.$f.'/'.$id.$suffix.'.'.$f;
 	if(!is_file($file)) download_error(404, 'Not rendered yet: open the chant page first');
 	header('Content-Type: '.$formats[$f]);
 	header('Content-Disposition: attachment; filename="'.$filename.$suffix.'.'.$f.'"');

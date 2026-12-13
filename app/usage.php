@@ -22,7 +22,7 @@ echo "<h2>".h($title)."</h2>\n";
 require_once('include/downloads.php');
 $zip = gb_download_link('gabc/usage-'.$id.'.zip', 'Download all the GABC files of this usage');
 if($zip) echo '<p>'.$zip."</p>\n";
-print_mode_filter($mode, array('id' => $id));
+print_mode_filter($mode, array());
 
 $params = array($id);
 $where = mode_where_clause($mode, $params);
@@ -40,7 +40,7 @@ foreach($chants as $c) {
 	echo '<li>';
 
 	if($c['gabc'] > '') {
-		echo '<a href="chant.php?id='.$c['id'].'">'.$incipit."</a>";
+		echo '<a href=\"'.u('chant/'.$c['id']).'\">'.$incipit."</a>";
 	} else {
 		echo '<span class="todo">'.$incipit.'</span>';
 	}
