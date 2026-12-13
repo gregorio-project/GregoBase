@@ -30,6 +30,13 @@ if($m) {
 	echo "<h4>".date("M d, Y",$m['time'])." (".user_display_name($m['user_id']).")</h4>\n";
 	echo "<p>".h($m['comment'])."</p>\n";
 }
+// A list of tags as JSON, sorted like chant_edit.php does. Older changesets stored it as an object
+// (natcasesort kept the keys), so both sides of the diff are rewritten the same way.
+function tags_text($tags) {
+	$tags = array_values(array_map('strval', $tags));
+	sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
+	return json_encode($tags, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+}
 $sql2 = 'SELECT * FROM '.db('changes').' WHERE changeset = "'.$mysqli->real_escape_string($_GET['changeset']).'" ORDER BY field';
 $req2 = $mysqli->query($sql2) or sql_error($sql2);
 while($f = $req2->fetch_assoc()) {
@@ -53,8 +60,9 @@ while($f = $req2->fetch_assoc()) {
 			$tt = $req1->fetch_assoc();
 			$tags[] = $tt['tag'];
 		}
-		natcasesort($tags);
-		$to_text = json_encode($tags);
+		$to_text = tags_text($tags);
+		$from_tags = json_decode($from_text, true);
+		if(is_array($from_tags)) $from_text = tags_text($from_tags);
 	} else {
 		$to_text = $c[$f['field']] ?? '';
 	}
