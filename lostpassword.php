@@ -26,7 +26,7 @@ if($key !== '') {
 		} elseif(gb_token_use('reset', $key)) {
 			$u['password_hash'] = gb_set_password((int)$u['id'], $password);
 			// All the reset links of the account are now useless
-			$mysqli->query('DELETE FROM '.db('tokens').' WHERE purpose = \'reset\' AND user_id = '.(int)$u['id']);
+			db_exec('DELETE FROM '.db('tokens').' WHERE purpose = \'reset\' AND user_id = ?', [(int)$u['id']]);
 			gb_login_user($u, false);
 			gb_redirect('account.php?reset=1');
 		} else {

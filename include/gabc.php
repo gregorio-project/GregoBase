@@ -189,10 +189,5 @@ function gb_ascii_words($s, $sep = '_') {
 
 // Rows of chant_sources of a chant (source, page, sequence, extent)
 function gb_chant_sources($id) {
-	global $mysqli;
-	$rows = array();
-	$sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.intval($id).' ORDER BY source, sequence';
-	$req = $mysqli->query($sql) or sql_error($sql);
-	while($s = $req->fetch_assoc()) $rows[] = $s;
-	return $rows;
+	return db_all('SELECT * FROM '.db('chant_sources').' WHERE chant_id = ? ORDER BY source, sequence', [intval($id)]);
 }

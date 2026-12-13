@@ -7,9 +7,9 @@ echo "<h2>$title</h2>\n";
 
 $sql1 = 'SELECT * FROM '.db('chants').' WHERE `gabc` LIKE "[%" ORDER BY incipit ASC';
 
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
+$req1 = db_query($sql1);
 echo "<ul class=\"incipit\">\n";
-while($c = $req1->fetch_assoc()) {
+while($c = $req1->fetch()) {
 	$incipit = $c['incipit']?format_incipit($c['incipit']):"===";
 	echo '<li class="usage-marker '.h($c['office-part']).'">';
 	if($c['gabc'] > '') {

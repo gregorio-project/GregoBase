@@ -13,18 +13,14 @@ require_once('include/readonly.php');
 // accents and trailing spaces), so "Sanctus" and "sánctus " give one tag, with its stored name.
 // A chant can't have the same tag twice (primary key of chant_tags).
 function tag_ids($names) {
-	global $mysqli;
 	$ids = array();
 	foreach($names as $t) {
 		$t = trim((string)$t);
 		if($t === '') continue;
-		$sql = 'SELECT * FROM '.db('tags').' WHERE tag = "'.$mysqli->real_escape_string($t).'"';
-		$req = $mysqli->query($sql) or sql_error($sql);
-		$tt = $req->fetch_assoc();
+		$tt = db_row('SELECT * FROM '.db('tags').' WHERE tag = ?', [$t]);
 		if(!$tt) {
-			$sql = 'INSERT into '.db('tags').' (`tag`) VALUES ("'.$mysqli->real_escape_string($t).'")';
-			$mysqli->query($sql) or sql_error($sql);
-			$tt = array('id' => $mysqli->insert_id, 'tag' => $t);
+			db_exec('INSERT into '.db('tags').' (`tag`) VALUES (?)', [$t]);
+			$tt = array('id' => db_insert_id(), 'tag' => $t);
 		}
 		$ids[intval($tt['id'])] = $tt['tag'];
 	}
@@ -36,9 +32,9 @@ if(array_key_exists("id", $_GET)||array_key_exists("id", $mypost)) {
 } else {
 	$id = '0';
 }
-$sql = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
-$req = $mysqli->query($sql) or sql_error($sql);
-$c = $req->fetch_assoc();
+$sql = 'SELECT * FROM '.db('chants').' WHERE id = ?';
+$req = db_query($sql, [intval($id)]);
+$c = $req->fetch();
 if(!$c && $id != '0') {
 	die('Wrong id');
 }
@@ -46,21 +42,21 @@ if(!$c) { // new score: empty fields
 	$c = array_fill_keys(array('id','cantusid','version','incipit','initial','office-part','mode','mode_var','transcriber','commentary','headers','gabc','gabc_verses','tex_verses','remarks','copyrighted','duplicateof'), null);
 }
 $c_s = array();
-$sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.$id;
-$req = $mysqli->query($sql) or sql_error($sql);
-while ($s = $req->fetch_assoc()) {
+$sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = ?';
+$req = db_query($sql, [intval($id)]);
+while ($s = $req->fetch()) {
 	$c_s[] = $s;
 }
 if($id == 0 && array_key_exists('source', $_GET) && array_key_exists('page', $_GET)) {
 	$c_s[] = ['source' => intval($_GET['source']), 'page' => (string)$_GET['page'], 'sequence' => 0, 'extent' => 1];
 }
 $tags = array();
-$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = '.$id;
-$req = $mysqli->query($sql) or sql_error($sql);
-while ($t = $req->fetch_assoc()) {
-	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.intval($t['tag_id']);
-	$req1 = $mysqli->query($sql1) or sql_error($sql1);
-	$tt = $req1->fetch_assoc();
+$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = ?';
+$req = db_query($sql, [intval($id)]);
+while ($t = $req->fetch()) {
+	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = ?';
+	$req1 = db_query($sql1, [intval($t['tag_id'])]);
+	$tt = $req1->fetch();
 	$tags[] = $tt['tag'];
 }
 sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
@@ -121,28 +117,28 @@ if(GB_READONLY) {
 	$mypost['tex_verses'] = str_replace("\r","",$mypost['tex_verses'] ?? '');
 	$mypost = validate_chant_fields($mypost);
 
-	$sql = 'INSERT into '.db('chants').' (`incipit`) VALUES ("'.$mysqli->real_escape_string($mypost['incipit'] ?? '').'")';
-	$mysqli->query($sql) or sql_error($sql);
-	$id = $mysqli->insert_id;
+	$sql = 'INSERT into '.db('chants').' (`incipit`) VALUES (?)';
+	db_exec($sql, [(string)($mypost['incipit'] ?? '')]);
+	$id = db_insert_id();
 	$mypost['id'] = $id;
 	foreach(array('cantusid','version','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks') as $k) {
 		if(($mypost[$k] ?? '') > '' && $mypost[$k] != "(c4)") {
-			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = "'.$mysqli->real_escape_string($mypost[$k]).'" WHERE `id` = '.$id;
-			$mysqli->query($sql) or sql_error($sql);
+			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = ? WHERE `id` = ?';
+			db_exec($sql, [(string)($mypost[$k]), intval($id)]);
 		}
 	}
 	foreach(array_keys(tag_ids($mypost['tags'] ?? array())) as $tid) {
-		$sql = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
-		$mysqli->query($sql) or sql_error($sql);
+		$sql = 'INSERT into '.db('chant_tags').' VALUES (?,?)';
+		db_exec($sql, [intval($id), intval($tid)]);
 	}
 	foreach($s_p as $s) {
-		$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$id.','.intval($s['source']).',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.max(1,intval($s['extent'])).')';
-		$mysqli->query($sql) or sql_error($sql);
+		$sql = 'INSERT into '.db('chant_sources').' VALUES (?,?,?,?,?)';
+		db_exec($sql, [intval($id), intval($s['source']), (string)($s['page']), intval($s['sequence']), max(1,intval($s['extent']))]);
 	}
 	$t = time();
 	$uid = intval($current_user->ID);
-	$sql = 'INSERT into '.db('changesets').' VALUES ('.$uid.','.$id.','.$t.', "Added to the database")';
-	$mysqli->query($sql) or sql_error($sql);
+	$sql = 'INSERT into '.db('changesets').' VALUES (?,?,?, "Added to the database")';
+	db_exec($sql, [intval($uid), intval($id), intval($t)]);
 	header('Location: chant.php?id='.$id);
 } elseif(array_key_exists('comment',$mypost)) {
 	$chgset = array_map('intval', explode('|',(string)($mypost['changeset'] ?? '')) + array(0, 0, 0));
@@ -150,11 +146,11 @@ if(GB_READONLY) {
 	if($chgset[1] != $id || $chgset[2] != intval($current_user->ID)) {
 		die('Wrong changeset');
 	}
-	$sql = 'UPDATE '.db('changesets').' SET `comment` = "'.$mysqli->real_escape_string($mypost['comment']).'"  WHERE `user_id` = '.intval($chgset[2]).' AND `chant_id` = '.intval($chgset[1]).' AND `time` = '.intval($chgset[0]);
-	$mysqli->query($sql) or sql_error($sql);
+	$sql = 'UPDATE '.db('changesets').' SET `comment` = ?  WHERE `user_id` = ? AND `chant_id` = ? AND `time` = ?';
+	db_exec($sql, [(string)($mypost['comment']), intval($chgset[2]), intval($chgset[1]), intval($chgset[0])]);
 	foreach($mypost['fix'] ?? array() as $fix) {
-		$sql = 'UPDATE '.db('pleasefix').' SET `fixed` = 1, `fixed_by` = '.intval($chgset[2]).', `fixed_time` = '.intval($chgset[0]).'  WHERE `id` = '.intval($fix).' AND `chant_id` = '.$id;
-		$mysqli->query($sql) or sql_error($sql);
+		$sql = 'UPDATE '.db('pleasefix').' SET `fixed` = 1, `fixed_by` = ?, `fixed_time` = ?  WHERE `id` = ? AND `chant_id` = ?';
+		db_exec($sql, [intval($chgset[2]), intval($chgset[0]), intval($fix), intval($id)]);
 	}
 	header('Location: chant.php?id='.$id);
 } elseif(count($mypost) > 0) {
@@ -204,46 +200,46 @@ if(GB_READONLY) {
 		$t = time();
 		$uid = intval($current_user->ID);
 		$chgset = $t.'|'.$id.'|'.$uid;
-		$sql = 'INSERT into '.db('changesets').' VALUES ('.$uid.','.$id.','.$t.', NULL)';
-		$mysqli->query($sql) or sql_error($sql);
+		$sql = 'INSERT into '.db('changesets').' VALUES (?,?,?, NULL)';
+		db_exec($sql, [intval($uid), intval($id), intval($t)]);
 		$mod = False;
 		foreach($old as $k => $v) {
-			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","'.$k.'","'.$mysqli->real_escape_string($v ?? '').'")';
-			$mysqli->query($sql) or sql_error($sql);
-			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = "'.$mysqli->real_escape_string($new[$k]).'" WHERE `id` = '.$id;
-			$mysqli->query($sql) or sql_error($sql);
+			$sql = 'INSERT into '.db('changes').' VALUES (?,?,?)';
+			db_exec($sql, [(string)$chgset, (string)$k, (string)($v ?? '')]);
+			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = ? WHERE `id` = ?';
+			db_exec($sql, [(string)($new[$k]), intval($id)]);
 			if(in_array($k, array('office-part','mode','mode_var','commentary','initial','gabc','gabc_verses','tex_verses'))) {
 				$mod = True;
 			}
 		}
 		if($new_tags != $tags) {
-			$sql = 'DELETE FROM  '.db('chant_tags').' WHERE `chant_id` = '.$id;
-			$mysqli->query($sql) or sql_error($sql);
+			$sql = 'DELETE FROM  '.db('chant_tags').' WHERE `chant_id` = ?';
+			db_exec($sql, [intval($id)]);
 			foreach(array_keys($new_tag_ids) as $tid) {
-				$sql = 'INSERT into '.db('chant_tags').' VALUES ('.$id.','.$tid.')';
-				$mysqli->query($sql) or sql_error($sql);
+				$sql = 'INSERT into '.db('chant_tags').' VALUES (?,?)';
+				db_exec($sql, [intval($id), intval($tid)]);
 			}
-			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","tags","'.$mysqli->real_escape_string(json_encode($tags, JSON_UNESCAPED_SLASHES)).'")';
-			$mysqli->query($sql) or sql_error($sql);
+			$sql = 'INSERT into '.db('changes').' VALUES (?,"tags",?)';
+			db_exec($sql, [(string)$chgset, (string)(json_encode($tags, JSON_UNESCAPED_SLASHES))]);
 		}
 		if($c_s != $s_p) {
-			$sql = 'DELETE FROM  '.db('chant_sources').' WHERE `chant_id` = '.$id;
-			$mysqli->query($sql) or sql_error($sql);
+			$sql = 'DELETE FROM  '.db('chant_sources').' WHERE `chant_id` = ?';
+			db_exec($sql, [intval($id)]);
 			foreach($s_p as $s) {
-				$sql = 'INSERT into '.db('chant_sources').' VALUES ('.$id.','.intval($s['source']).',"'.$mysqli->real_escape_string($s['page']).'",'.intval($s['sequence']).','.intval($s['extent']).')';
-				$mysqli->query($sql) or sql_error($sql);
+				$sql = 'INSERT into '.db('chant_sources').' VALUES (?,?,?,?,?)';
+				db_exec($sql, [intval($id), intval($s['source']), (string)($s['page']), intval($s['sequence']), intval($s['extent'])]);
 			}
-			$sql = 'INSERT into '.db('changes').' VALUES ("'.$chgset.'","sources","'.$mysqli->real_escape_string(json_encode($c_s, JSON_UNESCAPED_SLASHES)).'")';
-			$mysqli->query($sql) or sql_error($sql);
+			$sql = 'INSERT into '.db('changes').' VALUES (?,"sources",?)';
+			db_exec($sql, [(string)$chgset, (string)(json_encode($c_s, JSON_UNESCAPED_SLASHES))]);
 		}
 		echo '<form action="chant_edit.php?id='.$id.'" method="post">'.csrf_field('edit-'.$id).'<input type="hidden" name="changeset" value="'.h($chgset).'" />';
 		echo "<h4>Please describe your changes</h4>\n".'<input name="comment" style="width:640px" />'."<br />\n";
-		$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = '.$id.' AND fixed = 0';
-		$req = $mysqli->query($sql) or sql_error($sql);
-		if($req->num_rows > 0) {
+		$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = ? AND fixed = 0';
+		$req = db_query($sql, [intval($id)]);
+		if($req->rowCount() > 0) {
 			echo "<h4>Does it fix one of these problems?</h4>\n";
 			$count = 0;
-			while ($fix = $req->fetch_assoc()) {
+			while ($fix = $req->fetch()) {
 				if($count > 0) echo "<hr />";
 				echo '<p><input type="checkbox" name="fix[]" value="'.intval($fix['id']).'"> '.nl2br(htmlspecialchars($fix['pleasefix']))."</p>\n";
 				$count++;

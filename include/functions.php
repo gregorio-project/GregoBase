@@ -173,21 +173,16 @@ function print_mode_filter($current, $params) { // dropdown used in incipit.php,
 	echo '</form>';
 }
 
-function mode_where_clause($mode) { // additional SQL clause to filter by mode
-
-	global $mysqli;
-
+// Additional SQL clause to filter by mode; its parameters are added to $params
+function mode_where_clause($mode, &$params) {
 	if($mode === '' || $mode === null) {
 		return '';
 	}
-
 	if($mode === 'none') {
 		return ' AND (`mode` IS NULL OR `mode` = "")';
 	}
-
-	return ' AND `mode` = "'
-		.$mysqli->real_escape_string($mode)
-		.'"';
+	$params[] = (string)$mode;
+	return ' AND `mode` = ?';
 }
 
 ?>

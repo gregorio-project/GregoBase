@@ -17,9 +17,7 @@ HEADER1;
 if(isset($custom_header)) {
 	echo $custom_header;
 }
-$sql = 'SELECT * FROM '.db('pleasefix').' WHERE fixed = 0';
-$req = $mysqli->query($sql) or sql_error($sql);
-if($req->num_rows > 0) {
+if(db_value('SELECT 1 FROM '.db('pleasefix').' WHERE fixed = 0 LIMIT 1')) {
 	$pleasefix = '<li class="page_item'.(basename($_SERVER['REQUEST_URI']) == "pleasefix.php" ? ' current_page_item' : '').'"><a href="pleasefix.php" style="color:red;">Please fix</a></li>';
 } else {
 	$pleasefix = '';

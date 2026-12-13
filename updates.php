@@ -16,10 +16,12 @@ if(array_key_exists("user", $_GET)) {
 $title = 'Updates in the last '.$l.' days'.($u?' by '.user_display_name($u):'');
 include('include/header.php');
 echo "<h2>$title</h2>\n";
-$sql1 = 'SELECT * FROM '.db('changesets').' WHERE `time` > '.(time() - ($l*24*60*60)).($u?' AND user_id = '.$u:'').' ORDER BY `time` DESC';
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
+$params = array(time() - intval($l*24*60*60));
+if($u) $params[] = intval($u);
+$sql1 = 'SELECT * FROM '.db('changesets').' WHERE `time` > ?'.($u ? ' AND user_id = ?' : '').' ORDER BY `time` DESC';
+$req1 = db_query($sql1, $params);
 $mod = array();
-while($m = $req1->fetch_assoc()) {
+while($m = $req1->fetch()) {
 	$d = date("Y-m-d",$m['time']);
 	if(!array_key_exists($d,$mod)) $mod[$d] = array();
 	$mod[$d][] = $m;

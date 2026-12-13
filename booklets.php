@@ -7,9 +7,9 @@ echo "<h2>$title</h2>\n";
 
 $sql1 = 'SELECT * FROM '.db('booklets').' ORDER BY filename';
 
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
+$req1 = db_query($sql1);
 echo "<ul class=\"incipit\">\n";
-while($b = $req1->fetch_assoc()) {
+while($b = $req1->fetch()) {
 	echo '<li>'.$b['title']; //<tt>'.$b['id'].'</tt> 
 	echo ' <span class="version">('.$b['filename'].")</span><ul>";
 	$c = json_decode($b['content'],true);

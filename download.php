@@ -24,9 +24,9 @@ $firstverse = ($_GET['1verse'] ?? '') == '1';
 $suffix = $firstverse ? '.1verse' : '';
 $sep = ($_GET['sep'] ?? '_') === '-' ? '-' : '_';
 
-$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-$c = $req1->fetch_assoc();
+$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = ?';
+$req1 = db_query($sql1, [intval($id)]);
+$c = $req1->fetch();
 if(!$c) download_error(404, 'Wrong id');
 if($c['copyrighted']) download_error(403, 'This tune is still under copyright.');
 

@@ -24,19 +24,9 @@ $zip = gb_download_link('gabc/usage-'.$id.'.zip', 'Download all the GABC files o
 if($zip) echo '<p>'.$zip."</p>\n";
 print_mode_filter($mode, array('id' => $id));
 
-$sql1 = 'SELECT * FROM '.db('chants')
-	.' WHERE `duplicateof` IS NULL'
-	.' AND `office-part` = "'.$id.'"'
-	.mode_where_clause($mode)
-	.' ORDER BY incipit ASC';
-
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-
-$chants = array();
-
-while($c = $req1->fetch_assoc()) {
-	$chants[] = $c;
-}
+$params = array($id);
+$where = mode_where_clause($mode, $params);
+$chants = db_all('SELECT * FROM '.db('chants').' WHERE `duplicateof` IS NULL AND `office-part` = ?'.$where.' ORDER BY incipit ASC', $params);
 
 if(count($chants)) {
 	usort($chants, "custom_cmp");

@@ -11,9 +11,9 @@ if(array_key_exists("id", $_GET)) {
 } else {
 	die('No id');
 }
-$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = '.$id;
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-$c = $req1->fetch_assoc();
+$sql1 = 'SELECT * FROM '.db('chants').' WHERE id = ?';
+$req1 = db_query($sql1, [intval($id)]);
+$c = $req1->fetch();
 if(!$c) {
 	die('Wrong id');
 }
@@ -28,9 +28,9 @@ if($c['duplicateof'] > 0) {
 	while($next > 0 && !isset($seen[$next]) && count($seen) < 20) {
 		$seen[$next] = true;
 		$target = $next;
-		$sql2 = 'SELECT duplicateof FROM '.db('chants').' WHERE id = '.$next;
-		$req2 = $mysqli->query($sql2) or sql_error($sql2);
-		$d = $req2->fetch_assoc();
+		$sql2 = 'SELECT duplicateof FROM '.db('chants').' WHERE id = ?';
+		$req2 = db_query($sql2, [intval($next)]);
+		$d = $req2->fetch();
 		$next = $d ? intval($d['duplicateof']) : 0;
 	}
 	if($next > 0 && isset($seen[$next])) {
@@ -68,20 +68,19 @@ HEADER;
 include('include/header.php');
 
 if(!GB_READONLY && $logged_in && isset($_POST['proofread']) && $_POST['proofread'] == 'Me' && csrf_check($_POST, 'proofread-'.$id)) {
-	$req = $mysqli->query('SELECT 1 FROM '.db('proofreading').' WHERE chant_id = '.$id.' AND user_id = '.intval($current_user->ID));
-	if($req && $req->num_rows == 0) {
-		$mysqli->query('INSERT into '.db('proofreading').' VALUES ('.$id.','.intval($current_user->ID).','.time().')') or sql_error('');
+	if(!db_value('SELECT 1 FROM '.db('proofreading').' WHERE chant_id = ? AND user_id = ?', [intval($id), intval($current_user->ID)])) {
+		db_exec('INSERT into '.db('proofreading').' VALUES (?, ?, ?)', [intval($id), intval($current_user->ID), time()]);
 	}
 }
 
 if(!GB_READONLY && $logged_in && isset($_POST['pleasefix']) && $_POST['pleasefix'] > '' && csrf_check($_POST, 'pleasefix-'.$id)) {
-	$mysqli->query('INSERT into '.db('pleasefix').' (chant_id,pleasefix,time,'.($logged_in ? 'user_id' : 'ip').') VALUES ('.$id.',"'.$mysqli->real_escape_string($_POST['pleasefix']).'",'.time().',"'.($logged_in ? intval($current_user->ID) : $mysqli->real_escape_string($_SERVER['REMOTE_ADDR'])).'")') or sql_error('');
+	db_exec('INSERT into '.db('pleasefix').' (chant_id,pleasefix,time,user_id) VALUES (?, ?, ?, ?)', [intval($id), (string)$_POST['pleasefix'], time(), intval($current_user->ID)]);
 }
 
 $c_p = array();
-$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = '.$id.' ORDER BY source';
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-while ($s = $req1->fetch_assoc()) {
+$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = ? ORDER BY source';
+$req1 = db_query($sql1, [intval($id)]);
+while ($s = $req1->fetch()) {
 	$c_s = array($s['source'], $s['page']);
 	if(is_dir('./sources/'.$s['source'])) {
 		if(is_array($sources[$s['source']]['pages'])) {
@@ -145,10 +144,10 @@ if($c['copyrighted']) {
 echo '<br />&nbsp;</div>'."\n";
 echo '<div id="info">
 ';
-$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = '.$id.' AND fixed = 0';
-$req = $mysqli->query($sql) or sql_error($sql);
+$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = ? AND fixed = 0';
+$req = db_query($sql, [intval($id)]);
 echo '<h3>'.($c['incipit'] ? format_incipit($c['incipit']) : $title);
-if($req->num_rows > 0) {
+if($req->rowCount() > 0) {
 	echo '<span id="push2"> <a href="#"><img src="warning.png" alt="Warning!" /></a></span>';
 }
 if($logged_in && !GB_READONLY) {
@@ -156,10 +155,10 @@ if($logged_in && !GB_READONLY) {
 }
 echo '</h3>
 ';
-if($req->num_rows > 0) {
+if($req->rowCount() > 0) {
 	echo '<div id="popup2">';
 	$count = 0;
-	while($fix = $req->fetch_assoc()) {
+	while($fix = $req->fetch()) {
 		if($count > 0) echo "<hr />";
 		echo '<p><img src="warning.png" alt="Warning!" /> '.nl2br(htmlspecialchars($fix['pleasefix']))."</p>\n";
 		$count++;
@@ -173,12 +172,12 @@ if($c['version'] > '') echo '<h4>Version</h4><ul><li>'.h($c['version'])."</li></
 if($c['office-part'] > '') echo '<h4>Usage</h4><ul><li><span class="usage '.h($c['office-part']).'">'.h($txt['usage'][$c['office-part']] ?? $c['office-part'])."</span></li></ul>\n";
 
 $tags = array();
-$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = '.$id;
-$req = $mysqli->query($sql) or sql_error($sql);
-while ($t = $req->fetch_assoc()) {
-	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = '.intval($t['tag_id']);
-	$req1 = $mysqli->query($sql1) or sql_error($sql1);
-	$tt = $req1->fetch_assoc();
+$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = ?';
+$req = db_query($sql, [intval($id)]);
+while ($t = $req->fetch()) {
+	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = ?';
+	$req1 = db_query($sql1, [intval($t['tag_id'])]);
+	$tt = $req1->fetch();
 	$tags[$tt['id']] = $tt['tag'];
 }
 natcasesort($tags);
@@ -201,9 +200,9 @@ if(count($c_p) > 0) {
 			echo '<li><a href="#source_'.$cnt.'">'.$source_label."</a></li>\n";
 			$sources_img .= '<p><a name="source_'.$cnt.'">'.$source_label."</a> &nbsp;";
 			$chants = array();
-			$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE `source` = '.intval($s[0]).' ORDER BY sequence ASC';
-			$req1 = $mysqli->query($sql1) or sql_error($sql1);
-			while($co = $req1->fetch_assoc()) {
+			$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE `source` = ? ORDER BY sequence ASC';
+			$req1 = db_query($sql1, [intval($s[0])]);
+			while($co = $req1->fetch()) {
 				$chants[$co['page']][] = array(intval($co['chant_id']),intval($co['sequence']),intval($co['extent']));
 			}
 			$prev = false;
@@ -256,11 +255,11 @@ if(count($c_p) > 0) {
 	echo "</ul>\n";
 }
 
-$sql1 = 'SELECT * FROM '.db('proofreading').' WHERE chant_id = '.$c['id'].' ORDER BY time DESC';
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
+$sql1 = 'SELECT * FROM '.db('proofreading').' WHERE chant_id = ? ORDER BY time DESC';
+$req1 = db_query($sql1, [intval($c['id'])]);
 $proof = array();
 $proof_done = False;
-while ($r = $req1->fetch_assoc()) {
+while ($r = $req1->fetch()) {
 	$proof[] = $r;
 	if($logged_in && $r['user_id'] == $current_user->ID) $proof_done = True;
 }
@@ -351,18 +350,18 @@ if(!$c['copyrighted']) {
 if($c['remarks'] > '') {
 	echo "<h4>Remarks</h4>\n<p class=\"remarks\">".safe_remarks($c['remarks'])."</p>\n";
 }
-$sql1 = 'SELECT * FROM '.db('changesets').' WHERE chant_id = '.$c['id'].' ORDER BY time DESC';
-$req1 = $mysqli->query($sql1) or sql_error($sql1);
-if($req1->num_rows > 0 || $c['transcriber'] > '') {
+$sql1 = 'SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC';
+$req1 = db_query($sql1, [intval($c['id'])]);
+if($req1->rowCount() > 0 || $c['transcriber'] > '') {
 	echo "<h4>History</h4>\n<ul>\n";
 }
-while ($m = $req1->fetch_assoc()) {
+while ($m = $req1->fetch()) {
 	echo "<li>".date("M d, Y",$m['time']).": ".htmlspecialchars($m['comment'] ?? '')." (".user_display_name($m['user_id']).') <a href="history.php?changeset='.intval($m['time']).'|'.$id.'|'.intval($m['user_id'])."\">?</a></li>\n";
 }
 if($c['transcriber'] > '') {
 	echo "<li>Original transcriber: ".h($c['transcriber'])."</li>\n";
 }
-if($req1->num_rows > 0 || $c['transcriber'] > '') {
+if($req1->rowCount() > 0 || $c['transcriber'] > '') {
 	echo "</ul>\n";
 }
 echo "<hr />\n";
