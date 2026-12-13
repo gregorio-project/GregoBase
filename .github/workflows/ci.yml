@@ -38,6 +38,24 @@ jobs:
       - name: shellcheck
         run: shellcheck -x deploy/*.sh
 
+  tests:
+    name: PHPUnit and PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, intl
+          coverage: none
+          tools: composer
+      - name: composer install
+        run: composer install --no-interaction --no-progress
+      - name: PHPUnit
+        run: vendor/bin/phpunit
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
   database:
     name: SQL files import into MariaDB
     runs-on: ubuntu-latest
