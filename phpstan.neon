@@ -6,8 +6,10 @@ parameters:
     paths:
         - .
     excludePaths:
-        - vendor (?)
+      analyse:
         - include/vendor
+      analyseAndScan:
+        - vendor (?)
         - wordpress-retired (?)
         - scores (?)
         - temp (?)
