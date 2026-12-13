@@ -12,7 +12,7 @@ echo "<ul class=\"incipit\">\n";
 while($c = $req1->fetch()) {
 	$incipit = $c['incipit']?format_incipit($c['incipit']):'░░'.$c['id'].'░░';
 	echo '<li class="usage-marker '.h($c['office-part']).'">';
-	echo '<a href=\"'.u('chant/'.$c['id']).'\">'.$incipit."</a>";
+	echo '<a href="'.u('chant/'.$c['id']).'">'.$incipit."</a>";
 	echo ' <span class="version">('.h($c['version']).")</span></li>\n";
 }
 echo "</ul>\n";

@@ -13,7 +13,7 @@ while($c = $req1->fetch()) {
 	$incipit = $c['incipit']?format_incipit($c['incipit']):"===";
 	echo '<li class="usage-marker '.h($c['office-part']).'">';
 	if($c['gabc'] > '') {
-		echo '<a href=\"'.u('chant/'.$c['id']).'\">'.$incipit."</a>";
+		echo '<a href="'.u('chant/'.$c['id']).'">'.$incipit."</a>";
 	} else {
 		echo '<span class="todo">'.$incipit.'</span>';
 	}

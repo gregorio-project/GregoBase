@@ -18,7 +18,7 @@ if(PHP_SAPI !== 'cli') exit(1);
 $opts = getopt('', array('root', 'wp-db:', 'wp-prefix:', 'all-accounts', 'quiet'));
 $root = dirname(__DIR__);
 require($root.'/include/config.php');
-require($root.'/include/database.php');
+require(__DIR__.'/connect.php');
 // Errors stop the script (exceptions), unlike on the site's pages
 $db = isset($opts['root']) ? db_connect('localhost', 'root', '', DATABASE) : db_connect(HOST, USER, PASSWORD, DATABASE);
 $quiet = isset($opts['quiet']);

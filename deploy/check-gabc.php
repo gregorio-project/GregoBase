@@ -28,7 +28,7 @@ require_once($root.'/include/render_queue.php');
 // Version of gregorio installed: the scores already checked with it are skipped
 $out = array();
 exec('gregorio --version 2>&1', $out);
-$version = preg_match('/gregorio (\d\S*)/i', implode("\n", $out), $m) ? $m[1] : null;
+$version = preg_match('/gregorio (\d+(?:\.\d+)*)/i', implode("\n", $out), $m) ? $m[1] : null;
 if(!$version) {
 	fwrite(STDERR, "gregorio not found\n");
 	exit(1);
