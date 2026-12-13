@@ -111,4 +111,15 @@ final class GabcTest extends TestCase
 		$this->assertSame('salve-regina-caeli', gb_chant_filename(self::chant(array('office-part' => '', 'incipit' => 'Salve, Regína cæli', 'version' => '')), '-'));
 		$this->assertSame('chant_42', gb_chant_filename(self::chant(array('office-part' => '', 'incipit' => '', 'version' => ''))));
 	}
+
+	public function testMgabcKind() {
+		$std = '\\grechangedim{linepunctummorashift}{-0.02 cm}{scalable}'."\r\n".'\\gresetclivisalignment{never}';
+		$k = function($list) { return gb_mgabc_kind(array('gabc' => json_encode($list))); };
+		$this->assertNull(gb_mgabc_kind(array('gabc' => json_encode('(c4) A(f)'))));
+		$this->assertSame('standard', $k(array(array('tex', $std, new stdClass()), array('gabc', '(c4) A(f)', new stdClass()))));
+		$this->assertSame('settings', $k(array(array('tex', $std.'\\gresetlastline{justified}'), array('gabc', '(c4) A(f)'))));
+		$this->assertSame('parts', $k(array(array('gabc', '(c4) A(f)'), array('gabc', '(c4) B(g)'))));
+		$this->assertSame('parts', $k(array(array('tex', $std), array('gabc', '(c4) A(f)'), array('tex', $std), array('gabc', '(c4) B(g)'))));
+		$this->assertSame('text', $k(array(array('tex', $std), array('gabc', '(c4) A(f)'), array('tex', '{\\it Repetitur} Crux'))));
+	}
 }
