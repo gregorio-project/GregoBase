@@ -59,10 +59,17 @@ function gb_render_claim() {
 	return null;
 }
 
+// Lines of a log as text for the database: valid UTF-8 (gregorio quotes single bytes of the characters it
+// doesn't recognize), at most 20,000 bytes
+function gb_render_log_text($lines) {
+	$log = mb_scrub(implode("\n", $lines), 'UTF-8');
+	if(strlen($log) > 20000) $log = mb_strcut($log, 0, 20000, 'UTF-8')."\n[...]";
+	return $log;
+}
+
 // Result of a rendering (gb_render_chant). A request made during the rendering puts it back in the queue.
 function gb_render_store($id, $result) {
-	$log = implode("\n", $result['log']);
-	if(strlen($log) > 20000) $log = substr($log, 0, 20000)."\n[...]";
+	$log = gb_render_log_text($result['log']);
 	db_exec('UPDATE '.db('renderings').' SET status = IF(again, \'queued\', ?), again = 0, finished = ?, log = ? WHERE chant_id = ?',
 		[$result['ok'] ? (empty($result['gregorio_errors']) ? 'done' : 'warning') : 'error', time(), $log, intval($id)]);
 	// A rendering is also a check by gregorio (see gb_check_store)
@@ -79,8 +86,7 @@ function gb_render_store($id, $result) {
 
 // Verdict of gregorio on a chant (gb_check_chant, or a rendering)
 function gb_check_store($id, $check) {
-	$log = implode("\n", $check['log']);
-	if(strlen($log) > 20000) $log = substr($log, 0, 20000)."\n[...]";
+	$log = gb_render_log_text($check['log']);
 	db_exec('INSERT INTO '.db('renderings').' (chant_id, status, checked, checked_version, check_errors, check_log) VALUES (?, \'done\', ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE checked = VALUES(checked), checked_version = VALUES(checked_version),
 			check_errors = VALUES(check_errors), check_log = VALUES(check_log)',

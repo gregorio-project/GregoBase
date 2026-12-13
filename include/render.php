@@ -74,7 +74,8 @@ function gb_check_chant($c) {
 		$GB_RENDER['dir'] = null;
 	}
 	// No TeX here: the log only has the messages of gregorio (and failures such as a missing .gtex)
-	return array('gregorio_version' => $GB_RENDER['gregorio_version'], 'errors' => $GB_RENDER['gregorio_errors'], 'log' => $GB_RENDER['log']);
+	return array('gregorio_version' => $GB_RENDER['gregorio_version'], 'errors' => $GB_RENDER['gregorio_errors'],
+		'log' => array_values(array_diff($GB_RENDER['log'], array('gregorio:'))));
 }
 
 // The private directory of the rendering in progress
