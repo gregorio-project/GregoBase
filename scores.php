@@ -1,84 +1,37 @@
 <?php
+// List of the chants by incipit, usage, tag and source, with the latest updates
 include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
 $title = 'Home';
-include('include/header.php');
 
-echo "<h2>Chants</h2>\n";
-echo "<h4>by incipit</h4>\n";
-$sql1 = 'SELECT DISTINCT UPPER(SUBSTRING(incipit,1,1)) AS letters FROM '.db('chants')." WHERE UPPER(incipit) REGEXP '^[A-ZÆŒ]' ORDER BY letters ASC";
-$req1 = db_query($sql1);
-echo "<div><ul class=\"alphabet\">\n";
-echo "<li><a href=\"incipit.php?letter=\">no incipit</a></li>\n";
-while($s = $req1->fetch()) {
-	echo "<li><a href=\"incipit.php?letter=".urlencode($s['letters'])."\">".h($s['letters'])."</a></li>\n";
-}
-echo "</ul></div>\n<div style=\"clear:both;\"></div>\n";
+$letters = db_column('SELECT DISTINCT UPPER(SUBSTRING(incipit,1,1)) AS letters FROM '.db('chants')." WHERE UPPER(incipit) REGEXP '^[A-ZÆŒ]' ORDER BY letters ASC");
 
-echo "<h4>by usage</h4>\n";
-$sql1 = 'SELECT * FROM '.db('chants').' WHERE `office-part` != "" GROUP BY `office-part` ORDER BY `office-part`';
-$req1 = db_query($sql1);
-echo "<div><ul>\n";
-while($s = $req1->fetch()) {
-	echo '<li class="usage '.h($s['office-part']).'"><a href="usage.php?id='.urlencode($s['office-part']).'">'.h($txt['usage'][$s['office-part']] ?? $s['office-part'])."</a></li>\n";
-}
-echo "</ul></div>\n";
-
-$sql1 = 'SELECT * FROM '.db('tags').' t WHERE EXISTS (SELECT * FROM '.db('chant_tags').' ts WHERE t.id = ts.tag_id) ORDER BY tag';
-$req1 = db_query($sql1);
-if($req1->rowCount() > 0) {
-	echo "<h4>by tag</h4>\n<div><ul>\n";
-	while($t = $req1->fetch()) {
-		echo "<li><a href=\"tag.php?id=".intval($t['id'])."\">".h($t['tag'])."</a></li>\n";
-	}
-	echo "</ul></div>\n<div style=\"clear:both;\"></div>\n";
+$usages = array();
+foreach(db_column('SELECT DISTINCT `office-part` FROM '.db('chants').' WHERE `office-part` != "" ORDER BY `office-part`') as $u) {
+	$usages[$u] = $txt['usage'][$u] ?? $u;
 }
 
+$tags = db_all('SELECT * FROM '.db('tags').' t WHERE EXISTS (SELECT * FROM '.db('chant_tags').' ts WHERE t.id = ts.tag_id) ORDER BY tag');
 
-echo "<h4>by source</h4>\n";
-$sql1 = 'SELECT * FROM '.db('chant_sources').' GROUP BY source';
-$req1 = db_query($sql1);
-echo "<div><ul>\n";
-$used_sources = array();
-while($s = $req1->fetch()) {
-	$used_sources[] = $s['source'];
-}
+$used_sources = db_column('SELECT DISTINCT source FROM '.db('chant_sources'));
+$source_list = array();
 foreach($sources as $id => $s) {
 	if(in_array($id, $used_sources) || $s['pages']) {
-		echo "<li><a href=\"source.php?id=".$id."\">".($s['period']?$s['period']:$s['year'])." - ".$s['editor']." - ".$s['title']."</a>";
-		if($s['description'] > '') echo "<br />\n<i>".$s['description']."</i>";
-		echo "</li>\n";
+		$source_list[$id] = $s;
 	}
 }
-$sql1 = 'SELECT * FROM '.db('chants').' c WHERE NOT EXISTS (SELECT * FROM '.db('chant_sources').' cs WHERE c.id = cs.chant_id)';
-$req1 = db_query($sql1);
-if($req1->rowCount() > 0) {
-	echo "<li><a href=\"source.php?id=none\">No source</a></li>\n";
-}
-echo "</ul></div>\n";
-echo '<div id="updates"><h4><a href="updates.php">Latest updates</a></h4>'."\n";
-$sql1 = 'SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT 10';
-$req1 = db_query($sql1);
-$mod = array();
+$no_source = (bool)db_value('SELECT 1 FROM '.db('chants').' c WHERE NOT EXISTS (SELECT * FROM '.db('chant_sources').' cs WHERE c.id = cs.chant_id) LIMIT 1');
 
-while($m = $req1->fetch()) {
-	$d = date("Y-m-d",$m['time']);
-	if(!array_key_exists($d,$mod)) $mod[$d] = array();
-	$mod[$d][] = $m;
-}
-foreach($mod as $d => $ml) {
-	echo $d;
-	echo "<ul>\n";
-	foreach($ml as $m) {
-		$t = chant_from_id($m['chant_id']);
-		if($t) {
-			echo '<li><a href="chant.php?id='.$m['chant_id'].'">'.format_incipit($t[1])."</a><br />\n";
-			echo "<i>".htmlspecialchars($m['comment'] ?? '')."</i></li>\n";
-		}
+// The 10 latest changes, by day
+$updates = array();
+foreach(db_all('SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT 10') as $m) {
+	$t = chant_from_id($m['chant_id']);
+	if($t) {
+		$updates[date("Y-m-d",$m['time'])][] = array('id' => $m['chant_id'], 'incipit' => $t[1], 'comment' => $m['comment'] ?? '');
 	}
-	echo "</ul><br />\n";
 }
-echo "</div>";
+
+include('include/header.php');
+template('scores', compact('letters', 'usages', 'tags', 'source_list', 'no_source', 'updates'));
 include('include/footer.php');
-?>

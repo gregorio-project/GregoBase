@@ -15,7 +15,7 @@ if(array_key_exists("user", $_GET)) {
 
 $title = 'Updates in the last '.$l.' days'.($u?' by '.user_display_name($u):'');
 include('include/header.php');
-echo "<h2>$title</h2>\n";
+echo "<h2>".h($title)."</h2>\n";
 $params = array(time() - intval($l*24*60*60));
 if($u) $params[] = intval($u);
 $sql1 = 'SELECT * FROM '.db('changesets').' WHERE `time` > ?'.($u ? ' AND user_id = ?' : '').' ORDER BY `time` DESC';

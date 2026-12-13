@@ -1,3 +1,37 @@
+/* Libre Baskerville (SIL Open Font License, fonts/OFL.txt), served by GregoBase itself */
+@font-face {
+	font-family: 'Libre Baskerville';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url(fonts/LibreBaskerville-latin-ext.woff2) format('woff2');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: 'Libre Baskerville';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url(fonts/LibreBaskerville-latin.woff2) format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: 'Libre Baskerville';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url(fonts/LibreBaskerville-Italic-latin-ext.woff2) format('woff2');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: 'Libre Baskerville';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url(fonts/LibreBaskerville-Italic-latin.woff2) format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 html, body {
 	margin: 0px;
 	background: #fff;
@@ -6,8 +40,6 @@ html, body {
 	background-position: top;
 	color: #000;
 	font-family: 'Libre Baskerville', Georgia, serif;
-	height:100%;
-	max-height:100%;
 	font-size: 11pt;
 }
 
@@ -75,84 +107,148 @@ code {
 	background: #eee;
 }
 
+/* =Layout
+ * Small screens (phones, tablets): everything follows in one column and the whole page scrolls.
+ * From 1024 px: the former fixed layout, a header of 150 px and #content below it, which scrolls by
+ * itself; on the chant pages, #score and #info are two columns that scroll separately.
+-------------------------------------------------------------- */
 #header {
-	position: absolute;
-	top: 0px;
-	width: 1024px;
-	height: 150px;
-	left: 0;
-	right: 0;
-	margin-left: auto;
-	margin-right: auto;
+	position: relative;
+	max-width: 1024px;
+	margin: 0 auto;
 }
 #title {
 	padding: 0.2em 12px;
 }
+#title h1 {
+	margin: 0.4em 0;
+}
 #description {
 	padding: 0em 15px;
-    color:#222;
-    font-size:12pt;
-    font-style:italic;
+	color:#222;
+	font-size:12pt;
+	font-style:italic;
 }
 #header_overlay {
-	position: absolute;
-	top: 0px;
-	width: 190px;
-	height: 150px;
-	background-image: url("images/monks.png");
-	background-repeat: no-repeat;
-	background-position: right;
-	left: 50%;
-	margin-left: 322px;
+	display: none;
 }
-
 #content {
-	box-sizing:border-box;
-	-moz-box-sizing:border-box; /* Firefox */
-	-webkit-box-sizing:border-box; /* Safari */
-	position: absolute;
-	top: 150px;
-	bottom: 0px;
-	width: 1024px;
-	overflow: auto;
-	padding-left: 30px;
-	left: 0;
-	right: 0;
-	margin-left: auto;
-	margin-right: auto;
-	border-left: solid 1px #e6e6e6;
+	box-sizing: border-box;
+	max-width: 1024px;
+	margin: 0 auto;
+	padding: 0 12px calc(1em + var(--notices, 0em));
 }
-
-#score {
-	position: absolute;
-	width:475px;
-	top: 0px;
-	left: 15px;
-	bottom: 0px;
-	overflow: auto;
+#score, #info {
+	padding-top: 1em;
 }
-
-#info {
-	position: absolute;
-	top: 0px;
-	left: 490px;
-	right:0px;
-	bottom: 0px;
-	overflow: auto;
-	padding-left: 20px;
+#score img.score, img.source-page {
+	max-width: 100%;
+	height: auto;
 }
-
 #updates {
-	position: absolute;
-	top: 15px;
-	right:15px;
-	width: 240px;
 	border: solid 1px #e6e6e6;
 	padding: 15px;
+	margin-top: 1em;
 }
-
 #updates h4 {
 	margin-top: 0px;
+}
+@media (max-width: 599.98px) {
+	#content ul {
+		padding-left: 1.5em;
+	}
+}
+textarea.gabc {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 450px;
+	field-sizing: content;
+	min-height: 3.5em;
+}
+.chant-edit input:not([type]), .chant-edit select.sources {
+	max-width: 100%;
+}
+
+/* On small screens, the title of the chant comes before its score */
+@media (max-width: 1023.98px) {
+	.chant {
+		display: flex;
+		flex-direction: column;
+	}
+	.chant #info {
+		display: contents;
+	}
+	.chant #info > h3 {
+		order: -1;
+		margin-bottom: 0;
+	}
+}
+
+@media (min-width: 1024px) {
+	html, body {
+		height: 100%;
+		max-height: 100%;
+	}
+	#header {
+		position: absolute;
+		top: 0px;
+		width: 1024px;
+		height: 150px;
+		left: 0;
+		right: 0;
+	}
+	#title h1 {
+		margin: 0.67em 0;
+	}
+	#header_overlay {
+		display: block;
+		position: absolute;
+		top: 0px;
+		width: 190px;
+		height: 150px;
+		background-image: url("images/monks.png");
+		background-repeat: no-repeat;
+		background-position: right;
+		left: 50%;
+		margin-left: 322px;
+	}
+	#content {
+		position: absolute;
+		top: 150px;
+		bottom: var(--notices, 0em);
+		width: 1024px;
+		overflow: auto;
+		padding: 0 0 0 30px;
+		left: 0;
+		right: 0;
+		border-left: solid 1px #e6e6e6;
+	}
+	#score {
+		position: absolute;
+		width:475px;
+		top: 0px;
+		left: 15px;
+		bottom: 0px;
+		overflow: auto;
+		padding-bottom: 1em;
+	}
+	#info {
+		position: absolute;
+		top: 0px;
+		left: 490px;
+		right:0px;
+		bottom: 0px;
+		overflow: auto;
+		padding-top: 0;
+		padding-left: 20px;
+	}
+	#updates {
+		position: absolute;
+		top: 15px;
+		right:15px;
+		width: 240px;
+		margin-top: 0;
+	}
 }
 
 .remarks { 
@@ -293,9 +389,6 @@ del {
 	text-decoration: none;
 	}
 
-textarea.gabc {
-    width: 450px;
-}
 
 .clone1,.clone2 {
     border-bottom: 1px dashed gray;
@@ -306,13 +399,13 @@ textarea.gabc {
 	margin-right: 15px;
 }
 
-.alphabet {
-	list-style:none;
-}
-.alphabet li {
-	float:left;
-	position:relative;
-	margin-right:10px;
+ul.alphabet {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: .3em 10px;
+	padding-left: 40px;
+	margin-bottom: 1em;
 }
 
 a.prevnext {
@@ -320,139 +413,91 @@ a.prevnext {
 }
 
 .sources {
+	display: inline-block;
 	width: 290px;
 }
 
 .sourcesi {
+	display: inline-block;
 	width: 55px;
 }
+.sources-head {
+	margin: 0;
+	font-size: small;
+	color: #666;
+}
 
-/* =Menu
+/* =Menu (templates/layout/header.php)
 -------------------------------------------------------------- */
-
-.skip-link {
-    display:none;
-}
 #access {
-	position: absolute;
-	top: 121px;
-    height:28px;
-    font-size:13px;
-    overflow:visible;
-    z-index:100;
+	font-size: 13px;
+	margin-top: .8em;
+	padding: 0 0 0 1px;
 }
-/*** ESSENTIAL STYLES ***/
-.sf-menu, .sf-menu * {
-	margin:0;
-	padding:0;
-	list-style:none;
+#access .menu {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	line-height: 1.0;
 }
-.sf-menu {
-	line-height:1.0;
+#access .menu a {
+	display: block;
+	border: 1px solid #e6e6e6;
+	padding: 7px 13px;
+	margin: 0 0 -1px -1px;
+	text-decoration: none;
+	background: #fff;
+	color: #666;
 }
-.sf-menu ul {
-	position:absolute;
-	top:-999em;
-	width:10em; /* left offset of submenus need to match (see below) */
+#access .menu a:hover, #access .menu a:focus {
+	background: #fafafa;
+	color: #FF4B33;
 }
-.sf-menu ul li {
-	width:100%;
+#access .menu .current_page_item a {
+	border-bottom-color: #fff;
+	color: #222;
 }
-.sf-menu li:hover {
-	visibility:inherit; /* fixes IE7 'sticky bug' */
+#access .menu .pleasefix a {
+	color: red;
 }
-.sf-menu li {
-	float:left;
-	position:relative;
+@media (min-width: 1024px) {
+	#access {
+		position: absolute;
+		top: 121px;
+		height: 28px;
+		margin: 0;
+		z-index: 100;
+	}
+	#access .menu {
+		flex-wrap: nowrap;
+	}
 }
-.sf-menu a {
-	display:block;
-	position:relative;
-}
-.sf-menu li:hover ul,
-.sf-menu li.sfHover ul {
-	left:0;
-	top:2.5em; /* match top ul list item height */
-	z-index:99;
-}
-ul.sf-menu li:hover li ul,
-ul.sf-menu li.sfHover li ul {
-	top:-999em;
-}
-ul.sf-menu li li:hover ul,
-ul.sf-menu li li.sfHover ul {
-	left:10em; /* match ul width */
-	top:0;
-}
-ul.sf-menu li li:hover li ul,
-ul.sf-menu li li.sfHover li ul {
-	top:-999em;
-}
-ul.sf-menu li li li:hover ul,
-ul.sf-menu li li li.sfHover ul {
-	left:10em; /* match ul width */
-	top:0;
+@media (max-width: 1023.98px) {
+	#access .menu {
+		border-bottom: 1px solid #e6e6e6;
+	}
+	#access .menu .current_page_item a {
+		background: #f4f4f4;
+	}
 }
 
-/*** THEMATIC SKIN ***/
-.sf-menu {
-	float:left;
-	margin-left:1px;
+/* Dialogs (gregobase.js) */
+dialog.popup {
+	border: none;
+	border-radius: 15px;
+	padding: 20px;
+	min-width: min(400px, 80vw);
+	max-width: 90vw;
+	box-shadow: 0 0 20px rgba(0,0,0,.4);
 }
-.sf-menu a {
-  	border-color:#e6e6e6;
-    border-style:solid;
-    border-width:1px;
-	padding:7px 13px;
-	text-decoration:none;
-	margin-left:-1px;
+dialog.popup::backdrop {
+	background: rgba(0,0,0,.7);
 }
-.ie7 .sf-menu a {
-	width:100%;
-}
-.sf-menu .current-menu-item a,
-.sf-menu .current-menu-parent a,
-.sf-menu .current-menu-ancestor a,
-.sf-menu .current-post-ancestor a,
-.sf-menu .current_page_item a,
-.sf-menu .current_page_ancestor a,
-.sf-menu .current_page_parent a {
-    border-bottom-color:#fff;
-}
-.sf-menu a, .sf-menu a:visited  { /* visited pseudo selector so IE6 applies text colour*/
-	color:#666;
-}
-.sf-menu li {
-	background:#fff;
-}
-.sf-menu li li {
-	background:#fff;
-}
-.sf-menu li li li {
-	background:#9AAEDB;
-}
-.sf-menu li:hover, .sf-menu li.sfHover,
-.sf-menu a:focus, .sf-menu a:hover, .sf-menu a:active {
-    background:#fafafa;
-	outline: 0;
-    border-bottom-color:#e6e6e6;
-}
-.sf-menu ul {
-    border-bottom:1px solid #e6e6e6;
-}
-.sf-menu li:hover ul,
-.sf-menu li.sfHover ul {
-	top:127px; /* overriding essential styles */
-}
-.sf-menu ul ul {
-    margin-top:0;
-}
-.sf-menu ul a {
-    background:#fafafa;
-	border-bottom:none;
-}
-.sf-menu ul a:hover {
-    color: #FF4B33;
+.popup-buttons {
+	text-align: right;
+	margin-bottom: 0;
 }
 
 /*** DROPDOWN MENU FOR MODES ***/

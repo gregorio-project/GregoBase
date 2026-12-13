@@ -51,23 +51,7 @@ if($c['duplicateof'] > 0) {
 	exit;
 }
 
-$title = $c['incipit']?h($c['incipit']):'░░'.$c['id'].'░░';
-$custom_header = <<<HEADER
-<script type="text/javascript" src="//ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.min.js"></script>
-<script type="text/javascript" src="jquery.bpopup.min.js"></script>
-<style>
-#popup1, #popup2 { 
-    background-color:#fff;
-    border-radius:15px;
-    color:#000;
-    display:none; 
-    padding:20px;
-    min-width:400px;
-    min-height: 80px;
-}</style>
-HEADER;
-include('include/header.php');
-
+$title = $c['incipit'] ? $c['incipit'] : '░░'.$c['id'].'░░';
 if(!GB_READONLY && $logged_in && isset($_POST['proofread']) && $_POST['proofread'] == 'Me' && csrf_check($_POST, 'proofread-'.$id)) {
 	if(!db_value('SELECT 1 FROM '.db('proofreading').' WHERE chant_id = ? AND user_id = ?', [intval($id), intval($current_user->ID)])) {
 		db_exec('INSERT into '.db('proofreading').' VALUES (?, ?, ?)', [intval($id), intval($current_user->ID), time()]);
@@ -120,221 +104,127 @@ usort($c_p, function($a, $b) {
 	}
 });
 
-echo '<div id="score"><br />';
-if($c['copyrighted']) {
-	echo 'This tune is still under copyright.';
-} elseif($c['gabc'] > '') {
+
+// The score
+$score = array('copyrighted' => (bool)$c['copyrighted'], 'transcribed' => $c['gabc'] > '');
+if($score['transcribed'] && !$score['copyrighted']) {
 	$job = gb_render_job($id);
 	$gv = $job['gregorio_version'] ?? null;
-	# The version and the time of the rendering in the URL make the browser fetch the image again after a rendering
-	echo '<img src="chant_img.php?id='.$id.($gv ? '&amp;v='.urlencode($gv) : '').($job && $job['finished'] ? '&amp;r='.intval($job['finished']) : '').'" alt="" />';
-	echo gb_render_status_html($id, $logged_in);
 	$current = gregorio_current_version();
-	echo '<br /><small style="color:#888;">Rendered with gregorio '.($gv ? htmlspecialchars($gv) : '(unknown version)');
-	if($logged_in && !GB_READONLY && $current > '' && $gv != $current) {
-		echo ' · <a href="chant_img.php?id='.$id.'&amp;force=1&amp;back=1">render again with '.htmlspecialchars($current).'</a>';
-	}
-	echo '</small>';
-} else {
-	echo 'Yet to be transcribed. ';
-	if(GB_READONLY) {
-	} elseif($logged_in) {
-		echo 'Please do it !';
-	} else {
-		echo 'Please log-in or register if you would like to do it.';
-	}
+	// The version and the time of the rendering in the URL make the browser fetch the image again after a rendering
+	$score['img'] = 'chant_img.php?id='.$id.($gv ? '&v='.urlencode($gv) : '').($job && $job['finished'] ? '&r='.intval($job['finished']) : '');
+	$score['status_html'] = gb_render_status_html($id, $logged_in);
+	$score['gregorio_version'] = $gv;
+	$score['render_again'] = $logged_in && !GB_READONLY && $current > '' && $gv != $current ? $current : null;
 }
-echo '<br />&nbsp;</div>'."\n";
-echo '<div id="info">
-';
-$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = ? AND fixed = 0';
-$req = db_query($sql, [intval($id)]);
-echo '<h3>'.($c['incipit'] ? format_incipit($c['incipit']) : $title);
-if($req->rowCount() > 0) {
-	echo '<span id="push2"> <a href="#"><img src="warning.png" alt="Warning!" /></a></span>';
-}
-if($logged_in && !GB_READONLY) {
-	echo ' <span class="edit"><a href="chant_edit.php?id='.$id.'">Edit</a></span>';
-}
-echo '</h3>
-';
-if($req->rowCount() > 0) {
-	echo '<div id="popup2">';
-	$count = 0;
-	while($fix = $req->fetch()) {
-		if($count > 0) echo "<hr />";
-		echo '<p><img src="warning.png" alt="Warning!" /> '.nl2br(htmlspecialchars($fix['pleasefix']))."</p>\n";
-		$count++;
-	}
-	echo '</div>';
-}
-if($c['cantusid'] > '') echo '<h4>Cantus ID</h4><ul><li><a target="_blank" href="http://cantusindex.org/id/'.h(rawurlencode($c['cantusid'])).'">'.h($c['cantusid'])."</a></li></ul>\n";
 
-if($c['version'] > '') echo '<h4>Version</h4><ul><li>'.h($c['version'])."</li></ul>\n";
-
-if($c['office-part'] > '') echo '<h4>Usage</h4><ul><li><span class="usage '.h($c['office-part']).'">'.h($txt['usage'][$c['office-part']] ?? $c['office-part'])."</span></li></ul>\n";
+// Problems reported and not fixed yet
+$fixes = db_column('SELECT pleasefix FROM '.db('pleasefix').' WHERE chant_id = ? AND fixed = 0', [intval($id)]);
 
 $tags = array();
-$sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = ?';
-$req = db_query($sql, [intval($id)]);
-while ($t = $req->fetch()) {
-	$sql1 = 'SELECT * FROM '.db('tags').' WHERE id = ?';
-	$req1 = db_query($sql1, [intval($t['tag_id'])]);
-	$tt = $req1->fetch();
-	$tags[$tt['id']] = $tt['tag'];
+$sql = 'SELECT t.id, t.tag FROM '.db('chant_tags').' ct JOIN '.db('tags').' t ON t.id = ct.tag_id WHERE ct.chant_id = ?';
+foreach(db_all($sql, [intval($id)]) as $t) {
+	$tags[$t['id']] = $t['tag'];
 }
 natcasesort($tags);
 
-if(count($tags) > 0) {
-	echo "<h4>Tags</h4><ul>\n";
-	foreach($tags as $tid => $ttag) echo "<li><a href=\"tag.php?id=".intval($tid)."\">".h($ttag)."</a></li>\n";
-	echo "</ul>\n";
-}
-
-
-$sources_img = "";
-if(count($c_p) > 0) {
-	echo "<h4>Sources</h4>\n<ul>\n";
-	$cnt = 1;
-	foreach($c_p as $s) {
-		$source_label = "<i>".$sources[$s[0]]['title'].", ".$sources[$s[0]]['editor'].", ".($sources[$s[0]]['period']?$sources[$s[0]]['period']:$sources[$s[0]]['year'])."</i>".($s[1]>''?", p. ".h($s[1]):'');
-		$urls = $sources[$s[0]]['urls'];
-		if (count($s) > 2) {
-			echo '<li><a href="#source_'.$cnt.'">'.$source_label."</a></li>\n";
-			$sources_img .= '<p><a name="source_'.$cnt.'">'.$source_label."</a> &nbsp;";
-			$chants = array();
-			$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE `source` = ? ORDER BY sequence ASC';
-			$req1 = db_query($sql1, [intval($s[0])]);
-			while($co = $req1->fetch()) {
-				$chants[$co['page']][] = array(intval($co['chant_id']),intval($co['sequence']),intval($co['extent']));
-			}
-			$prev = false;
-			if(array_search([$id,$s[4],$s[3]], $chants[$s[1]]) > 0) {
-				$prev = $chants[$s[1]][array_search([$id,$s[4],$s[3]], $chants[$s[1]])-1];
-			} elseif(is_array($sources[$s[0]]['pages'])) {
-				$j = $s[2];
-				while($j > 0) {
-					$j--;
-					if(array_key_exists($sources[$s[0]]['pages'][$j], $chants) && count($chants[$sources[$s[0]]['pages'][$j]]) > 0) {
-						$prev = end($chants[$sources[$s[0]]['pages'][$j]]);
-						break;
-					}
-				}
-			} else {
-				uksort($chants, 'strnatcmp');
-				// TODO
-			}
-			if($prev) $sources_img .= ' <a class="prevnext" href="chant.php?id='.$prev[0].'" title="Previous chant in this source" >◀</a>';
-			$next = false;
-			if(count($chants[$s[1]]) > 1 && array_search([$id,$s[4],$s[3]], $chants[$s[1]]) < count($chants[$s[1]])-1) {
-				$next = $chants[$s[1]][array_search([$id,$s[4],$s[3]], $chants[$s[1]])+1];
-			} elseif(is_array($sources[$s[0]]['pages'])) {
-				$j = $s[2];
-				while($j < count($sources[$s[0]]['pages']) - 1) {
-					$j++;
-					if(array_key_exists($sources[$s[0]]['pages'][$j], $chants) && count($chants[$sources[$s[0]]['pages'][$j]]) > 0) {
-						$next = $chants[$sources[$s[0]]['pages'][$j]][0];
-						break;
-					}
-				}
-			} else {
-				uksort($chants, 'strnatcmp');
-				// TODO
-			}
-			if($next) $sources_img .= ' <a class="prevnext" href="chant.php?id='.$next[0].'" title="Next chant in this source" >▶</a>';
-			$sources_img .= "<br />\n";
-			for($i = 0; $i < max(1, $s[3]); $i++) {
-				if(is_array($urls)) $sources_img .= '<a target="_new" href="'.$urls[0].$urls[1][(int)$s[2]+$i].$urls[2].'">';
-				$sources_img .= '<img src="sources/'.$s[0].'/'.((int)$s[2]+$i).'.png" alt="" />';
-				if(is_array($urls)) $sources_img .= '</a>';
-				$sources_img .= '<br />'."\n";
-			}
-			$sources_img .= "</p>\n<hr />\n";
-		} else {
-			echo "<li>".$source_label."</li>\n";
+// Sources: the list, and the images of the pages with the previous and next chants of each source
+$source_list = array();
+$source_pages = array();
+$cnt = 1;
+foreach($c_p as $s) {
+	$src = $sources[$s[0]];
+	$source_label = "<i>".$src['title'].", ".$src['editor'].", ".($src['period']?$src['period']:$src['year'])."</i>".($s[1]>''?", p. ".h($s[1]):'');
+	$urls = $src['urls'];
+	if (count($s) > 2) {
+		$source_list[] = array('label_html' => $source_label, 'anchor' => 'source_'.$cnt);
+		$chants = array();
+		$sql1 = 'SELECT * FROM '.db('chant_sources').' WHERE `source` = ? ORDER BY sequence ASC';
+		foreach(db_all($sql1, [intval($s[0])]) as $co) {
+			$chants[$co['page']][] = array(intval($co['chant_id']),intval($co['sequence']),intval($co['extent']));
 		}
-		$cnt += 1;
+		$here = array_search([$id,$s[4],$s[3]], $chants[$s[1]]);
+		$prev = false;
+		if($here > 0) {
+			$prev = $chants[$s[1]][$here-1];
+		} elseif(is_array($src['pages'])) {
+			$j = $s[2];
+			while($j > 0) {
+				$j--;
+				if(array_key_exists($src['pages'][$j], $chants) && count($chants[$src['pages'][$j]]) > 0) {
+					$prev = end($chants[$src['pages'][$j]]);
+					break;
+				}
+			}
+		}
+		$next = false;
+		if(count($chants[$s[1]]) > 1 && $here < count($chants[$s[1]])-1) {
+			$next = $chants[$s[1]][$here+1];
+		} elseif(is_array($src['pages'])) {
+			$j = $s[2];
+			while($j < count($src['pages']) - 1) {
+				$j++;
+				if(array_key_exists($src['pages'][$j], $chants) && count($chants[$src['pages'][$j]]) > 0) {
+					$next = $chants[$src['pages'][$j]][0];
+					break;
+				}
+			}
+		}
+		$images = array();
+		for($i = 0; $i < max(1, $s[3]); $i++) {
+			$images[] = array(
+				'src' => 'sources/'.$s[0].'/'.((int)$s[2]+$i).'.png',
+				'href' => is_array($urls) ? $urls[0].$urls[1][(int)$s[2]+$i].$urls[2] : null,
+			);
+		}
+		$source_pages[] = array('label_html' => $source_label, 'anchor' => 'source_'.$cnt,
+			'prev' => $prev ? $prev[0] : null, 'next' => $next ? $next[0] : null, 'images' => $images);
+	} else {
+		$source_list[] = array('label_html' => $source_label, 'anchor' => null);
 	}
-	echo "</ul>\n";
+	$cnt += 1;
 }
 
-$sql1 = 'SELECT * FROM '.db('proofreading').' WHERE chant_id = ? ORDER BY time DESC';
-$req1 = db_query($sql1, [intval($c['id'])]);
+// Proofreading
 $proof = array();
-$proof_done = False;
-while ($r = $req1->fetch()) {
-	$proof[] = $r;
-	if($logged_in && $r['user_id'] == $current_user->ID) $proof_done = True;
+$proof_done = false;
+foreach(db_all('SELECT * FROM '.db('proofreading').' WHERE chant_id = ? ORDER BY time DESC', [intval($c['id'])]) as $r) {
+	$proof[] = array('name' => user_display_name($r['user_id']), 'time' => $r['time']);
+	if($logged_in && $r['user_id'] == $current_user->ID) $proof_done = true;
 }
-if(count($proof) > 0 || $logged_in) {
-	echo "<h4>Proofread by:</h4>\n<ul>\n";
-}
-if($logged_in && !$proof_done && !GB_READONLY) {
-	echo '<li><form action="chant.php?id='.$id.'" method="post">'.csrf_field('proofread-'.$id).'<input type="submit" name="proofread" value="Me" /></form></li>'."\n";
-}
-foreach($proof as $r) {
-	echo "<li>".user_display_name($r['user_id'])." (".date("M d, Y",$r['time']).")</li>\n";
-}
-if(count($proof) > 0 || $logged_in) {
-	echo "</ul>\n";
-}
-if($logged_in && !GB_READONLY) {
-	echo '<p id="push1"><a href="#">Report a problem</a></p>';
-	$report_form = 	'<form action="chant.php?id='.$id.'" method="post">'.csrf_field('pleasefix-'.$id).'<textarea name="pleasefix" class="gabc"></textarea><br /><input type="submit" /></form>';
 
-	echo <<<POPUP1
-<div id="popup1">
-Please describe the problem:<br />
-$report_form
-</div>
-POPUP1;
-}
+// Downloads and external tools
+$downloads = null;
 if(!$c['copyrighted']) {
-	echo "<h4>Download</h4>\n<ul>\n";
-	$content = json_decode($c['gabc'] ?? '');
 	$gabcs = gb_chant_gabcs($c);
-	$view = ' <small>(<a href="%s&amp;view=1" title="Show the GABC in the browser">view</a>)</small>';
+	$downloads = array('gabc' => array(), 'formats' => array('pdf','svg','eps','png'), 'first_verse' => array());
 	if(count($gabcs) > 1) {
-		echo "<li>GABC<ul>";
 		for($i = 0; $i < count($gabcs); $i++) {
-			$u = 'download.php?id='.$c['id'].'&amp;format=gabc&amp;elem='.($i+1);
-			echo '<li><a href="'.$u.'">Element '.($i+1).'</a>'.sprintf($view, $u)."</li>\n";
+			$downloads['gabc'][] = array('label' => 'Element '.($i+1), 'url' => 'download.php?id='.$c['id'].'&format=gabc&elem='.($i+1));
 		}
-		echo "</ul></li>\n";
 	} elseif($gabcs) {
-		$u = 'download.php?id='.$c['id'].'&amp;format=gabc';
-		echo '<li><a href="'.$u.'">GABC</a>'.sprintf($view, $u)."</li>\n";
+		$downloads['gabc'][] = array('label' => 'GABC', 'url' => 'download.php?id='.$c['id'].'&format=gabc');
 	}
-	foreach(array('pdf','svg','eps','png') as $a) {
-		echo '<li><a href="download.php?id='.$c['id'].'&amp;format='.$a.'">'.strtoupper($a).'</a></li>'."\n";
-	}
-	echo "</ul>\n";
-	if($c['gabc_verses'] || $c['tex_verses']){
-		echo "<ul>\n";
+	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
-		$formats = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');
-		foreach($formats as $a) {
-			echo '<li><a href="download.php?id='.$c['id'].'&amp;format='.$a.'&amp;1verse=1">'.strtoupper($a).' (1st verse only)</a></li>'."\n";
-		}
-		echo "</ul>\n";
+		$downloads['first_verse'] = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');
 	}
 
-	echo "<h4>Open with external tool</h4>\n<ul>\n";
 	$gabc = (($c['office-part'] && $txt['usage_s'][$c['office-part']] > '')?'annotation: '.$txt['usage_s'][$c['office-part']]."\n":'');
-	$mode_r = False;
 	$mode = '';
 	if($c['mode'] > '') {
 		if($c['mode'] == 'p') {
-		$mode = "T. pereg.";
+			$mode = "T. pereg.";
 		} elseif(in_array($c['mode'], array('c','d','e'))) {
-		$mode = strtoupper($c['mode']).($c['mode_var']?' '.$c['mode_var']:'');
+			$mode = strtoupper($c['mode']).($c['mode_var']?' '.$c['mode_var']:'');
 		} else {
-		$mode = $c['mode'].($c['mode_var']?' '.$c['mode_var']:'');
+			$mode = $c['mode'].($c['mode_var']?' '.$c['mode_var']:'');
 		}
 	}
 	if($mode) $gabc .= "annotation: $mode\n";
 	$gabc .= "%%\n";
 	$pure_gabc = '';
+	$content = json_decode($c['gabc'] ?? '');
 	if(is_string($content)) {
 		$pure_gabc .= $content."\n";
 	} elseif(is_array($content)) {
@@ -343,71 +233,35 @@ if(!$c['copyrighted']) {
 		}
 	}
 	$gabc .= $pure_gabc;
-	echo '<li><a href="https://editor.sourceandsummit.com/alpha/#'.rawurlencode(($c['commentary']?'text-right: '.$c['commentary']."\n":'').$gabc."\n".$c['gabc_verses']).'" target="_blank">Source &amp; Summit Editor</a></li>
-<li><a href="https://editor.sourceandsummit.com/legacy/#'.rawurlencode(($c['commentary']?'commentary: '.$c['commentary']."\n":'').$gabc."\n".$c['gabc_verses']).'" target="_blank">Illuminare Score editor</a></li>
-<li><a href="https://scrib.io/#q='.rawurlencode($pure_gabc."\n".$c['gabc_verses']).'" target="_blank">Neumz NABC Renderer</a></li>
-';
-
-	echo "</ul>\n";
+	$downloads['tools'] = array(
+		'Source & Summit Editor' => 'https://editor.sourceandsummit.com/alpha/#'.rawurlencode(($c['commentary']?'text-right: '.$c['commentary']."\n":'').$gabc."\n".$c['gabc_verses']),
+		'Illuminare Score editor' => 'https://editor.sourceandsummit.com/legacy/#'.rawurlencode(($c['commentary']?'commentary: '.$c['commentary']."\n":'').$gabc."\n".$c['gabc_verses']),
+		'Neumz NABC Renderer' => 'https://scrib.io/#q='.rawurlencode($pure_gabc."\n".$c['gabc_verses']),
+	);
 }
-if($c['remarks'] > '') {
-	echo "<h4>Remarks</h4>\n<p class=\"remarks\">".safe_remarks($c['remarks'])."</p>\n";
+
+$history = array();
+foreach(db_all('SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC', [intval($c['id'])]) as $m) {
+	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => user_display_name($m['user_id']),
+		'url' => 'history.php?changeset='.intval($m['time']).'|'.$id.'|'.intval($m['user_id']));
 }
-$sql1 = 'SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC';
-$req1 = db_query($sql1, [intval($c['id'])]);
-if($req1->rowCount() > 0 || $c['transcriber'] > '') {
-	echo "<h4>History</h4>\n<ul>\n";
-}
-while ($m = $req1->fetch()) {
-	echo "<li>".date("M d, Y",$m['time']).": ".htmlspecialchars($m['comment'] ?? '')." (".user_display_name($m['user_id']).') <a href="history.php?changeset='.intval($m['time']).'|'.$id.'|'.intval($m['user_id'])."\">?</a></li>\n";
-}
-if($c['transcriber'] > '') {
-	echo "<li>Original transcriber: ".h($c['transcriber'])."</li>\n";
-}
-if($req1->rowCount() > 0 || $c['transcriber'] > '') {
-	echo "</ul>\n";
-}
-echo "<hr />\n";
 
-echo $sources_img;
-
-echo '</div>';
-
-echo <<<SCRIPT
-<script type="text/javascript">
-    // Semicolon (;) to ensure closing of earlier scripting
-    // Encapsulation
-    // $ is assigned to jQuery
-    ;(function($) {
-
-         // DOM Ready
-        $(function() {
-
-            // Binding a click event
-            // From jQuery v.1.7.0 use .on() instead of .bind()
-            $('#push1').bind('click', function(e) {
-
-                // Prevents the default action to be triggered. 
-                e.preventDefault();
-
-                // Triggering bPopup when click event is fired
-                $('#popup1').bPopup();
-
-            });
-            $('#push2').bind('click', function(e) {
-
-                // Prevents the default action to be triggered. 
-                e.preventDefault();
-
-                // Triggering bPopup when click event is fired
-                $('#popup2').bPopup();
-
-            });
-
-        });
-
-    })(jQuery);
-</script>
-SCRIPT;
+include('include/header.php');
+template('chant', array(
+	'c' => $c,
+	'id' => $id,
+	'title' => $title,
+	'logged_in' => $logged_in,
+	'can_edit' => $logged_in && !GB_READONLY,
+	'score' => $score,
+	'fixes' => $fixes,
+	'usage' => $c['office-part'] > '' ? ($txt['usage'][$c['office-part']] ?? $c['office-part']) : '',
+	'tags' => $tags,
+	'source_list' => $source_list,
+	'source_pages' => $source_pages,
+	'proof' => $proof,
+	'can_proofread' => $logged_in && !$proof_done && !GB_READONLY,
+	'downloads' => $downloads,
+	'history' => $history,
+));
 include('include/footer.php');
-?>

@@ -20,9 +20,9 @@ while($n = $req1->fetch()) {
 	}
 }
 
-$title = 'History - '.h($c['incipit'] ?? '');
+$title = 'History - '.($c['incipit'] ?? '');
 include('include/header.php');
-echo "<h2>$title</h2>\n";
+echo "<h2>".h($title)."</h2>\n";
 $sql1 = 'SELECT * FROM '.db('changesets').' WHERE `user_id` = ? AND `chant_id` = ? AND `time` = ?';
 $req1 = db_query($sql1, [intval($chgset[2]), intval($chgset[1]), intval($chgset[0])]);
 $m = $req1->fetch();

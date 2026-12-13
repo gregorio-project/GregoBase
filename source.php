@@ -29,7 +29,7 @@ if(array_key_exists($s, $sources)) {
 }
 include('include/header.php');
 require_once('include/downloads.php');
-echo "<h2>$title</h2>\n";
+echo "<h2>".h($title)."</h2>\n";
 $zip = gb_download_link('gabc/source-'.$s.'.zip', 'Download all the GABC files of this source');
 if($zip) echo '<p>'.$zip."</p>\n";
 if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {

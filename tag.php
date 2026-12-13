@@ -11,11 +11,11 @@ if(array_key_exists("id", $_GET)) {
 
 $t = db_row('SELECT * FROM '.db('tags').' WHERE `id` = ?', [$s]);
 
-$title = 'Tag - '.h($t['tag'] ?? '');
+$title = 'Tag - '.($t['tag'] ?? '');
 
 include('include/header.php');
 
-echo "<h2>$title</h2>\n";
+echo "<h2>".h($title)."</h2>\n";
 
 print_mode_filter($mode, array('id' => $s));
 
