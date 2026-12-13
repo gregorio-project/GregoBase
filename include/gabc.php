@@ -60,6 +60,35 @@ function gb_chant_gabcs($c) {
 	return $gabcs;
 }
 
+// Kind of a chant stored as a list (mgabc), for /feature/mgabc:
+//   'standard': one TeX element with only the usual settings (linepunctummorashift, clivisalignment), then one GABC
+//   'settings': one TeX element with only gregoriotex settings (spaces, last line, custos…), then one GABC
+//   'parts':    several GABC elements, with at most gregoriotex settings between them
+//   'text':     TeX elements with text (rubrics, verses…)
+// null for a chant stored as a GABC string.
+function gb_mgabc_kind($c) {
+	list($type, $elements) = gb_chant_content($c);
+	if($type !== 'list') return null;
+	$standard = array('\\grechangedim{linepunctummorashift}{-0.02 cm}{scalable}', '\\gresetclivisalignment{never}');
+	$kinds = array_column($elements, 0);
+	$only_standard = $only_settings = true;
+	foreach($elements as $e) {
+		if($e[0] != 'tex') continue;
+		foreach(preg_split('/(?=\\\\gre)/', $e[1], -1, PREG_SPLIT_NO_EMPTY) as $cmd) {
+			$cmd = trim($cmd);
+			if($cmd === '') continue;
+			if(!in_array($cmd, $standard, true)) $only_standard = false;
+			if(!preg_match('/^\\\\(grechangedim|gresetclivisalignment|gresetlastline|gresetcustosalteration|grechangestyle|gresetinitiallines|grechangecount|greseteolhyphen|gresetunbreakablesyllablenotes|gresetannotationvalign)\b/', $cmd)) $only_settings = false;
+		}
+	}
+	if(!$only_settings) return 'text';
+	$counts = array_count_values($kinds);
+	if(($counts['gabc'] ?? 0) == 1 && ($counts['tex'] ?? 0) == 1 && $kinds[0] == 'tex') {
+		return $only_standard ? 'standard' : 'settings';
+	}
+	return 'parts';
+}
+
 // The scores with neumes (NABC) have a pipe in their notes; the site renders them with one NABC line
 function gb_has_nabc($gabc) {
 	return strpos($gabc, '|') !== false;
