@@ -5,7 +5,9 @@ Discussions take place on the [GregoBase forum](https://gregobase.discourse.grou
 
 ### December 2026: open data
 
-The whole database can now be downloaded, updated every night: all the GABC files in ZIP archives (by source or by usage, or one source at a time), and a dump in SQL and JSON. A read-only API serves the chants, sources and tags to other programs. See [Open data](downloads.php). The downloaded GABC files now have the same annotations as the scores on the site (usage, mode and differentia).
+The whole database can now be downloaded, updated every night: all the GABC files in ZIP archives (by source, by usage, or one source or usage at a time), and a dump in SQL and JSON. A read-only [API](api/) serves the chants, sources and tags to other programs. See [Open data](downloads.php).
+
+The GABC files are also more complete: their headers have the same annotations as the scores on the site (usage, mode and differentia), the book and page, and `nabc-lines` for the scores with neumes. The verses of the hymns stored in several parts are back in the scores and the downloads, and a "view" link shows a GABC file in the browser.
 
 ### December 2026: a new home for accounts
 
