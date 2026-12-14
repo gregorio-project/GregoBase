@@ -80,7 +80,7 @@ paths:
               - u: v → u (vos → uos)
               - v: consonant u → v at the start of a syllable (uos → vos, nouus → novus), not in qui, sanguis
               - lig: ae → æ, oe → œ inside a syllable (caelum → cælum, saéculum → sǽculum)
-              - nolig: æ → ae, œ → oe (sǽculum → sáeculum)
+              - nolig: æ → ae, œ → oe (sǽculum → saéculum)
               - noaccents: no accents (Dóminus → Dominus)
               - accents3: accents only on the words of three syllables or more (Dóminus, but Deus, Patri)
       responses:

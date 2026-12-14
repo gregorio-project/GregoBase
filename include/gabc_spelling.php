@@ -16,7 +16,7 @@
  *   v         u → v before a vowel at the start of a syllable (uos, uenit, nouus, siluae), not in qui, sanguis, suavis
  *   u         v → u (vos → uos)
  *   lig       ae → æ and oe → œ inside a syllable (cǽlum, cœpit), never across syllables (Mi-cha-el, po-é-ta)
- *   nolig     æ → ae and œ → oe (ǽ → áe)
+ *   nolig     æ → ae and œ → oe (ǽ → aé)
  *   noaccents no accent at all (á é í ó ú ý ǽ œ́ → a e i o u y æ œ)
  *   accents3  accents only on the words of three syllables or more (the usual way of the Solesmes books)
  */
@@ -288,14 +288,14 @@ function gb_spelling_nolig($gabc) {
 			$c = $ch['c'];
 			$b = gb_spelling_base($c);
 			if($b != 'æ' && $b != 'œ') continue;
+			// The accent goes on the e, as the contributors write it (saécula, caélum)
 			$first = $b == 'æ' ? 'a' : 'o';
-			if(gb_spelling_is_accented($c)) $first = $first == 'a' ? 'á' : 'ó';
-			$e = 'e';
+			$e = gb_spelling_is_accented($c) ? 'é' : 'e';
 			if(gb_spelling_is_upper($c)) {
 				$first = mb_strtoupper($first);
 				// PRÆ → PRAE, Præ → Prae
 				$other = gb_spelling_next($chars, $n) ?? gb_spelling_prev($chars, $n);
-				if($other !== null && gb_spelling_is_upper($other)) $e = 'E';
+				if($other !== null && gb_spelling_is_upper($other)) $e = mb_strtoupper($e);
 			}
 			$chars[$n]['c'] = $first.$e;
 		}
@@ -326,7 +326,9 @@ function gb_spelling_word_syllables($chars) {
 		$next = gb_spelling_next($chars, $n);
 		if($pb == 'a' && in_array($b, array('e', 'u'), true) || $pb == 'o' && $b == 'e') continue;
 		if($b == 'u' && $next !== null && gb_spelling_is_vowel($next) && $n > 0 && in_array($pb, array('q', 'g', 's'), true)) continue;
-		if($b == 'i' && $next !== null && gb_spelling_is_vowel($next) && gb_spelling_base($next) != 'i' && ($prev === null || gb_spelling_is_vowel($prev))) continue;
+		// Consonant i (eius, Iesus), but not after qu (quiéscit)
+		if($b == 'i' && $next !== null && gb_spelling_is_vowel($next) && gb_spelling_base($next) != 'i' && ($prev === null || gb_spelling_is_vowel($prev))
+			&& !($pb == 'u' && $n > 1 && in_array(gb_spelling_base($chars[$n-2]['c']), array('q', 'g'), true))) continue;
 		$count[$ch['word']]++;
 	}
 	return $count;
@@ -374,7 +376,7 @@ function gb_spelling_options() {
 		'u' => array('latin' => true, 'group' => 'uv', 'label' => 'U (uos, nouus)', 'apply' => fn($g, $c) => gb_spelling_u($g)),
 		'v' => array('latin' => true, 'group' => 'uv', 'label' => 'V (vos, novus)', 'apply' => fn($g, $c) => gb_spelling_v($g)),
 		'lig' => array('latin' => true, 'group' => 'lig', 'label' => 'Æ Œ (cǽlum, cœpit)', 'apply' => fn($g, $c) => gb_spelling_lig($g)),
-		'nolig' => array('latin' => true, 'group' => 'lig', 'label' => 'AE OE (cáelum, coepit)', 'apply' => fn($g, $c) => gb_spelling_nolig($g)),
+		'nolig' => array('latin' => true, 'group' => 'lig', 'label' => 'AE OE (caélum, coepit)', 'apply' => fn($g, $c) => gb_spelling_nolig($g)),
 		'noaccents' => array('latin' => true, 'group' => 'accents', 'label' => 'No accents', 'apply' => fn($g, $c) => gb_spelling_noaccents($g)),
 		'accents3' => array('latin' => true, 'group' => 'accents', 'label' => 'Accents on words of 3 syllables or more', 'apply' => fn($g, $c) => gb_spelling_accents3($g)),
 	);

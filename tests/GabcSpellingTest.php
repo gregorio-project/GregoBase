@@ -41,14 +41,14 @@ final class GabcSpellingTest extends TestCase
 
 	public function testNoLigatures(): void
 	{
-		$this->assertSame('caelum(f) sáe(f)cu(g)la(h) PRAE(f)sta(g) Prae(f)sta(g) coe(f)pit(g) Ma(f)ríae(g) cáe(g)li(h)', gb_spelling_nolig("cælum(f) sǽ(f)cu(g)la(h) PRÆ(f)sta(g) Præ(f)sta(g) cœ(f)pit(g) Ma(f)rí<sp>ae</sp>(g) c<sp>'ae</sp>(g)li(h)"));
+		$this->assertSame('caelum(f) saé(f)cu(g)la(h) PRAE(f)sta(g) Prae(f)sta(g) coe(f)pit(g) Ma(f)ríae(g) caé(g)li(h)', gb_spelling_nolig("cælum(f) sǽ(f)cu(g)la(h) PRÆ(f)sta(g) Præ(f)sta(g) cœ(f)pit(g) Ma(f)rí<sp>ae</sp>(g) c<sp>'ae</sp>(g)li(h)"));
 	}
 
 	public function testAccents(): void
 	{
 		$this->assertSame("Do(f)mi(g)nus(h) sæ(f)cu(g)la(h) c<sp>ae</sp>(g)li(h)", gb_spelling_noaccents("Dó(f)mi(g)nus(h) sǽ(f)cu(g)la(h) c<sp>'ae</sp>(g)li(h)"));
 		// Several syllables under one note in the psalm verses: Glória has three
-		$this->assertSame('Dó(f)mi(g)nus(h) De(f)us(g) Gló(h)ria(g) Pa(f)tri,(g) e(f)ius(g) Jo(f)ánnes(g) Fí-(f) li(g)o(h)', gb_spelling_accents3('Dó(f)mi(g)nus(h) Dé(f)us(g) Gló(h)ria(g) Pá(f)tri,(g) é(f)ius(g) Jo(f)ánnes(g) Fí-(f) li(g)o(h)'));
+		$this->assertSame('Dó(f)mi(g)nus(h) De(f)us(g) Gló(h)ria(g) Pa(f)tri,(g) e(f)ius(g) Jo(f)ánnes(g) Fí-(f) li(g)o(h) quí(f)es(g)cit(h)', gb_spelling_accents3('Dó(f)mi(g)nus(h) Dé(f)us(g) Gló(h)ria(g) Pá(f)tri,(g) é(f)ius(g) Jo(f)ánnes(g) Fí-(f) li(g)o(h) quí(f)es(g)cit(h)'));
 	}
 
 	public function testOnlyTheText(): void
