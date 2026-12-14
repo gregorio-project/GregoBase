@@ -9,6 +9,8 @@
  */
 
 require_once(__DIR__.'/txt.php');
+require_once(__DIR__.'/gabc_spelling.php');
+require_once(__DIR__.'/language.php');
 
 // Annotation of the usage, above the initial: "Ant.", "R. br."... ('' when the usage has none)
 function gb_usage_annotation($c) {
@@ -138,30 +140,46 @@ function gb_header_value($v) {
 	return trim(preg_replace('/\s*[\r\n]+\s*/', ' ', (string)$v));
 }
 
-// Options of the GABC download (download.php?...&options=a,b, /api/chants/{id}/gabc?options=a,b).
-// Each option has a label and a function that changes the score (the part after %%) and returns it.
-// None is defined yet: options such as I/J or ligatures are to be designed with the users first.
+// Options of the GABC download (download.php?...&options=j,lig, /api/chants/{id}/gabc?options=j,lig).
+// Each option has a label and a function that changes the score (the part after %%) and returns it;
+// two options of the same 'group' can't be chosen together; 'latin' => true: only applied to the chants in Latin
+// (language 'la' only).
+// The spelling options (I/J, U/V, ligatures, accents) are in include/gabc_spelling.php.
 // To add one: $GB_GABC_OPTIONS['name'] = array('label' => '...', 'apply' => function($gabc, $c) { return $gabc; });
-$GB_GABC_OPTIONS = array();
+$GB_GABC_OPTIONS = gb_spelling_options();
 
-// Parse an "options" parameter: returns the list of option names, or false if one is unknown
+/*
+ * Parse an "options" parameter: "a,b", or a list of them (options[]=a&options[]=b, from a form;
+ * empty values are skipped). Returns the option names in the order they are applied,
+ * or false if one is unknown or two are of the same group.
+ */
 function gb_parse_gabc_options($param) {
 	global $GB_GABC_OPTIONS;
 	$names = array();
-	foreach(explode(',', (string)$param) as $n) {
-		$n = trim($n);
-		if($n === '') continue;
-		if(!isset($GB_GABC_OPTIONS[$n])) return false;
-		if(!in_array($n, $names, true)) $names[] = $n;
+	foreach(is_array($param) ? $param : array($param) as $p) {
+		if(!is_string($p)) return false;
+		foreach(explode(',', $p) as $n) {
+			$n = trim($n);
+			if($n === '') continue;
+			if(!isset($GB_GABC_OPTIONS[$n])) return false;
+			$names[$n] = true;
+		}
 	}
-	return $names;
+	$groups = array();
+	foreach(array_keys($names) as $n) {
+		$g = $GB_GABC_OPTIONS[$n]['group'] ?? null;
+		if($g === null) continue;
+		if(isset($groups[$g])) return false;
+		$groups[$g] = true;
+	}
+	return array_values(array_filter(array_keys($GB_GABC_OPTIONS), fn($n) => isset($names[$n])));
 }
 
 /*
  * The GABC file of a chant, or null if there is none.
  *   $elem: number of the GABC element (from 1) of a chant stored as a list; null: the only one
  *   $firstverse: without gabc_verses (the "1st verse only" download)
- *   $options: names of options of $GB_GABC_OPTIONS, applied in this order
+ *   $options: names of options of $GB_GABC_OPTIONS (gb_parse_gabc_options), applied in this order
  * The verses (gabc_verses) follow the last GABC element (issue #20).
  */
 function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = false, $options = array(), $url = null) {
@@ -178,12 +196,22 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 	if($elem == count($gabcs) && !$firstverse && ($c['gabc_verses'] ?? '') > '') {
 		$gabc .= "\n".$c['gabc_verses'];
 	}
+	$skipped = array();
 	foreach($options as $o) {
+		if(!empty($GB_GABC_OPTIONS[$o]['latin']) && !gb_chant_is_latin($c)) {
+			$skipped[] = $o;
+			continue;
+		}
 		$gabc = ($GB_GABC_OPTIONS[$o]['apply'])($gabc, $c);
 	}
 	$out = '';
 	if($url) $out .= '% '.$url."\n";
-	if($options) $out .= '% options: '.implode(', ', $options)."\n";
+	if($options) {
+		$applied = array_diff($options, $skipped);
+		$out .= '% options: '.($applied ? implode(', ', $applied) : 'none');
+		if($skipped) $out .= ' (not applied to a text in '.gb_languages_label(gb_chant_languages($c)).': '.implode(', ', $skipped).')';
+		$out .= "\n";
+	}
 	foreach(gb_gabc_headers($c, $chant_sources, $sources, $gabc) as $hd) {
 		$out .= $hd[0].': '.gb_header_value($hd[1]).";\n";
 	}

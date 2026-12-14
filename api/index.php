@@ -3,7 +3,7 @@
  * Read-only JSON API of GregoBase (phase 2 of the modernisation), described in api/openapi.yaml.
  *
  *   /api/                        this list
- *   /api/chants                  chants (filters: usage, mode, source, tag, since; page, per_page)
+ *   /api/chants                  chants (filters: usage, mode, language, source, tag, since; page, per_page)
  *   /api/chants/{id}             one chant, with its GABC
  *   /api/chants/{id}/gabc        its GABC file (elem, first_verse, options), as download.php
  *   /api/sources, /api/sources/{id}
@@ -136,6 +136,9 @@ case 'chants':
 		if(isset($_GET['mode']) && $_GET['mode'] !== '') {
 			$where[] = 'c.mode = ?'; $params[] = (string)$_GET['mode'];
 		}
+		if(isset($_GET['language']) && $_GET['language'] !== '') {
+			$where[] = 'FIND_IN_SET(?, c.language)'; $params[] = (string)$_GET['language'];
+		}
 		if(isset($_GET['source']) && $_GET['source'] !== '') {
 			$where[] = 'EXISTS (SELECT 1 FROM '.db('chant_sources').' cs WHERE cs.chant_id = c.id AND cs.source = ?)';
 			$params[] = api_int_param('source', 0, 0, PHP_INT_MAX);
@@ -152,7 +155,7 @@ case 'chants':
 		$per_page = api_int_param('per_page', 100, 1, 1000);
 		$page = api_int_param('page', 1, 1, PHP_INT_MAX);
 		$total = (int)api_rows('SELECT COUNT(*) AS n FROM '.db('chants').' c'.$w, $params)[0]['n'];
-		$rows = api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.duplicateof FROM '.db('chants').' c'.$w
+		$rows = api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.language, c.duplicateof FROM '.db('chants').' c'.$w
 			.' ORDER BY c.id LIMIT ? OFFSET ?', array_merge($params, array($per_page, ($page - 1) * $per_page)));
 		$items = array();
 		foreach($rows as $c) {
@@ -178,7 +181,7 @@ case 'chants':
 		$elem = isset($_GET['elem']) ? api_int_param('elem', 1, 0, 1000) : null;
 		if($elem === null && count($gabcs) > 1) api_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with ?elem=1 to '.count($gabcs));
 		$options = gb_parse_gabc_options($_GET['options'] ?? '');
-		if($options === false) api_error(400, 'Unknown option');
+		if($options === false) api_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3)');
 		$g = gb_gabc_file($c, $cs, $sources, $elem, ($_GET['first_verse'] ?? '') === '1', $options, $base.'chant/'.$id);
 		if($g === null) api_error(404, 'No GABC');
 		header('Content-Type: text/plain; charset=UTF-8');

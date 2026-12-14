@@ -205,6 +205,12 @@ if(!$c['copyrighted']) {
 	} elseif($gabcs) {
 		$downloads['gabc'][] = array('label' => 'GABC', 'url' => u('chant/'.$c['id'].'/gabc'));
 	}
+	// Spelling options of the GABC download (include/gabc_spelling.php), by group
+	$downloads['spelling'] = array();
+	$downloads['elements'] = count($gabcs);
+	foreach($GB_GABC_OPTIONS as $name => $o) {
+		if(isset($o['group'])) $downloads['spelling'][$o['group']][$name] = $o['label'];
+	}
 	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
 		$downloads['first_verse'] = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');

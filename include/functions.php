@@ -1,4 +1,5 @@
 <?php
+require_once(__DIR__.'/language.php');
 // HTML-escape a value coming from the database or the request
 function h($s) {
 	return htmlspecialchars((string)($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -23,6 +24,9 @@ function validate_chant_fields($post) {
 	}
 	if(isset($post['mode']) && !array_key_exists((string)$post['mode'], modes())) {
 		$post['mode'] = '';
+	}
+	if(isset($post['language'])) {
+		$post['language'] = gb_language_value($post['language']) ?? 'la';
 	}
 	if(isset($post['initial']) && !in_array((string)$post['initial'], array('0', '1', '2'), true)) {
 		$post['initial'] = '1';

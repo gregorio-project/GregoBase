@@ -110,6 +110,15 @@ jobs:
           done
           gunzip < downloads/gregobase.json.gz | php -r 'json_decode(stream_get_contents(STDIN), false, 512, JSON_THROW_ON_ERROR);'
           unzip -tq downloads/gabc/gregobase-gabc-by-source.zip
+      - name: deploy/guess-language.php on the public dump
+        run: |
+          php deploy/guess-language.php --csv /tmp/languages.csv
+          php deploy/guess-language.php --apply
+          M="mariadb -h 127.0.0.1 -uroot -proot -N online"
+          $M -e "SELECT language, COUNT(*) FROM gregobase_chants GROUP BY language"
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE language = 'en'")" -gt 800 ]
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE language = 'vi'")" -gt 300 ]
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE language = 'la'")" -gt 18000 ]
       - name: API and downloads
         run: |
           php -S 127.0.0.1:8080 index.php > /tmp/php.log 2>&1 &
@@ -118,6 +127,11 @@ jobs:
           check() { curl -fsS "$B/$1" -o /tmp/out && head -c 300 /tmp/out && echo; }
           check api/index.php
           check api/index.php/chants?usage=an\&per_page=2
+          check api/index.php/chants?language=en\&per_page=2
+          grep -q '"en"' /tmp/out
+          check "chant/132/gabc?options=j,v,lig"
+          grep -q '^% options: j, v, lig$' /tmp/out
+          ! curl -fsS "$B/chant/132/gabc?options=i,j" > /dev/null 2>&1
           check api/index.php/chants/132
           check api/index.php/chants/132/gabc
           check api/index.php/sources/3
