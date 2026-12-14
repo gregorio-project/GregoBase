@@ -1,7 +1,21 @@
 <!-- title: About -->
-This website is test case for a software I’m developing for creating chant booklets. The code of which can be found on [GitHub](https://github.com/gregorio-project/gregobase).
+**GregoBase** is a community database of Gregorian chant scores. Cantors, choir directors, parishes and religious communities use it to find chants and to print them or put them in their own booklets; developers and researchers use its data in their own programs and studies.
 
-All chant transcriptions are released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (a.k.a. Public Domain) license.
+Each score is written in [GABC](gabc), the text format of [Gregorio](https://gregorio-project.github.io/), and can be downloaded as GABC, PDF, PNG, SVG or EPS. Most transcriptions come from the books of Solesmes and the Vatican edition (Graduale, Antiphonale, Liber Usualis and many others), with their source and page. There are also chants restored from manuscripts, adaptations in other languages and new compositions.
+
+**Made by its users**
+
+Every score was typed in by a volunteer. Anyone with an account can [add a score](chant/new), correct a mistake or mark a score as proofread, and every change is kept in the history of the score, so that it can be undone. See [Participate](participate) to get started, the [reported problems](pleasefix) for scores waiting for a fix, and the [forum](https://gregobase.discourse.group) for questions, requests for new sources and discussions about the database.
+
+**Open data**
+
+All transcriptions are in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)): they can be copied, modified, printed and published freely, without asking anyone. The whole database can be [downloaded](downloads), updated every night, and a read-only [API](api/) serves the chants, sources and tags to other programs. Other projects, such as [GregoBaseCorpus](https://github.com/bacor/gregobasecorpus) for research on chant or [gregoplus](https://github.com/igneus/gregoplus), already build on these data.
+
+The code of the site is free software ([MIT license](https://github.com/gregorio-project/gregobase/blob/master/LICENSE)), on [GitHub](https://github.com/gregorio-project/gregobase).
+
+**History**
+
+GregoBase was started by Olivier Berten, who took part in the development of Gregorio, as a visual counterpart of the GABC files of the [Caecilia project](http://www.caecilia-project.org/) and as a test case for a program creating chant booklets. Thanks to its contributors, it has grown into a collection of about 20,000 chants, used weekly by singers around the world.
 
 **Software**
 
