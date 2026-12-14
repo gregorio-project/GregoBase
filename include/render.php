@@ -183,16 +183,25 @@ function tex_log_errors($log, $tail_if_none = true) {
 	return array_slice($errors ?: ($tail_if_none ? array_slice($lines, -15) : array()), 0, 30);
 }
 
-// The characters that no font had (LuaTeX writes "Missing character: There is no X (U+XXXX) in font ..."
-// in the log), each once, as "X (U+XXXX)"
+// The characters that no font had (LuaTeX writes "Missing character: There is no X (U+XXXX) in font F!"
+// in the log), each once, as "X (U+XXXX) in F1, F2": the font says where the character was asked for
+// (the text, or one of the fonts of gregorio)
 function tex_log_missing_chars($log) {
 	$chars = array();
 	foreach(file($log, FILE_IGNORE_NEW_LINES) ?: array() as $l) {
-		if(preg_match('/^Missing character: There is no (.+?) \((U\+[0-9A-F]+)\) in font/', $l, $m)) {
-			$chars[$m[2]] = $m[1].' ('.$m[2].')';
+		if(preg_match('/^Missing character: There is no (.+?) \((U\+[0-9A-F]+)\) in font (.*?)!?$/', $l, $m)) {
+			// "LibertinusSerif:mode=node;", "[lmroman10-regular]:+tlig;", "greciliae": the name only
+			$font = preg_match('/^\[([^\]]*)\]/', $m[3], $b) ? $b[1] : strtok($m[3], ':');
+			$font = preg_replace('/\.(otf|ttf|ttc)$/i', '', basename(trim((string)$font, '"')));
+			$chars[$m[2]]['char'] = $m[1].' ('.$m[2].')';
+			if($font > '') $chars[$m[2]]['fonts'][$font] = true;
 		}
 	}
-	return array_slice(array_values($chars), 0, 30);
+	$list = array();
+	foreach($chars as $c) {
+		$list[] = $c['char'].(empty($c['fonts']) ? '' : ' in '.implode(', ', array_keys($c['fonts'])));
+	}
+	return array_slice($list, 0, 30);
 }
 
 function gregorio($s) {
@@ -400,7 +409,7 @@ function makeimgfiles($id, $tex, $suffix = '') {
 	$missing = is_file($log) ? tex_log_missing_chars($log) : array();
 	if($missing) {
 		render_log('Characters missing from the fonts (shown as empty boxes)'.($suffix ? ' ('.$suffix.')' : '').':',
-			array(implode(' ', $missing)));
+			$missing);
 	}
 	# The new files are made in the working directory, then moved to scores/
 	$out_dir = workdir().'/out';

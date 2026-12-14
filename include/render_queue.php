@@ -106,6 +106,11 @@ function gb_render_record($id, $user_id, $result) {
 	gb_render_store($id, $result);
 }
 
+// A time for the page: in UTC, turned into the reader's local time by gregobase.js
+function gb_time_html($t) {
+	return '<time class="local-time" datetime="'.gmdate('Y-m-d\\TH:i:s\\Z', $t).'">'.gmdate('Y-m-d H:i', $t).' UTC</time>';
+}
+
 // State of the rendering for the chant page (HTML), and the parameter that makes the browser
 // fetch the image again after a rendering
 function gb_render_status_html($id, $logged_in) {
@@ -132,10 +137,10 @@ function gb_render_status_html($id, $logged_in) {
 	}
 	if($logged_in && !in_array($job['status'], array('queued', 'running'), true)) {
 		if($checked_after && trim((string)$job['check_log']) !== '') {
-			$out .= '<details class="render-log"><summary>Messages of gregorio '.h($job['checked_version']).' ('.date('Y-m-d H:i', (int)$job['checked']).')</summary><pre>'
+			$out .= '<details class="render-log"><summary>Messages of gregorio '.h($job['checked_version']).' ('.gb_time_html((int)$job['checked']).')</summary><pre>'
 				.h($job['check_log']).'</pre></details>';
 		} elseif(trim((string)$job['log']) !== '') {
-			$out .= '<details class="render-log"><summary>Messages of the last rendering ('.date('Y-m-d H:i', (int)$job['finished']).')</summary><pre>'
+			$out .= '<details class="render-log"><summary>Messages of the last rendering ('.gb_time_html((int)$job['finished']).')</summary><pre>'
 				.h($job['log']).'</pre></details>';
 		}
 	}

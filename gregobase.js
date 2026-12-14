@@ -142,4 +142,14 @@
 			});
 		});
 	});
+	// Times written in UTC by the server (<time class="local-time" datetime="...Z">): shown in the
+	// reader's time zone, the UTC time staying in the tooltip
+	document.querySelectorAll('time.local-time').forEach(function (el) {
+		var d = new Date(el.getAttribute('datetime'));
+		if (isNaN(d)) return;
+		var p = function (n) { return (n < 10 ? '0' : '') + n; };
+		el.title = el.textContent;
+		el.textContent = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+			+ ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+	});
 })();
