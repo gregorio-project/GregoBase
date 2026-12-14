@@ -116,4 +116,30 @@
 		clearTimeout(tagTimer);
 		setTags(list, []);
 	});
+
+	// Filter fields of long lists: <input class="list-filter" data-filter="#list"> hides the items
+	// of #list that don't contain all the words typed (case, accents and æ/œ aside), and the sections left empty.
+	// The field is hidden in the HTML, so that it only shows where this script runs.
+	function plain(s) {
+		return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/æ/g, 'ae').replace(/œ/g, 'oe');
+	}
+	document.addEventListener('DOMContentLoaded', function () {
+		document.querySelectorAll('input.list-filter[data-filter]').forEach(function (input) {
+			var list = document.querySelector(input.getAttribute('data-filter'));
+			if (!list) return;
+			var items = Array.prototype.map.call(list.querySelectorAll('li'), function (li) {
+				return [li, plain(li.textContent + ' ' + (li.title || ''))];
+			});
+			input.hidden = false;
+			input.addEventListener('input', function () {
+				var words = plain(input.value).split(/\s+/).filter(Boolean);
+				items.forEach(function (it) {
+					it[0].hidden = !words.every(function (w) { return it[1].indexOf(w) >= 0; });
+				});
+				list.querySelectorAll('section').forEach(function (sec) {
+					sec.hidden = !sec.querySelector('li:not([hidden])');
+				});
+			});
+		});
+	});
 })();

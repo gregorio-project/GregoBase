@@ -19,6 +19,10 @@ class RouterTest extends TestCase {
 		$this->assertSame(array('tag_suggestions', array()), gb_route('tags/suggestions'));
 		$this->assertSame(array('page', array('p' => 'about')), gb_route('about'));
 		$this->assertSame(array('feature', array('f' => 'nabc')), gb_route('feature/nabc'));
+		$this->assertSame(array('tags', array()), gb_route('tags'));
+		$this->assertSame(array('tag_suggestions', array()), gb_route('tags/suggestions'));
+		$this->assertSame(array('language', array('code' => 'fr')), gb_route('language/fr'));
+		$this->assertNull(gb_route('language/French'));
 		$this->assertNull(gb_route('nabc'));
 		$this->assertNull(gb_route('news'));
 		$this->assertNull(gb_route('chant/abc'));

@@ -582,3 +582,67 @@ dialog.popup::backdrop {
 .render-log { font-size: small; color: #555; max-width: 640px; }
 .render-log pre { white-space: pre-wrap; max-height: 20em; overflow: auto; background: #f6f6f6; padding: 6px; }
 ul.gregorio-errors code { display: inline; background: none; white-space: pre-wrap; }
+
+/* Entry points to the chants (/scores) and list of the tags (/tags) */
+.scores-hub section {
+	margin-bottom: 1.2em;
+}
+.scores-hub h3, #tag-index h3 {
+	margin: .6em 0 .3em;
+}
+ul.columns {
+	columns: 15em;
+	column-gap: 2em;
+	padding-left: 1.5em;
+	margin: 0;
+}
+ul.columns li {
+	break-inside: avoid;
+}
+ul.source-list {
+	columns: 22em;
+}
+ul.inline {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: .3em 1.2em;
+	padding-left: 0;
+	margin: 0;
+}
+.count, .editor, .hint {
+	color: #888;
+	font-size: .85em;
+}
+.count:before {
+	content: "(";
+}
+.count:after {
+	content: ")";
+}
+.hint {
+	margin: 0 0 .4em;
+}
+.source-list .year {
+	color: #555;
+}
+.hub-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 3em;
+}
+.hub-row section {
+	flex: 1 1 18em;
+}
+input.list-filter {
+	width: 100%;
+	max-width: 20em;
+}
+[hidden] {
+	display: none !important;
+}
+@media (min-width: 1024px) {
+	.scores-hub {
+		margin-right: 280px;
+	}
+}
