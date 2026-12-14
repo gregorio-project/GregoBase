@@ -65,7 +65,7 @@ function gb_chant_record($c, $chant_sources, $tags, $sources, $base_url, $last_c
 		'mode' => gb_str_or_null($c['mode']),
 		'mode_var' => gb_str_or_null($c['mode_var']),
 		'version' => gb_str_or_null($c['version']),
-		'language' => $c['language'] ?? 'la',
+		'languages' => gb_chant_languages($c),
 		'cantus_id' => gb_str_or_null($c['cantusid']),
 		'initial' => (int)$c['initial'],
 		'transcriber' => gb_str_or_null($c['transcriber']),
@@ -124,7 +124,7 @@ function gb_chant_summary($c, $base_url) {
 		'usage' => gb_str_or_null($c['office-part']),
 		'mode' => gb_str_or_null($c['mode']),
 		'version' => gb_str_or_null($c['version']),
-		'language' => $c['language'] ?? 'la',
+		'languages' => gb_chant_languages($c),
 		'duplicate_of' => ($c['duplicateof'] ?? 0) > 0 ? (int)$c['duplicateof'] : null,
 		'url' => $base_url.'chant/'.(int)$c['id'],
 	);

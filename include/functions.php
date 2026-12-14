@@ -25,8 +25,8 @@ function validate_chant_fields($post) {
 	if(isset($post['mode']) && !array_key_exists((string)$post['mode'], modes())) {
 		$post['mode'] = '';
 	}
-	if(isset($post['language']) && !array_key_exists((string)$post['language'], GB_LANGUAGES)) {
-		$post['language'] = 'la';
+	if(isset($post['language'])) {
+		$post['language'] = gb_language_value($post['language']) ?? 'la';
 	}
 	if(isset($post['initial']) && !in_array((string)$post['initial'], array('0', '1', '2'), true)) {
 		$post['initial'] = '1';

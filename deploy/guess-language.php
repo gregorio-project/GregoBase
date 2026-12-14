@@ -10,6 +10,7 @@
  * (gb_guess_language: short words and letters of each language).
  *   - a clue and the lyrics agree, or the lyrics tell nothing: the language of the clue
  *   - no clue, but the lyrics are clearly in another language: that language
+ *   - two languages in the lyrics (Latin and its translation): both, the main one first
  *   - a clue and the lyrics disagree: left in Latin, listed as a doubt for a person to decide
  * Without --apply nothing changes: the list of the changes and doubts is written (CSV, --csv)
  * and summed up. Only the chants still in Latin are changed, so a language set by hand stays.
@@ -82,27 +83,38 @@ foreach(db_query('SELECT * FROM '.db('chants').' ORDER BY id')->fetchAll() as $c
 	}
 	$clues = array_keys($clues);
 	$lyrics = gb_gabc_lyrics(implode("\n", gb_chant_gabcs($c))."\n".($c['gabc_verses'] ?? ''));
-	list($guess, $scores) = gb_guess_language($lyrics);
+	list(, $scores) = gb_guess_language($lyrics);
+	$guess = gb_guess_languages($lyrics); // one or two codes, or none
+	// Old English: the short words are English ones
+	if($clues == array('ang') && $guess == array('en')) $guess = array('ang');
 	$new = null;
 	$doubt = false;
-	// Old English: the short words are English ones
-	if($clues == array('ang') && $guess === 'en') $guess = 'ang';
-	if(count($clues) == 1 && ($guess === null || $guess === $clues[0])) {
-		$new = $clues[0];
-	} elseif(count($clues) > 1 && $guess !== null && in_array($guess, $clues, true)) {
-		$new = $guess;
-	} elseif($clues) {
+	if(!$clues) {
+		if($guess && $guess !== array('la')) {
+			$new = implode(',', $guess);
+			$where[] = 'lyrics only';
+		}
+	} elseif(!$guess) {
+		if(count($clues) == 1) {
+			$new = $clues[0];
+		} else {
+			$doubt = true; // "English/Spanish Adaptation": which one?
+		}
+	} elseif(!array_diff($clues, $guess) || !array_diff($guess, $clues)) {
+		$new = implode(',', $guess);
+	} else {
 		$doubt = true;
-	} elseif($guess !== null && $guess !== 'la') {
-		$new = $guess;
-		$where[] = 'lyrics only';
+	}
+	if(count(explode(',', (string)$new)) > 2) {
+		$new = null;
+		$doubt = true;
 	}
 	if($new === 'la') $new = null;
 	if($new === null && !$doubt) continue;
 	$top = array_slice(array_filter($scores), 0, 3, true);
 	$rows[] = array(
 		$id, $c['incipit'], (string)$c['version'], $doubt ? 'doubt' : 'set', $doubt ? '' : $new,
-		implode(' ', $clues), (string)$guess, implode(' ', array_map(fn($l, $n) => "$l:$n", array_keys($top), $top)), implode('; ', $where),
+		implode(' ', $clues), implode(',', $guess), implode(' ', array_map(fn($l, $n) => "$l:$n", array_keys($top), $top)), implode('; ', $where),
 	);
 	if($doubt) {
 		$count['doubt']++;
@@ -121,6 +133,6 @@ if(isset($opts['csv'])) {
 	fclose($f);
 }
 arsort($count['set']);
-foreach($count['set'] as $l => $n) echo str_pad($l, 4), ' ', gb_language_name($l), ': ', $n, "\n";
+foreach($count['set'] as $l => $n) echo str_pad($l, 6), ' ', gb_languages_label(explode(',', $l)), ': ', $n, "\n";
 echo 'doubts (left in Latin): ', $count['doubt'], "\n";
 echo isset($opts['apply']) ? "Applied.\n" : "Nothing changed (dry run): --apply to set them.\n";

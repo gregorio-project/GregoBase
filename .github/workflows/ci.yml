@@ -128,7 +128,7 @@ jobs:
           check api/index.php
           check api/index.php/chants?usage=an\&per_page=2
           check api/index.php/chants?language=en\&per_page=2
-          grep -q '"language": "en"' /tmp/out
+          grep -q '"en"' /tmp/out
           check "chant/132/gabc?options=j,v,lig"
           grep -q '^% options: j, v, lig$' /tmp/out
           ! curl -fsS "$B/chant/132/gabc?options=i,j" > /dev/null 2>&1

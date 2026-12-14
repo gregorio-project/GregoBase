@@ -71,6 +71,23 @@ final class GabcSpellingTest extends TestCase
 		$this->assertSame('Kyrie', trim(gb_gabc_lyrics("name: the font with the width;\n%%\n(c4) Ky(f)rie(g)")));
 	}
 
+	public function testLanguages(): void
+	{
+		$this->assertSame(array('la'), gb_chant_languages(array()));
+		$this->assertSame(array('la', 'fr'), gb_chant_languages(array('language' => 'la,fr')));
+		$this->assertTrue(gb_chant_is_latin(array('language' => 'la')));
+		$this->assertFalse(gb_chant_is_latin(array('language' => 'la,fr')));
+		$this->assertSame('Latin and French', gb_languages_label(array('la', 'fr')));
+		$this->assertSame('fr,la', gb_language_value(array('fr', 'la')));
+		$this->assertSame('en', gb_language_value(array('en', '')));
+		$this->assertSame('la', gb_language_value(array('la', 'la')));
+		$this->assertSame('la', gb_language_value(''));
+		$this->assertNull(gb_language_value(array('xx')));
+		$this->assertNull(gb_language_value(array('la', 'fr', 'en')));
+		$this->assertSame(array('fr', 'la'), gb_guess_languages('Te decet laus, te decet hymnus, tibi gloria Deo Patri et Filio, cum Sancto Spiritu, in saecula saeculorum. '
+			.'A toi la louange, à toi la gloire, à toi le chant qui nous convient, à Dieu le Père et au Fils, avec le Saint-Esprit dans les siècles des siècles, pour nous et pour vous, dans le ciel et sur la terre, il est notre Dieu.'));
+	}
+
 	public function testOptions(): void
 	{
 		$this->assertSame(array('j', 'v', 'lig'), gb_parse_gabc_options('lig,v,j'));
@@ -82,8 +99,8 @@ final class GabcSpellingTest extends TestCase
 		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) Iam(f) uos(g)')), array(), array(), null, false, array('j', 'v'));
 		$this->assertStringStartsWith("% options: j, v\n", $f);
 		$this->assertStringEndsWith("%%\n(c4) Jam(f) vos(g)\n", $f);
-		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) the(f) Word(g) was(h) John(g)'), 'language' => 'en'), array(), array(), null, false, array('j'));
-		$this->assertStringStartsWith("% options: none (not applied to a text in English: j)\n", $f);
+		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) Iam(f) the(f) Word(g) was(h) John(g)'), 'language' => 'la,en'), array(), array(), null, false, array('j'));
+		$this->assertStringStartsWith("% options: none (not applied to a text in Latin and English: j)\n", $f);
 		$this->assertStringEndsWith("John(g)\n", $f);
 	}
 }

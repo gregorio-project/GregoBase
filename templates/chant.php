@@ -52,9 +52,9 @@ Please log-in or register if you would like to do it.
 <h4>Version</h4>
 <ul><li><?= h($c['version']) ?></li></ul>
 <?php endif; ?>
-<?php if(($c['language'] ?? 'la') !== 'la'): ?>
-<h4>Language</h4>
-<ul><li><?= h(gb_language_name($c['language'])) ?></li></ul>
+<?php if(!gb_chant_is_latin($c)): ?>
+<h4><?= count(gb_chant_languages($c)) > 1 ? 'Languages' : 'Language' ?></h4>
+<ul><li><?= h(gb_languages_label(gb_chant_languages($c))) ?></li></ul>
 <?php endif; ?>
 <?php if($usage > ''): ?>
 <h4>Usage</h4>
@@ -110,7 +110,7 @@ Please log-in or register if you would like to do it.
 <?php if(count($downloads['gabc']) > 1): ?>
 </ul></li>
 <?php endif; ?>
-<?php if($downloads['gabc'] && $downloads['spelling'] && ($c['language'] ?? 'la') === 'la'): ?>
+<?php if($downloads['gabc'] && $downloads['spelling'] && gb_chant_is_latin($c)): ?>
 <li><details class="spelling"><summary>GABC with another spelling</summary>
 <form action="<?= h(u('chant/'.$c['id'].'/gabc')) ?>" method="get">
 <?php if($downloads['elements'] > 1): ?>

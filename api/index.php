@@ -137,7 +137,7 @@ case 'chants':
 			$where[] = 'c.mode = ?'; $params[] = (string)$_GET['mode'];
 		}
 		if(isset($_GET['language']) && $_GET['language'] !== '') {
-			$where[] = 'c.language = ?'; $params[] = (string)$_GET['language'];
+			$where[] = 'FIND_IN_SET(?, c.language)'; $params[] = (string)$_GET['language'];
 		}
 		if(isset($_GET['source']) && $_GET['source'] !== '') {
 			$where[] = 'EXISTS (SELECT 1 FROM '.db('chant_sources').' cs WHERE cs.chant_id = c.id AND cs.source = ?)';

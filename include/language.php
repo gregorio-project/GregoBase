@@ -1,6 +1,7 @@
 <?php
 /*
- * Language of the text of a chant (gregobase_chants.language, ISO 639-1 code, 'la' by default).
+ * Language of the text of a chant (gregobase_chants.language, ISO 639 code, 'la' by default).
+ * A bilingual chant has two codes, the main one first: 'la,fr'.
  * The spelling options of the GABC download (include/gabc_spelling.php) only apply to Latin.
  */
 
@@ -38,11 +39,42 @@ function gb_language_name($code) {
 	return GB_LANGUAGES[$code] ?? (string)$code;
 }
 
+// The languages of a chant, as a list of codes (one or two)
+function gb_chant_languages($c) {
+	$l = array_values(array_filter(explode(',', (string)($c['language'] ?? 'la'))));
+	return $l ?: array('la');
+}
+
+// "Latin", "Latin and French"
+function gb_languages_label($codes) {
+	return implode(' and ', array_map('gb_language_name', (array)$codes));
+}
+
+// Whether a chant is in Latin only (the spelling options apply)
+function gb_chant_is_latin($c) {
+	return gb_chant_languages($c) === array('la');
+}
+
+// The language field from a form: one code, or a list of one or two (main first); null if invalid
+function gb_language_value($v) {
+	$codes = array();
+	foreach((array)$v as $code) {
+		$code = trim((string)$code);
+		if($code === '' || in_array($code, $codes, true)) continue;
+		if(!isset(GB_LANGUAGES[$code])) return null;
+		$codes[] = $code;
+	}
+	if(count($codes) > 2) return null;
+	return $codes ? implode(',', $codes) : 'la';
+}
+
 // The lyrics of a GABC score, as words: the syllables joined, without notes, markup, <v>, <alt>, translations
 function gb_gabc_lyrics($gabc) {
 	$text = '';
 	foreach(gb_spelling_split($gabc) as $p) {
-		if($p[0] == 'text') $text .= preg_replace('#<(v|alt)>.*?</\1>|\[[^\]]*\]?|<[^>]*>|[{}]#su', '', $p[1]);
+		// <sp>V/</sp>, <sp>R/</sp>, <sp>*</sp>: not words (the ligatures <sp>ae</sp> are letters)
+		$t = preg_replace("#<sp>'?(ae|oe|æ|œ)</sp>#u", '$1', $p[1]);
+		if($p[0] == 'text') $text .= preg_replace('#<(v|alt|sp)>.*?</\1>|\[[^\]]*\]?|<[^>]*>|[{}]#su', '', $t);
 	}
 	return $text;
 }
@@ -54,7 +86,7 @@ function gb_gabc_lyrics($gabc) {
  */
 function gb_guess_language($text) {
 	static $words = array(
-		'la' => 'o et in est non ad cum qui quae quod de ut me te tu mea meus meum tua tuus nos nobis vos vobis super sicut enim quia ab ex per sunt eius ejus eum ei illi deus dei deo dominus domine domini domino sancti sancte sanctus alleluia gloria filio patri spiritui sancto saecula saeculorum sæcula sæculorum amen oratio ora pro nunc semper autem dixit tibi mihi omnes omnia terra caeli cæli',
+		'la' => 'o et in est non ad cum qui quae quod de ut me te tu mea meus meum tua tuus nos nobis vos vobis super sicut enim quia ab ex per sunt eius ejus eum ei illi deus dei deo dominus domine domini domino sancti sancte sanctus gloria filio patri spiritui sancto saecula saeculorum sæcula sæculorum oratio ora pro nunc semper autem dixit tibi mihi omnes omnia terra caeli cæli',
 		'en' => 'the and of to thy thee thou is his he our with for shall lord god all who unto are be was that this from have hath will my me upon your you we them they let which',
 		'fr' => 'le la les des du et à de est dans pour nous vous il elle que qui notre votre seigneur dieu au aux sur par ne pas son sa ses ton ta tes mon ma mes un une',
 		'de' => 'und der die das ist nicht ich du er wir ihr herr gott dich dir mich mir den dem des ein eine zu mit auf in von',
@@ -115,4 +147,18 @@ function gb_guess_language($text) {
 	if($values[0] >= 3 && $values[0] >= 2 * $la && $values[0] >= 1.5 * ($values[1] ?? 0)) return array($best, $scores);
 	if($la >= 2 && $la >= 2 * $values[0]) return array('la', $scores);
 	return array(null, $scores);
+}
+
+/*
+ * The languages of a text: a list of one or two codes (the main one first), or an empty list
+ * when it isn't clear. Two when the second language has at least 8 words and 40 % of the first one
+ * (Latin text with its French translation, bilingual books of the 19th century).
+ */
+function gb_guess_languages($text) {
+	list($one, $scores) = gb_guess_language($text);
+	arsort($scores);
+	$codes = array_keys($scores);
+	$values = array_values($scores);
+	if($values[1] >= 8 && $values[1] >= 0.4 * $values[0]) return array($codes[0], $codes[1]);
+	return $one === null ? array() : array($one);
 }
