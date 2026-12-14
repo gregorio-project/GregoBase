@@ -2,6 +2,7 @@
 include('include/db.php');
 include('include/sources.php');
 require_once('include/readonly.php');
+require_once('include/sources_edit.php');
 
 if(array_key_exists("id", $_GET)) {
 	$s = ($_GET['id'] === 'none') ? 'none' : intval($_GET['id']);
@@ -30,6 +31,9 @@ if(array_key_exists($s, $sources)) {
 include('include/header.php');
 require_once('include/downloads.php');
 echo "<h2>".h($title)."</h2>\n";
+if($s !== 'none' && array_key_exists($s, $sources) && gb_can_edit_sources($current_user)) {
+	echo '<p><a href="'.u('source/'.$s.'/edit').'">Edit this source</a></p>'."\n";
+}
 $zip = gb_download_link('gabc/source-'.$s.'.zip', 'Download all the GABC files of this source');
 if($zip) echo '<p>'.$zip."</p>\n";
 if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {

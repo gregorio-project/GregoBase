@@ -1,0 +1,67 @@
+<?php
+/* Edit form of a source (source_edit.php). $id: 0 for a new source; $values: the fields of the form;
+ * $errors, $warnings: messages (HTML); $orphans: list of [chant id, page label] that would lose their page;
+ * $chant_count: number of chants linked to the source. */
+?>
+<?php if($errors): ?>
+<div class="form-errors"><?php foreach($errors as $e): ?><p><?= $e ?></p><?php endforeach; ?></div>
+<?php endif; ?>
+<?php if($warnings): ?>
+<div class="form-warnings"><?php foreach($warnings as $w): ?><p><?= $w ?></p><?php endforeach; ?></div>
+<?php endif; ?>
+
+<form action="<?= u($id ? 'source/'.$id.'/edit' : 'source/new') ?>" method="post" class="source-edit">
+<?= csrf_field('source-'.$id) ?>
+<h4><label for="title">Title</label></h4>
+<input id="title" name="title" value="<?= h($values['title']) ?>" required="required" maxlength="256" />
+<h4><label for="editor">Editor</label></h4>
+<input id="editor" name="editor" value="<?= h($values['editor']) ?>" maxlength="128" />
+<h4><label for="year">Year</label></h4>
+<input id="year" name="year" value="<?= h($values['year']) ?>" inputmode="numeric" size="6" />
+<h4><label for="period">Period</label> <span class="hint">(instead of the year, e.g. "12th century")</span></h4>
+<input id="period" name="period" value="<?= h($values['period']) ?>" maxlength="128" />
+<h4><label for="description">Description</label></h4>
+<textarea id="description" name="description"><?= h($values['description']) ?></textarea>
+<h4><label for="caption">Caption of the page images</label> <span class="hint">(credits; links &lt;a href="https://…"&gt; and &lt;i&gt;, &lt;b&gt; allowed)</span></h4>
+<textarea id="caption" name="caption"><?= h($values['caption']) ?></textarea>
+
+<h4><label for="pages">Page labels</label> <span class="hint">(one per line, in the order of the page images; at most 16 characters; (blank) for a page without label)</span></h4>
+<textarea id="pages" name="pages" class="pages" rows="12"><?= h($values['pages']) ?></textarea>
+
+<details<?= $values['urls_prefix'] !== '' ? ' open="open"' : '' ?>>
+<summary>Links to an external facsimile</summary>
+<p class="hint">Each page links to the address made of the start, its part and the end.</p>
+<h4><label for="urls_prefix">Start of the address</label></h4>
+<input id="urls_prefix" name="urls_prefix" value="<?= h($values['urls_prefix']) ?>" placeholder="https://…" />
+<h4><label for="urls_parts">Part of each page</label> <span class="hint">(one per line, as many as page labels)</span></h4>
+<textarea id="urls_parts" name="urls_parts" class="pages" rows="6"><?= h($values['urls_parts']) ?></textarea>
+<h4><label for="urls_suffix">End of the address</label></h4>
+<input id="urls_suffix" name="urls_suffix" value="<?= h($values['urls_suffix']) ?>" />
+</details>
+
+<?php if($orphans): ?>
+<h4>Chants whose page label is no longer in the list</h4>
+<ul class="columns">
+<?php foreach($orphans as $o): ?>
+<li><a href="<?= u('chant/'.intval($o[0])) ?>"><?= intval($o[0]) ?></a>, page <?= h($o[1]) ?></li>
+<?php endforeach; ?>
+</ul>
+<p><label><input type="checkbox" name="confirm_orphans" value="1" /> Save anyway</label></p>
+<?php endif; ?>
+
+<p><input type="submit" value="<?= $id ? 'Save' : 'Create the source' ?>" />
+<?php if($id): ?> <a href="<?= u('source/'.$id) ?>">Cancel</a><?php endif; ?></p>
+</form>
+
+<?php if($id): ?>
+<h4>Delete this source</h4>
+<?php if($chant_count > 0): ?>
+<p><?= intval($chant_count) ?> chant(s) are linked to this source: it can't be deleted.</p>
+<?php else: ?>
+<form action="<?= u('source/'.$id.'/edit') ?>" method="post" class="source-delete">
+<?= csrf_field('source-'.$id) ?>
+<p>No chant is linked to this source. Its page images are kept aside (sources/deleted/).
+<input type="submit" name="delete" value="Delete the source" data-confirm="Delete this source?" /></p>
+</form>
+<?php endif; ?>
+<?php endif; ?>

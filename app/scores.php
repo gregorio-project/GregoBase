@@ -4,6 +4,8 @@
 include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
+require_once('include/readonly.php');
+require_once('include/sources_edit.php');
 require_once('include/language.php');
 require_once('include/tags.php');
 $title = 'Home';
@@ -49,5 +51,6 @@ foreach(db_all('SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT 10
 }
 
 include('include/header.php');
-template('scores', compact('letters', 'usages', 'languages', 'nabc', 'tags', 'tag_count', 'source_list', 'no_source', 'updates'));
+$can_edit_sources = gb_can_edit_sources($current_user);
+template('scores', compact('letters', 'usages', 'languages', 'nabc', 'tags', 'tag_count', 'source_list', 'no_source', 'updates', 'can_edit_sources'));
 include('include/footer.php');
