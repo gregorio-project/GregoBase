@@ -5,6 +5,9 @@ require_once('include/pages.php');
 // ?page_id=2, ?p=28, ?feed=rss2... (WordPress without "pretty" permalinks)
 if(isset($_GET['page_id'])) {
 	$name = array_search((int)$_GET['page_id'], GB_PAGES, true);
+	foreach(GB_MOVED_PAGES as $moved) {
+		if($moved[1] === (int)$_GET['page_id']) $name = $moved[0];
+	}
 	header('Location: '.($name !== false && $name !== 'news' ? u($name) : u()), true, 301);
 	exit;
 }

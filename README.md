@@ -79,7 +79,7 @@ The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older on
     /scores                lists           /chant/132/edit        its edit form (/chant/new: a new chant)
     /incipit/A, /usage/an, /tag/5, /source/3                      /chant/132/gabc, .../pdf, svg, eps, png
     /updates, /feed, /downloads, /pleasefix, /gregorio-errors      /chant/132/history/<time>/<user>
-    /about, /participate, /todo, /gabc, /privacy, /login, /register, /lost-password, /account
+    /about, /participate, /gabc, /privacy, /login, /register, /lost-password, /account
 
 Links are written with `u()`: `u('chant/'.$id)` gives the path from the root of the site (also when it is installed in
 a subdirectory). The former addresses (`chant.php?id=132`, `page.php?p=about`, `wp-login.php`...) are redirected (301).

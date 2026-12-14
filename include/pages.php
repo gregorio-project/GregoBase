@@ -10,11 +10,16 @@ require_once(__DIR__.'/vendor/Parsedown.php');
 // Name in the URL => former WordPress page ID (?page_id=), for the redirections
 const GB_PAGES = array(
 	'participate' => 18,
-	'todo' => 5,
 	'about' => 2,
 	'gabc' => 53,
 	'privacy' => 223,
 	'news' => 0,
+);
+
+// Pages removed: name => array(page that replaces it, former WordPress page ID)
+// The todo list is on the forum now
+const GB_MOVED_PAGES = array(
+	'todo' => array('participate', 5),
 );
 
 function gb_page_file($name) {
