@@ -25,8 +25,10 @@ const GB_ROUTES = array(
 	'incipit(?:/([^/]+))?' => array('incipit', 'letter'),
 	'usage/([a-z]+)' => array('usage', 'id'),
 	'tag/(\d+)' => array('tag', 'id'),
+	'tags' => array('tags'),
 	'tags/suggestions' => array('tag_suggestions'),
 	'source/(\d+|none)' => array('source', 'id'),
+	'language/([a-z]{2,3})' => array('language', 'code'),
 	'updates' => array('updates'),
 	'feed' => array('feed'),
 	'booklets' => array('booklets'),
@@ -40,7 +42,7 @@ const GB_ROUTES = array(
 	'register' => array('register'),
 	'lost-password' => array('lostpassword'),
 	'account' => array('account'),
-	'(participate|todo|about|gabc|privacy)' => array('page', 'p'),
+	'(participate|about|gabc|privacy)' => array('page', 'p'),
 );
 
 // Path from the root of the site for a page, e.g. u('chant/132', array('v' => 2)) => /chant/132?v=2
@@ -52,6 +54,7 @@ function u($path = '', $query = array()) {
 // The page of a path: array(script, parameters), or null
 function gb_route($path) {
 	$path = trim($path, '/');
+	if(isset(GB_MOVED_PAGES[$path])) return array('moved', array('to' => GB_MOVED_PAGES[$path][0]));
 	foreach(GB_ROUTES as $pattern => $route) {
 		if(preg_match('#^'.$pattern.'$#', $path, $m)) {
 			$params = array();
@@ -95,6 +98,7 @@ function gb_legacy_url($script, $get) {
 			return $id !== '' ? u($script.'/'.rawurlencode($id), $rest) : u('scores');
 		case 'page':
 			$p = (string)($get['p'] ?? '');
+			if(isset(GB_MOVED_PAGES[$p])) return u(GB_MOVED_PAGES[$p][0]);
 			return $p === 'news' ? u() : (array_key_exists($p, GB_PAGES) ? u($p) : null);
 		case 'mgabc': case 'nabc': case 'euouae':
 			return u('feature/'.$script, $get);

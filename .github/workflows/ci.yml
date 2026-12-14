@@ -143,7 +143,7 @@ jobs:
           check downloads
           # The pages of the site (database queries)
           for p in "" scores chant/132 incipit/A "incipit/K?mode=1" incipit usage/an "usage/ps?mode=none" tag/5 source/3 source/none \
-                   updates feed pleasefix gregorio-errors missing feature/mgabc feature/nabc feature/euouae chant/132/edit chant/new login register lost-password \
+                   updates feed pleasefix gregorio-errors missing feature/mgabc feature/nabc feature/euouae tags language/en "language/fr?mode=1" chant/132/edit chant/new login register lost-password \
                    about privacy downloads; do
             curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
@@ -154,6 +154,10 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/chant.php?id=132")" = "301 $B/chant/132" ]
           [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/download.php?id=132&format=gabc&elem=2")" = "301 $B/chant/132/gabc?elem=2" ]
           [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/page.php?p=about")" = "301 $B/about" ]
+          # Removed pages: redirected to the one that replaces them
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/todo")" = "301 $B/participate" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/page.php?p=todo")" = "301 $B/participate" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/?page_id=5")" = "301 $B/participate" ]
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
