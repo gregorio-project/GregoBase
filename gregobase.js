@@ -29,6 +29,12 @@
 		}
 	});
 
+	// A submit button with data-confirm="question" asks before sending its form
+	document.addEventListener('click', function (e) {
+		var b = e.target.closest('[data-confirm]');
+		if (b && !window.confirm(b.getAttribute('data-confirm'))) e.preventDefault();
+	});
+
 	// Repeated rows of the edit form: <a class="add" data-clone=".clone1"> adds an empty copy
 	// of the first row after the last one; <a class="remove"> removes its row
 	// Images are next to this script, at the root of the site
