@@ -12,31 +12,31 @@
 
 <form action="<?= u($id ? 'source/'.$id.'/edit' : 'source/new') ?>" method="post" class="source-edit">
 <?= csrf_field('source-'.$id) ?>
-<h4><label for="title">Title</label></h4>
-<input id="title" name="title" value="<?= h($values['title']) ?>" required="required" maxlength="256" />
-<h4><label for="editor">Editor</label></h4>
-<input id="editor" name="editor" value="<?= h($values['editor']) ?>" maxlength="128" />
-<h4><label for="year">Year</label></h4>
-<input id="year" name="year" value="<?= h($values['year']) ?>" inputmode="numeric" size="6" />
-<h4><label for="period">Period</label> <span class="hint">(instead of the year, e.g. "12th century")</span></h4>
-<input id="period" name="period" value="<?= h($values['period']) ?>" maxlength="128" />
-<h4><label for="description">Description</label></h4>
-<textarea id="description" name="description"><?= h($values['description']) ?></textarea>
-<h4><label for="caption">Caption of the page images</label> <span class="hint">(credits; links &lt;a href="https://…"&gt; and &lt;i&gt;, &lt;b&gt; allowed)</span></h4>
-<textarea id="caption" name="caption"><?= h($values['caption']) ?></textarea>
+<h4><label for="source-title">Title</label></h4>
+<input id="source-title" name="title" value="<?= h($values['title']) ?>" required="required" maxlength="256" />
+<h4><label for="source-editor">Editor</label></h4>
+<input id="source-editor" name="editor" value="<?= h($values['editor']) ?>" maxlength="128" />
+<h4><label for="source-year">Year</label></h4>
+<input id="source-year" name="year" value="<?= h($values['year']) ?>" inputmode="numeric" size="6" />
+<h4><label for="source-period">Period</label> <span class="hint">(instead of the year, e.g. "12th century")</span></h4>
+<input id="source-period" name="period" value="<?= h($values['period']) ?>" maxlength="128" />
+<h4><label for="source-description">Description</label></h4>
+<textarea id="source-description" name="description"><?= h($values['description']) ?></textarea>
+<h4><label for="source-caption">Caption of the page images</label> <span class="hint">(credits; links &lt;a href="https://…"&gt; and &lt;i&gt;, &lt;b&gt; allowed)</span></h4>
+<textarea id="source-caption" name="caption"><?= h($values['caption']) ?></textarea>
 
-<h4><label for="pages">Page labels</label> <span class="hint">(one per line, in the order of the page images; at most 16 characters; (blank) for a page without label)</span></h4>
-<textarea id="pages" name="pages" class="pages" rows="12"><?= h($values['pages']) ?></textarea>
+<h4><label for="source-pages">Page labels</label> <span class="hint">(one per line, in the order of the page images; at most 16 characters; (blank) for a page without label)</span></h4>
+<textarea id="source-pages" name="pages" class="pages" rows="12"><?= h($values['pages']) ?></textarea>
 
 <details<?= $values['urls_prefix'] !== '' ? ' open="open"' : '' ?>>
 <summary>Links to an external facsimile</summary>
 <p class="hint">Each page links to the address made of the start, its part and the end.</p>
-<h4><label for="urls_prefix">Start of the address</label></h4>
-<input id="urls_prefix" name="urls_prefix" value="<?= h($values['urls_prefix']) ?>" placeholder="https://…" />
-<h4><label for="urls_parts">Part of each page</label> <span class="hint">(one per line, as many as page labels)</span></h4>
-<textarea id="urls_parts" name="urls_parts" class="pages" rows="6"><?= h($values['urls_parts']) ?></textarea>
-<h4><label for="urls_suffix">End of the address</label></h4>
-<input id="urls_suffix" name="urls_suffix" value="<?= h($values['urls_suffix']) ?>" />
+<h4><label for="source-urls_prefix">Start of the address</label></h4>
+<input id="source-urls_prefix" name="urls_prefix" value="<?= h($values['urls_prefix']) ?>" placeholder="https://…" />
+<h4><label for="source-urls_parts">Part of each page</label> <span class="hint">(one per line, as many as page labels)</span></h4>
+<textarea id="source-urls_parts" name="urls_parts" class="pages" rows="6"><?= h($values['urls_parts']) ?></textarea>
+<h4><label for="source-urls_suffix">End of the address</label></h4>
+<input id="source-urls_suffix" name="urls_suffix" value="<?= h($values['urls_suffix']) ?>" />
 </details>
 
 <?php if($orphans): ?>
