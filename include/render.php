@@ -193,6 +193,9 @@ function tex_log_missing_chars($log) {
 			// "LibertinusSerif:mode=node;", "[lmroman10-regular]:+tlig;", "greciliae": the name only
 			$font = preg_match('/^\[([^\]]*)\]/', $m[3], $b) ? $b[1] : strtok($m[3], ':');
 			$font = preg_replace('/\.(otf|ttf|ttc)$/i', '', basename(trim((string)$font, '"')));
+			// A character asked for while no font is selected (e.g. a measure in gregoriotex) prints
+			// nothing at all, not an empty box: nothing to report
+			if($font === 'nullfont') continue;
 			$chars[$m[2]]['char'] = $m[1].' ('.$m[2].')';
 			if($font > '') $chars[$m[2]]['fonts'][$font] = true;
 		}

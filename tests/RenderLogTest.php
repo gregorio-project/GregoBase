@@ -32,6 +32,7 @@ class RenderLogTest extends TestCase {
 		$log = tempnam(sys_get_temp_dir(), 'log');
 		file_put_contents($log, "Missing character: There is no 天 (U+5929) in font LibertinusSerif:mode=node;!\n"
 			."Missing character: There is no 天 (U+5929) in font LibertinusSerif:mode=node;!\nother\n"
+			."Missing character: There is no x (U+0078) in font nullfont!\n"
 			."Missing character: There is no - (U+002D) in font greciliae!\n"
 			."Missing character: There is no - (U+002D) in font [/usr/share/fonts/LibertinusSerif-Italic.otf]:mode=node;!\n");
 		$this->assertSame(array('天 (U+5929) in LibertinusSerif', '- (U+002D) in greciliae, LibertinusSerif-Italic'), tex_log_missing_chars($log));
