@@ -16,6 +16,10 @@ define('DATABASE', '');      // The database name.
 // define('GB_TEX_TMPDIR', '/path/outside/the/site/tmp');
 // define('GB_TEX_WRAPPER', 'bwrap ...');
 
+// Page images of the sources from a PDF (see "Sources" in README.md)
+// define('GB_UPLOAD_DIR', '/path/outside/the/site/uploads'); // default: GB_TEX_TMPDIR/gregobase-uploads
+// define('GB_PDF_MAX_MB', 1024);                             // largest PDF accepted
+
 // Other optional settings
 // define('GB_READONLY', true);                  // see include/readonly.php
 // define('GREGORIO_CURRENT_VERSION', '6.2.0');  // see include/gregorio.php

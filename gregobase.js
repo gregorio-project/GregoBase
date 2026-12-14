@@ -35,6 +35,78 @@
 		if (b && !window.confirm(b.getAttribute('data-confirm'))) e.preventDefault();
 	});
 
+	// Import of a PDF into the page images of a source (/source/<id>/import): the file is sent in
+	// chunks small enough for the limits of PHP, then split by the PDF worker
+	document.addEventListener('submit', function (e) {
+		var form = e.target.closest('form.pdf-import');
+		if (!form) return;
+		e.preventDefault();
+		var file = form.querySelector('input[type=file]').files[0];
+		var progress = form.querySelector('.import-progress');
+		var button = form.querySelector('input[type=submit]');
+		var say = function (t) { progress.textContent = t; };
+		if (!file) { say('Choose a PDF file.'); return; }
+		if (file.size > Number(form.getAttribute('data-max-bytes'))) { say('This PDF is too large.'); return; }
+		var post = function (data) {
+			data.append('gb_nonce', form.querySelector('input[name=gb_nonce]').value);
+			return fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' })
+				.then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
+		};
+		var start = new FormData(form);
+		start.delete('pdf');
+		start.set('action', 'start');
+		start.set('size', file.size);
+		button.disabled = true;
+		say('Starting…');
+		post(start).then(function (j) {
+			var offset = 0;
+			var next = function () {
+				if (offset >= file.size) {
+					var fin = new FormData();
+					fin.append('action', 'finish');
+					fin.append('import', j.id);
+					return post(fin);
+				}
+				var chunk = new FormData();
+				chunk.append('action', 'chunk');
+				chunk.append('import', j.id);
+				chunk.append('offset', offset);
+				chunk.append('chunk', file.slice(offset, offset + j.chunk), 'chunk');
+				return post(chunk).then(function (r) {
+					offset = r.received;
+					say('Uploaded: ' + Math.floor(100 * offset / file.size) + ' %');
+					return next();
+				});
+			};
+			return next();
+		}).then(function () {
+			say('Uploaded: the PDF is being split.');
+			window.location.reload();
+		}).catch(function (err) {
+			say('Error: ' + err.message);
+			button.disabled = false;
+		});
+	});
+
+	// State of an import being split: followed until it ends, then the page is reloaded
+	document.addEventListener('DOMContentLoaded', function () {
+		var box = document.getElementById('import-status');
+		if (!box || box.getAttribute('data-running') !== '1') return;
+		var timer = setInterval(function () {
+			fetch(box.getAttribute('data-status-url'), { credentials: 'same-origin' })
+				.then(function (r) { return r.json(); })
+				.then(function (s) {
+					if (!s) return;
+					var pages = box.querySelector('.import-pages');
+					if (pages && s.pdf_pages) pages.textContent = s.pages_done + ' / ' + s.pdf_pages;
+					if (s.status !== 'queued' && s.status !== 'running') {
+						clearInterval(timer);
+						window.location.reload();
+					}
+				}).catch(function () {});
+		}, 3000);
+	});
+
 	// Repeated rows of the edit form: <a class="add" data-clone=".clone1"> adds an empty copy
 	// of the first row after the last one; <a class="remove"> removes its row
 	// Images are next to this script, at the root of the site

@@ -577,6 +577,13 @@ dialog.popup::backdrop {
 	max-width: 15em;
 	font-family: monospace;
 }
+.source-edit input.narrow {
+	width: 6em;
+}
+.import-rules td {
+	padding-right: 1em;
+	border: none;
+}
 .form-message {
 	border-left: 3px solid #393;
 	padding-left: 1em;

@@ -31,6 +31,7 @@ const GB_ROUTES = array(
 	'source/(\d+|none)' => array('source', 'id'),
 	'source/new' => array('source_edit'),
 	'source/(\d+)/edit' => array('source_edit', 'id'),
+	'source/(\d+)/import' => array('source_import', 'id'),
 	'language/([a-z]{2,3})' => array('language', 'code'),
 	'updates' => array('updates'),
 	'feed' => array('feed'),

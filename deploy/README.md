@@ -14,6 +14,7 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
 | `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
 | `render-worker.php` | site user | Renders the queued scores in the background (`gregobase-render@<site>.service`) |
+| `pdf-worker.php` | site user | Splits the PDFs uploaded into page images of the sources (`gregobase-pdf@<site>.service`, low priority) |
 | `add-maintainer.sh <login> --github <name>` | root | Gives a co-administrator SSH, `gregobase-maint` through sudo and MariaDB, without root (`--remove` takes it back) |
 | `maint.sh` (installed as `gregobase-maint`) | maintainers | Update, rollback, read-only mode, backup, restore, reload, logs |
 
@@ -237,6 +238,21 @@ it runs the new code. While the site is read-only (`READONLY`), the worker waits
 
 If the worker is stopped, nothing is lost: after 90 seconds without it, `chant_img.php` renders the scores itself
 again, as before the queue; the queued ones are rendered when the worker is back.
+
+## PDF worker
+
+`install.sh` installs `gregobase-pdf@<site>.service`, which runs `deploy/pdf-worker.php` as the site's user: it
+splits the PDFs uploaded at `/source/<id>/import` into the page images of the sources (see "Sources" in the
+README). It is apart from the rendering worker and has a lower priority (`Nice=15`, `IOSchedulingClass=idle`):
+a PDF of a thousand pages never delays the scores. On an existing installation, `update.sh` sets it up (with
+`install.sh --pdf-only`) and restarts it after each update. The uploads go to the site's `tmp/` (`GB_TEX_TMPDIR`),
+shared by PHP-FPM and the worker. While the site is read-only, the worker waits.
+
+    sudo systemctl status gregobase-pdf@gregobase
+    sudo journalctl -u gregobase-pdf@gregobase -n 50
+
+If it is stopped, the imports wait in the queue (the import page says so) and are split when it is back; an
+interrupted import starts again from the beginning, the source being changed only once every page is rendered.
 
 ### Checking the scores with gregorio
 
