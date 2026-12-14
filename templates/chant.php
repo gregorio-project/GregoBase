@@ -52,6 +52,10 @@ Please log-in or register if you would like to do it.
 <h4>Version</h4>
 <ul><li><?= h($c['version']) ?></li></ul>
 <?php endif; ?>
+<?php if(($c['language'] ?? 'la') !== 'la'): ?>
+<h4>Language</h4>
+<ul><li><?= h(gb_language_name($c['language'])) ?></li></ul>
+<?php endif; ?>
 <?php if($usage > ''): ?>
 <h4>Usage</h4>
 <ul><li><span class="usage <?= h($c['office-part']) ?>"><?= h($usage) ?></span></li></ul>
@@ -106,7 +110,7 @@ Please log-in or register if you would like to do it.
 <?php if(count($downloads['gabc']) > 1): ?>
 </ul></li>
 <?php endif; ?>
-<?php if($downloads['gabc'] && $downloads['spelling']): ?>
+<?php if($downloads['gabc'] && $downloads['spelling'] && ($c['language'] ?? 'la') === 'la'): ?>
 <li><details class="spelling"><summary>GABC with another spelling</summary>
 <form action="<?= h(u('chant/'.$c['id'].'/gabc')) ?>" method="get">
 <?php if($downloads['elements'] > 1): ?>
@@ -120,7 +124,7 @@ Please log-in or register if you would like to do it.
 <?php endforeach; ?>
 </select><br />
 <?php endforeach; ?>
-<small>Only the text of the syllables changes, and only in Latin.</small><br />
+<small>Only the text of the syllables changes.</small><br />
 <button type="submit">Download</button> <button type="submit" name="view" value="1">View</button>
 </form>
 </details></li>

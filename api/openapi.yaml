@@ -25,6 +25,7 @@ paths:
       parameters:
         - { name: usage, in: query, schema: { type: string, example: an }, description: "Code of the usage (see /usages)" }
         - { name: mode, in: query, schema: { type: string, example: "3" } }
+        - { name: language, in: query, schema: { type: string, example: "en" }, description: "ISO 639 code of the language of the text (la: Latin)" }
         - { name: source, in: query, schema: { type: integer }, description: "Id of a source" }
         - { name: tag, in: query, schema: { type: integer }, description: "Id of a tag" }
         - { name: since, in: query, schema: { type: string, example: "2026-12-01" }, description: "Only the chants changed since this date (Unix time or ISO 8601)" }
@@ -73,7 +74,7 @@ paths:
           schema: { type: string, example: "j,v,lig" }
           description: |
             Comma-separated spelling options, at most one of each pair. Only the text of the syllables changes
-            (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only when the text looks like Latin;
+            (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only for the chants in Latin (language la);
             the file then starts with a "% options:" comment.
               - i: j → i (Jesus → Iesus), except ij. / iij.
               - j: consonant i → j (Iesus → Jesus, eius → ejus), not in allelúia, quia
@@ -252,6 +253,7 @@ components:
         usage: { type: [string, "null"], description: "Code of the usage" }
         mode: { type: [string, "null"] }
         version: { type: [string, "null"] }
+        language: { type: string, description: "ISO 639 code of the language of the text (la: Latin)", example: "la" }
         duplicate_of: { type: [integer, "null"] }
         url: { type: string, format: uri, description: "Page of the chant on the site" }
         api: { type: string, format: uri }
@@ -277,6 +279,7 @@ components:
         mode: { type: [string, "null"] }
         mode_var: { type: [string, "null"], description: "Differentia, or other precision on the mode" }
         version: { type: [string, "null"] }
+        language: { type: string, description: "ISO 639 code of the language of the text (la: Latin)", example: "la" }
         cantus_id: { type: [string, "null"] }
         initial: { type: integer, description: "Lines of the initial: 0 (none), 1 or 2" }
         transcriber: { type: [string, "null"] }

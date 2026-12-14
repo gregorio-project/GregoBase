@@ -40,7 +40,7 @@ if(!$c && $id != '0') {
 	die('Wrong id');
 }
 if(!$c) { // new score: empty fields
-	$c = array_fill_keys(array('id','cantusid','version','incipit','initial','office-part','mode','mode_var','transcriber','commentary','headers','gabc','gabc_verses','tex_verses','remarks','copyrighted','duplicateof'), null);
+	$c = array_fill_keys(array('id','cantusid','version','language','incipit','initial','office-part','mode','mode_var','transcriber','commentary','headers','gabc','gabc_verses','tex_verses','remarks','copyrighted','duplicateof'), null);
 }
 $c_s = array();
 $sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = ?';
@@ -105,7 +105,7 @@ if(GB_READONLY) {
 	db_exec($sql, [(string)($mypost['incipit'] ?? '')]);
 	$id = db_insert_id();
 	$mypost['id'] = $id;
-	foreach(array('cantusid','version','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks') as $k) {
+	foreach(array('cantusid','version','language','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks') as $k) {
 		if(($mypost[$k] ?? '') > '' && $mypost[$k] != "(c4)") {
 			$sql = 'UPDATE '.db('chants').' SET `'.$k.'` = ? WHERE `id` = ?';
 			db_exec($sql, [(string)($mypost[$k]), intval($id)]);
@@ -164,6 +164,7 @@ if(GB_READONLY) {
 	unset($mypost['page']);
 	unset($mypost['sequence']);
 	unset($mypost['extent']);
+	$mypost['language'] ??= $c['language'];
 	$mypost = validate_chant_fields($mypost);
 
 	$new_tag_ids = tag_ids($mypost['tags'] ?? array());
@@ -171,7 +172,7 @@ if(GB_READONLY) {
 	sort($new_tags, SORT_NATURAL | SORT_FLAG_CASE); // values only, numbered from 0 like $tags
 	unset($mypost['tags']);
 
-	$fields = array('id','incipit','cantusid','version','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
+	$fields = array('id','incipit','cantusid','version','language','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
 	$old = array();
 	$new = array();
 	foreach($fields as $f) {

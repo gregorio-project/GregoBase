@@ -30,6 +30,12 @@ $remove = ' <a class="remove" href="#"><img src="'.u('list-remove.png').'" alt="
 <input id="cantusid" name="cantusid" value="<?= h($c['cantusid']) ?>" />
 <h4><label for="version">Version</label></h4>
 <input id="version" name="version" value="<?= h($c['version']) ?>" />
+<h4><label for="language">Language of the text</label></h4>
+<select id="language" name="language">
+<?php foreach(GB_LANGUAGES as $code => $name): ?>
+<option value="<?= h($code) ?>"<?= selected($c['language'] ?? 'la', $code) ?>><?= h($name) ?></option>
+<?php endforeach; ?>
+</select>
 <h4><label for="office-part">Usage</label></h4>
 <select id="office-part" name="office-part">
 <option value="">Choose usage</option>

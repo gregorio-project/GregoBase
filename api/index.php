@@ -3,7 +3,7 @@
  * Read-only JSON API of GregoBase (phase 2 of the modernisation), described in api/openapi.yaml.
  *
  *   /api/                        this list
- *   /api/chants                  chants (filters: usage, mode, source, tag, since; page, per_page)
+ *   /api/chants                  chants (filters: usage, mode, language, source, tag, since; page, per_page)
  *   /api/chants/{id}             one chant, with its GABC
  *   /api/chants/{id}/gabc        its GABC file (elem, first_verse, options), as download.php
  *   /api/sources, /api/sources/{id}
@@ -136,6 +136,9 @@ case 'chants':
 		if(isset($_GET['mode']) && $_GET['mode'] !== '') {
 			$where[] = 'c.mode = ?'; $params[] = (string)$_GET['mode'];
 		}
+		if(isset($_GET['language']) && $_GET['language'] !== '') {
+			$where[] = 'c.language = ?'; $params[] = (string)$_GET['language'];
+		}
 		if(isset($_GET['source']) && $_GET['source'] !== '') {
 			$where[] = 'EXISTS (SELECT 1 FROM '.db('chant_sources').' cs WHERE cs.chant_id = c.id AND cs.source = ?)';
 			$params[] = api_int_param('source', 0, 0, PHP_INT_MAX);
@@ -152,7 +155,7 @@ case 'chants':
 		$per_page = api_int_param('per_page', 100, 1, 1000);
 		$page = api_int_param('page', 1, 1, PHP_INT_MAX);
 		$total = (int)api_rows('SELECT COUNT(*) AS n FROM '.db('chants').' c'.$w, $params)[0]['n'];
-		$rows = api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.duplicateof FROM '.db('chants').' c'.$w
+		$rows = api_rows('SELECT c.id, c.incipit, c.`office-part`, c.mode, c.version, c.language, c.duplicateof FROM '.db('chants').' c'.$w
 			.' ORDER BY c.id LIMIT ? OFFSET ?', array_merge($params, array($per_page, ($page - 1) * $per_page)));
 		$items = array();
 		foreach($rows as $c) {

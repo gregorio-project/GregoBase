@@ -51,6 +51,11 @@ function gb_spelling_split($gabc) {
 	$text = '';
 	$n = strlen($gabc);
 	$i = 0;
+	// Headers typed by a contributor before a %% line of the score: kept as they are
+	if(preg_match('/^%%[ \t]*\r?$/m', $gabc, $m, PREG_OFFSET_CAPTURE)) {
+		$i = $m[0][1] + strlen($m[0][0]);
+		$parts[] = array('raw', substr($gabc, 0, $i));
+	}
 	while($i < $n) {
 		$ch = $gabc[$i];
 		if($ch == '(') {
@@ -342,29 +347,6 @@ function gb_spelling_accents3($gabc) {
 		}
 		return $chars;
 	});
-}
-
-/*
- * Whether the text of a score looks like Latin: these options would spoil a text in English,
- * French or German (John → Iohn, believe → belieue, Dieu → Djeu). GregoBase doesn't store the language
- * of a chant, so the letters and short words that Latin doesn't have tell it.
- */
-function gb_spelling_is_latin($gabc) {
-	$text = '';
-	foreach(gb_spelling_split($gabc) as $p) {
-		if($p[0] == 'text') $text .= preg_replace('#<(v|alt)>.*?</\1>|\[[^\]]*\]?|<[^>]*>|[{}]#su', '', $p[1]);
-	}
-	$text = mb_strtolower($text);
-	if(preg_match('/[wßçñèêàùüöäôâîûœ̀]/u', str_replace(array('œ', 'œ'.GB_SPELLING_ACUTE), '', $text))) return false;
-	preg_match_all('/\p{L}+/u', $text, $m);
-	$foreign = array('the', 'and', 'of', 'to', 'thy', 'thee', 'thou', 'be', 'he', 'him', 'our', 'with', 'for',
-		'le', 'la', 'les', 'du', 'au', 'aux', 'sur', 'nous', 'vous', 'il', 'dans', 'pour',
-		'und', 'der', 'das', 'ist', 'den', 'dem', 'mit');
-	$n = 0;
-	foreach($m[0] as $w) {
-		if(in_array($w, $foreign, true)) $n++;
-	}
-	return $n < 2;
 }
 
 // The spelling options, for $GB_GABC_OPTIONS: two options of the same group can't be chosen together.

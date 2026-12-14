@@ -10,6 +10,7 @@
 
 require_once(__DIR__.'/txt.php');
 require_once(__DIR__.'/gabc_spelling.php');
+require_once(__DIR__.'/language.php');
 
 // Annotation of the usage, above the initial: "Ant.", "R. br."... ('' when the usage has none)
 function gb_usage_annotation($c) {
@@ -141,7 +142,8 @@ function gb_header_value($v) {
 
 // Options of the GABC download (download.php?...&options=j,lig, /api/chants/{id}/gabc?options=j,lig).
 // Each option has a label and a function that changes the score (the part after %%) and returns it;
-// two options of the same 'group' can't be chosen together; 'latin' => true: only applied to a text in Latin.
+// two options of the same 'group' can't be chosen together; 'latin' => true: only applied to the chants in Latin
+// (language 'la').
 // The spelling options (I/J, U/V, ligatures, accents) are in include/gabc_spelling.php.
 // To add one: $GB_GABC_OPTIONS['name'] = array('label' => '...', 'apply' => function($gabc, $c) { return $gabc; });
 $GB_GABC_OPTIONS = gb_spelling_options();
@@ -196,7 +198,7 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 	}
 	$skipped = array();
 	foreach($options as $o) {
-		if(!empty($GB_GABC_OPTIONS[$o]['latin']) && !gb_spelling_is_latin($gabc)) {
+		if(!empty($GB_GABC_OPTIONS[$o]['latin']) && ($c['language'] ?? 'la') !== 'la') {
 			$skipped[] = $o;
 			continue;
 		}
@@ -207,7 +209,7 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 	if($options) {
 		$applied = array_diff($options, $skipped);
 		$out .= '% options: '.($applied ? implode(', ', $applied) : 'none');
-		if($skipped) $out .= ' (not applied, the text doesn\'t look like Latin: '.implode(', ', $skipped).')';
+		if($skipped) $out .= ' (not applied to a text in '.gb_language_name($c['language']).': '.implode(', ', $skipped).')';
 		$out .= "\n";
 	}
 	foreach(gb_gabc_headers($c, $chant_sources, $sources, $gabc) as $hd) {

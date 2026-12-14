@@ -58,11 +58,17 @@ final class GabcSpellingTest extends TestCase
 		$this->assertSame("(c4) Jam(f|vi) % iam (iam)\næ(gh[alt:ae]) Ve<alt>Iam uos</alt>(f)ni[Venit iam](g)te(h)", gb_spelling_lig(gb_spelling_j($g)));
 	}
 
-	public function testLatin(): void
+	public function testGuessLanguage(): void
 	{
-		$this->assertTrue(gb_spelling_is_latin('(c4) Ky(f)ri(g)e(h) e(f)lé(g)i(h)son.(g) Qui(f) est(g) in(h) cæ(g)lis(f) de(g) la(h)'));
-		$this->assertFalse(gb_spelling_is_latin('(c4) In(f) the(g) be(h)gin(g)ning(f) was(g) the(h) Word(g)'));
-		$this->assertFalse(gb_spelling_is_latin('(c4) Gloi(f)re(g) à(h) Dieu(g)'));
+		$this->assertSame('la', gb_guess_language(gb_gabc_lyrics('(c4) Be(f)á(g)ti(h) qui(f) ha(g)bi(h)tant(g) in(f) do(g)mo(h) tu(g)a,(f) Dó(g)mi(h)ne(g)'))[0]);
+		$this->assertSame('en', gb_guess_language(gb_gabc_lyrics('(c4) In(f) the(g) be(h)gin(g)ning(f) was(g) the(h) Word,(g) and(f) the(g) Word(h) was(g) with(f) God(g)'))[0]);
+		$this->assertSame('fr', gb_guess_language('Voici le jour que fit le Seigneur, pour nous allégresse et joie')[0]);
+		$this->assertSame('vi', gb_guess_language('Lạy Nữ Vương, Mẹ rất nhân lành')[0]);
+		// O, et, de, est are Latin words too; too short: no guess
+		$this->assertSame('la', gb_guess_language('O sacrum convivium in quo Christus sumitur, et mens impletur gratia')[0]);
+		$this->assertNull(gb_guess_language('Ave')[0]);
+		// Headers typed before %% aren't lyrics
+		$this->assertSame('Kyrie', trim(gb_gabc_lyrics("name: the font with the width;\n%%\n(c4) Ky(f)rie(g)")));
 	}
 
 	public function testOptions(): void
@@ -76,8 +82,8 @@ final class GabcSpellingTest extends TestCase
 		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) Iam(f) uos(g)')), array(), array(), null, false, array('j', 'v'));
 		$this->assertStringStartsWith("% options: j, v\n", $f);
 		$this->assertStringEndsWith("%%\n(c4) Jam(f) vos(g)\n", $f);
-		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) the(f) Word(g) was(h) John(g)')), array(), array(), null, false, array('j'));
-		$this->assertStringStartsWith("% options: none (not applied, the text doesn't look like Latin: j)\n", $f);
+		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) the(f) Word(g) was(h) John(g)'), 'language' => 'en'), array(), array(), null, false, array('j'));
+		$this->assertStringStartsWith("% options: none (not applied to a text in English: j)\n", $f);
 		$this->assertStringEndsWith("John(g)\n", $f);
 	}
 }
