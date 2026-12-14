@@ -595,7 +595,7 @@ PKGS=(apache2 mariadb-server php-fpm php-mysql php-mbstring php-xml php-curl php
       git curl rsync ca-certificates unzip sudo bubblewrap restic certbot python3-certbot-apache)
 if [ $SKIP_TEX = 0 ]; then
 	PKGS+=(texlive-luatex texlive-latex-extra texlive-music texlive-lang-european texlive-fonts-extra
-	       texlive-extra-utils fonts-lmodern mupdf-tools ghostscript build-essential)
+	       texlive-extra-utils fonts-lmodern fonts-noto-cjk mupdf-tools ghostscript build-essential)
 fi
 apt-get update -q
 # --no-upgrade: packages already there (on a server with other sites) are left as they are

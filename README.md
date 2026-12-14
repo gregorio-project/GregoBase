@@ -8,6 +8,7 @@
   * [gregorio](https://gregorio-project.github.io/) and GregorioTeX, both of the same version
   * [LuaLaTeX](https://www.tug.org/texlive/) with the packages `geometry`, `fullpage`, `multicol`, `paracol`,
     `Tabbing`, `longtable`, `zref`, `babel` (Latin) and `fontspec`, and the Libertinus Serif font
+  * The Noto Serif CJK fonts, for the Chinese, Japanese and Korean chants (`fonts-noto-cjk`)
   * [PDFCrop](https://ctan.org/pkg/pdfcrop)
   * [MuPDF](https://mupdf.com/) (`mutool`), for the PNG and SVG files
   * [Ghostscript](https://www.ghostscript.com/), for the EPS files and for PDFCrop
@@ -16,7 +17,7 @@ On Ubuntu 26.04 these come with:
 
     sudo apt install php8.5-mysql php8.5-mbstring \
         texlive-luatex texlive-latex-extra texlive-music texlive-lang-european \
-        texlive-fonts-extra texlive-extra-utils fonts-lmodern mupdf-tools ghostscript
+        texlive-fonts-extra texlive-extra-utils fonts-lmodern fonts-noto-cjk mupdf-tools ghostscript
 
 ### Install
 On Ubuntu, `deploy/install.sh` does all of this (and the nightly backups): see [deploy/README.md](deploy/README.md).

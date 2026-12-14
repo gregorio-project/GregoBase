@@ -14,5 +14,6 @@ require_once __DIR__.'/../include/gabc.php';
 require_once __DIR__.'/../include/auth.php';
 require_once __DIR__.'/../include/template.php';
 require_once __DIR__.'/../include/render_queue.php';
+require_once __DIR__.'/../include/render.php';
 require_once __DIR__.'/../include/router.php';
 require_once __DIR__.'/../include/tags.php';
