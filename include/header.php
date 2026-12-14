@@ -14,7 +14,6 @@ $back = gb_current_path();
 $menu = array(
 	array('Scores', u('scores'), !in_array($here, array('home', 'page', 'downloads', 'pleasefix', 'login', 'register', 'lostpassword', 'account'))),
 	array('Participate', u('participate'), $here_page == 'participate'),
-	array('Todo', u('todo'), $here_page == 'todo'),
 	array('About', u('about'), $here_page == 'about'),
 	array('Summary of GABC', u('gabc'), $here_page == 'gabc'),
 	array('Open data', u('downloads'), $here == 'downloads'),

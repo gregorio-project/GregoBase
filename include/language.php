@@ -162,3 +162,18 @@ function gb_guess_languages($text) {
 	if($values[1] >= 8 && $values[1] >= 0.4 * $values[0]) return array($codes[0], $codes[1]);
 	return $one === null ? array() : array($one);
 }
+
+// Number of chants by language, from rows (language, n) of a GROUP BY on the language field:
+// a bilingual chant ('la,fr') counts in both languages. Sorted by number, then by name.
+function gb_language_counts($rows) {
+	$counts = array();
+	foreach($rows as $r) {
+		foreach(gb_chant_languages($r) as $code) {
+			$counts[$code] = ($counts[$code] ?? 0) + (int)$r['n'];
+		}
+	}
+	uksort($counts, function($a, $b) use ($counts) {
+		return $counts[$b] <=> $counts[$a] ?: strcmp(gb_language_name($a), gb_language_name($b));
+	});
+	return $counts;
+}

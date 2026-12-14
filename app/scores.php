@@ -1,8 +1,11 @@
 <?php
-// List of the chants by incipit, usage, tag and source, with the latest updates
+// Entry points to the chants: incipit, usage, language, notation, source, the most used tags
+// (all of them on /tags), with the latest updates
 include('include/db.php');
 include('include/txt.php');
 include('include/sources.php');
+require_once('include/language.php');
+require_once('include/tags.php');
 $title = 'Home';
 
 $letters = db_column('SELECT DISTINCT UPPER(SUBSTRING(incipit,1,1)) AS letters FROM '.db('chants')." WHERE UPPER(incipit) REGEXP '^[A-ZÆŒ]' ORDER BY letters ASC");
@@ -12,12 +15,25 @@ foreach(db_column('SELECT DISTINCT `office-part` FROM '.db('chants').' WHERE `of
 	$usages[$u] = $txt['usage'][$u] ?? $u;
 }
 
-$tags = db_all('SELECT * FROM '.db('tags').' t WHERE EXISTS (SELECT * FROM '.db('chant_tags').' ts WHERE t.id = ts.tag_id) ORDER BY tag');
+// Languages other than Latin, with their number of chants (a bilingual chant counts in both)
+$languages = gb_language_counts(db_all('SELECT `language`, COUNT(*) AS n FROM '.db('chants').' WHERE `duplicateof` IS NULL GROUP BY `language`'));
+unset($languages['la']);
 
-$used_sources = db_column('SELECT DISTINCT source FROM '.db('chant_sources'));
+// Notations: the scores with neumes (nabc), same selection as /feature/nabc
+$nabc = (int)db_value('SELECT COUNT(*) FROM '.db('chants').' WHERE `duplicateof` IS NULL AND `gabc` LIKE ?', array('%|%'));
+
+// Tags: the most used ones here, all of them on /tags
+$tag_count = (int)db_value('SELECT COUNT(DISTINCT ct.tag_id) FROM '.db('chant_tags').' ct JOIN '.db('chants').' c ON c.id = ct.chant_id AND c.duplicateof IS NULL');
+$tags = gb_tags_with_counts(GB_HOME_TAGS);
+
+$source_counts = array();
+foreach(db_all('SELECT cs.source, COUNT(DISTINCT cs.chant_id) AS n FROM '.db('chant_sources').' cs GROUP BY cs.source') as $r) {
+	$source_counts[$r['source']] = (int)$r['n'];
+}
 $source_list = array();
 foreach($sources as $id => $s) {
-	if(in_array($id, $used_sources) || $s['pages']) {
+	if(isset($source_counts[$id]) || $s['pages']) {
+		$s['count'] = $source_counts[$id] ?? 0;
 		$source_list[$id] = $s;
 	}
 }
@@ -33,5 +49,5 @@ foreach(db_all('SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT 10
 }
 
 include('include/header.php');
-template('scores', compact('letters', 'usages', 'tags', 'source_list', 'no_source', 'updates'));
+template('scores', compact('letters', 'usages', 'languages', 'nabc', 'tags', 'tag_count', 'source_list', 'no_source', 'updates'));
 include('include/footer.php');
