@@ -2,26 +2,31 @@
 # Install GregoBase on Ubuntu (26.04, also works on 24.04): production, test instance or new server.
 #
 #   sudo deploy/install.sh --site gregobase-test --domain test.gregobase.net --branch master \
-#        --data public --test
+#        --data public --test --tls
 #
 # The script can be run again: what is already in place is kept (database, config.php, accounts).
 # It never touches another site of the server. See deploy/README.md.
 set -euo pipefail
 
 REPO_URL=https://github.com/gregorio-project/gregobase.git
+REPO_SET=0
 SITE=
 DOMAIN=
 ALIASES=()
+ALIASES_SET=0
+REDIRECTS=()
+REDIRECTS_SET=0
 BRANCH=master
 BRANCH_SET=0
 DATA=public          # public: the nightly public dump of the site, empty: structure only, none: nothing (restore a backup)
-DUMP_URL=https://gregobase.selapa.net/downloads/gregobase.sql.gz
+DUMP_URL=https://gregobase.net/downloads/gregobase.sql.gz
 TEST=0
 TLS=0
 BACKUP=0
 BACKUP_ONLY=0
 EXPORT_ONLY=0
 RENDER_ONLY=0
+WEB_ONLY=0
 DB=
 DB_WP=
 SKIP_TEX=0
@@ -35,8 +40,10 @@ usage() {
 
 Options:
   --site NAME            system user, database and file names (required), e.g. gregobase or gregobase-test
-  --domain NAME          Apache ServerName (required)
-  --alias NAME           extra ServerAlias (repeatable)
+  --domain NAME          address of the site, Apache ServerName (required)
+  --alias NAME           extra name that serves the site too (repeatable)
+  --redirect-from NAME   name that redirects to https://<domain>/ with the same path (repeatable), e.g. the
+                         former address of the site: when --domain changes, the former one is added by itself
   --branch NAME          git branch to deploy (default: master)
   --repo URL             git repository (default: $REPO_URL)
   --data public|empty|none
@@ -50,10 +57,13 @@ Options:
                          existing installation (deploy/update.sh does it after an update)
   --render-only          only set up the rendering worker (deploy/render-worker.php, queue of the scores)
                          of an existing installation (deploy/update.sh does it after an update)
+  --web-only             only write the Apache sites (and get the certificate with --tls) of an existing
+                         installation: to change its domain or its redirections
   --db NAME              database name (default: <site>, with _ for -)
   --db-wp NAME           former WordPress database, whose contributors' accounts and blog are imported
                          once (only for a site that still had WordPress; default: none)
-  --tls                  get a Let's Encrypt certificate with certbot (the DNS must point here)
+  --tls                  get a Let's Encrypt certificate for all the names (the DNS must point here), renewed
+                         by certbot's timer
   --gregorio VERSION     gregorio version to build if missing (default: $GREGORIO_VERSION)
   --skip-tex             don't install TeX Live and gregorio (development without score rendering)
 USAGE
@@ -64,9 +74,10 @@ while [ $# -gt 0 ]; do
 	case $1 in
 		--site) SITE=$2; shift ;;
 		--domain) DOMAIN=$2; shift ;;
-		--alias) ALIASES+=("$2"); shift ;;
+		--alias) ALIASES+=("$2"); ALIASES_SET=1; shift ;;
+		--redirect-from) REDIRECTS+=("$2"); REDIRECTS_SET=1; shift ;;
 		--branch) BRANCH=$2; BRANCH_SET=1; shift ;;
-		--repo) REPO_URL=$2; shift ;;
+		--repo) REPO_URL=$2; REPO_SET=1; shift ;;
 		--data) DATA=$2; shift ;;
 		--dump-url) DUMP_URL=$2; shift ;;
 		--test) TEST=1 ;;
@@ -75,6 +86,7 @@ while [ $# -gt 0 ]; do
 		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
 		--export-only) EXPORT_ONLY=1 ;;
 		--render-only) RENDER_ONLY=1 ;;
+		--web-only) WEB_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
 		--gregorio) GREGORIO_VERSION=$2; shift ;;
@@ -92,22 +104,41 @@ case $DATA in public|empty|none) ;; *) usage 1 ;; esac
 
 HOME_DIR=$WWW_ROOT/$SITE
 PUBLIC=$HOME_DIR/public
-DB=${DB:-${SITE//-/_}}
-DB_USER=${DB}
 STATE=/etc/gregobase/sites/$SITE.conf   # settings of this installation, read by update.sh, backup.sh...
 OLD_STATE=$HOME_DIR/.gregobase-install  # where they were before December 2026 (moved by update.sh)
 MIRROR=/var/lib/gregobase/src.git
 cd /
-# Settings of an existing installation: the former WordPress database and the branch are remembered
+# Settings of an existing installation: what isn't given again is remembered (database, branch, names...)
 state_get() { # key: from the settings (or the old file, if root's); only plain values
 	local f=$STATE
 	[ -f "$f" ] || f=$OLD_STATE
 	[ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %u "$f")" = 0 ] || return 0
-	sed -n "s/^$1=\([A-Za-z0-9._\/:@+-]*\)\$/\1/p" "$f" | tail -1
+	sed -n "s/^$1=\([A-Za-z0-9._\/:@+,-]*\)\$/\1/p" "$f" | tail -1
 }
-if [ -z "$DB_WP" ]; then
-	DB_WP=$(state_get DB_WP)
+[ -n "$DB" ] || DB=$(state_get DB)
+DB=${DB:-${SITE//-/_}}
+DB_USER=${DB}
+[ -n "$DB_WP" ] || DB_WP=$(state_get DB_WP)
+[ "$(state_get TEST)" = 1 ] && TEST=1
+if [ $REPO_SET = 0 ] && [ -n "$(state_get REPO)" ]; then REPO_URL=$(state_get REPO); fi
+[ $ALIASES_SET = 1 ] || IFS=, read -r -a ALIASES <<< "$(state_get ALIASES)"
+[ $REDIRECTS_SET = 1 ] || IFS=, read -r -a REDIRECTS <<< "$(state_get REDIRECT_FROM)"
+OLD_DOMAIN=$(state_get DOMAIN)
+in_list() { local x=$1; shift; local y; for y in "$@"; do [ "$x" = "$y" ] && return 0; done; return 1; }
+# The former address of a site whose domain changes redirects to the new one
+if [ -n "$OLD_DOMAIN" ] && [ "$OLD_DOMAIN" != "$DOMAIN" ] && ! in_list "$OLD_DOMAIN" "${ALIASES[@]}" "${REDIRECTS[@]}"; then
+	REDIRECTS+=("$OLD_DOMAIN")
+	echo "The domain changes from $OLD_DOMAIN to $DOMAIN: $OLD_DOMAIN will redirect to $DOMAIN"
 fi
+# Neither the domain nor an alias is redirected; each name once
+r=()
+for n in "${REDIRECTS[@]}"; do
+	[ "$n" = "$DOMAIN" ] || in_list "$n" "${ALIASES[@]}" "${r[@]}" || r+=("$n")
+done
+REDIRECTS=("${r[@]}")
+for n in "$DOMAIN" "${ALIASES[@]}" "${REDIRECTS[@]}"; do
+	[[ $n =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] || { echo "Invalid name: $n" >&2; exit 1; }
+done
 
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 as_site() { sudo -u "$SITE" -H "$@"; }
@@ -140,6 +171,8 @@ DB=$DB
 DB_WP=$DB_WP
 TEST=$TEST
 REPO=$REPO_URL
+ALIASES=$(IFS=,; echo "${ALIASES[*]}")
+REDIRECT_FROM=$(IFS=,; echo "${REDIRECTS[*]}")
 STATE
 	[ -n "$prefix" ] && echo "WP_PREFIX=$prefix" >> "$STATE.new"
 	chmod 644 "$STATE.new"
@@ -282,6 +315,243 @@ UNIT
 	service_ctl enable --now "gregobase-render@$SITE.service"
 }
 
+# ---------------------------------------------------------------- Apache sites and certificate
+# <site>.conf serves the site at https://<domain>/ (and its aliases); <site>-redirect.conf sends the other names
+# (former address, gregobase.org...) to the same path there. The certificate (Let's Encrypt, one for all the
+# names, named after the site) is obtained with certbot --webroot, which never changes these files.
+VHOST=/etc/apache2/sites-available/$SITE.conf
+RVHOST=/etc/apache2/sites-available/$SITE-redirect.conf
+LE_VHOST=/etc/apache2/sites-available/$SITE-le-ssl.conf   # written by certbot --apache before December 2026
+ACME_ROOT=/var/www/letsencrypt
+CERT_DIR=/etc/letsencrypt/live/$SITE
+APACHE_BACKUP=/etc/gregobase/apache-backup
+HTTPS=0
+[ -f "$CERT_DIR/fullchain.pem" ] && HTTPS=1
+
+all_names() { printf '%s\n' "$DOMAIN" "${ALIASES[@]}" "${REDIRECTS[@]}"; }
+
+# PHP-FPM handler of an existing installation: from its pool, or from the Apache site that serves it
+find_handler() {
+	local f s
+	for f in /etc/php/*/fpm/pool.d/"$SITE".conf; do
+		[ -f "$f" ] || continue
+		s=$(sed -n 's/^[[:space:]]*listen[[:space:]]*=[[:space:]]*\(\/[^[:space:];]*\)[[:space:]]*$/\1/p' "$f" | head -1)
+		[ -n "$s" ] && { echo "proxy:unix:$s|fcgi://localhost"; return 0; }
+	done
+	for f in "$VHOST" /etc/apache2/sites-enabled/*; do
+		if [ ! -f "$f" ] || ! grep -qF "$PUBLIC" "$f"; then continue; fi
+		s=$(sed -n 's/^[[:space:]]*SetHandler[[:space:]]*"\{0,1\}\(proxy:[^"[:space:]]*\)"\{0,1\}[[:space:]]*$/\1/p' "$f" | head -1)
+		[ -n "$s" ] && { echo "$s"; return 0; }
+	done
+	return 1
+}
+
+# Enabled Apache sites, other than this one's, that answer to one of its names
+apache_conflicts() {
+	local f real n re
+	for f in /etc/apache2/sites-enabled/*; do
+		[ -e "$f" ] || continue
+		real=$(readlink -f "$f")
+		case $real in "$VHOST"|"$RVHOST"|"$LE_VHOST") continue ;; esac
+		while read -r n; do
+			re="^[[:space:]]*Server(Name|Alias)([[:space:]]+[^[:space:]]+)*[[:space:]]+${n//./\\.}(:[0-9]+)?([[:space:]]|\$)"
+			grep -qiE "$re" "$real" && echo "  $real: $n"
+		done < <(all_names)
+	done
+	return 0
+}
+
+backup_conf() { # file: copied to $APACHE_BACKUP before it's replaced
+	[ -f "$1" ] || return 0
+	install -d -m 700 "$APACHE_BACKUP"
+	cp -p "$1" "$APACHE_BACKUP/$(basename "$1").$(date +%Y%m%d-%H%M%S)"
+}
+
+vhost_site() { # what serves the site
+	echo "	DocumentRoot $PUBLIC"
+	echo "	<Directory $PUBLIC>"
+	echo "		Options FollowSymLinks"
+	echo "		AllowOverride All"
+	echo "		Require all granted"
+	echo "	</Directory>"
+	echo "	<FilesMatch \"\\.php\$\">"
+	echo "		SetHandler \"$HANDLER\""
+	echo "	</FilesMatch>"
+	echo "	# git metadata isn't for the web"
+	echo "	RedirectMatch 404 /\\.git"
+	[ $TEST = 1 ] && echo "	Header always set X-Robots-Tag \"noindex, nofollow\""
+	echo "	ErrorLog \${APACHE_LOG_DIR}/$SITE-error.log"
+	echo "	CustomLog \${APACHE_LOG_DIR}/$SITE-access.log combined"
+}
+vhost_acme() { # Let's Encrypt's challenges, over plain HTTP
+	echo "	Alias /.well-known/acme-challenge/ $ACME_ROOT/.well-known/acme-challenge/"
+	echo "	<Directory $ACME_ROOT>"
+	echo "		Require all granted"
+	echo "	</Directory>"
+}
+vhost_to_domain() { # port: permanent redirection to the same path (and query string) at https://<domain>/
+	if [ "$1" = 80 ]; then
+		echo "	RedirectMatch 301 \"^/(?!\\.well-known/acme-challenge/)(.*)\$\" \"https://$DOMAIN/\$1\""
+	else
+		echo "	RedirectMatch 301 \"^/(.*)\$\" \"https://$DOMAIN/\$1\""
+	fi
+}
+vhost_tls() {
+	echo "	SSLEngine on"
+	echo "	SSLCertificateFile $CERT_DIR/fullchain.pem"
+	echo "	SSLCertificateKeyFile $CERT_DIR/privkey.pem"
+}
+vhost_names() { # ServerName and ServerAlias lines
+	local first=1 n
+	for n in "$@"; do
+		if [ $first = 1 ]; then echo "	ServerName $n"; first=0; else echo "	ServerAlias $n"; fi
+	done
+}
+
+setup_apache() {
+	log "Apache: $DOMAIN$([ ${#ALIASES[@]} -gt 0 ] && echo " (also ${ALIASES[*]})")$([ ${#REDIRECTS[@]} -gt 0 ] && echo ", redirected from ${REDIRECTS[*]}")"
+	local conflicts
+	conflicts=$(apache_conflicts)
+	if [ -n "$conflicts" ]; then
+		echo "Other enabled Apache sites answer to these names:" >&2
+		echo "$conflicts" >&2
+		echo "Check them, disable them (sudo a2dissite <name>), then run this again." >&2
+		exit 1
+	fi
+	# A site written by hand, or that certbot --apache changed, is only replaced when this script manages the
+	# certificate (otherwise the site would lose HTTPS)
+	if [ -f "$VHOST" ] && { ! grep -q "written by deploy/install.sh" "$VHOST" || grep -q "RewriteEngine" "$VHOST"; } \
+		&& [ $HTTPS = 0 ] && [ $TLS = 0 ]; then
+		echo "$VHOST wasn't written by this script, or certbot changed it: kept (use --tls to replace it)"
+		return 0
+	fi
+	[ $HTTPS = 1 ] && a2enmod -q ssl >/dev/null
+	a2enmod -q alias headers rewrite proxy_fcgi setenvif >/dev/null
+	install -d -m 755 "$ACME_ROOT" "$ACME_ROOT/.well-known" "$ACME_ROOT/.well-known/acme-challenge"
+
+	# Copies of the current files, put back if Apache refuses the new ones
+	local snap f
+	snap=$(mktemp -d)
+	for f in "$VHOST" "$RVHOST" "$LE_VHOST"; do
+		[ -f "$f" ] && cp -p "$f" "$snap/"
+		[ -e "/etc/apache2/sites-enabled/$(basename "$f")" ] && touch "$snap/$(basename "$f").enabled"
+	done
+	backup_conf "$VHOST"
+
+	{
+		echo "# GregoBase ($SITE), written by deploy/install.sh (changes are lost when it runs again)"
+		echo "<VirtualHost *:80>"
+		vhost_names "$DOMAIN" "${ALIASES[@]}"
+		vhost_acme
+		if [ $HTTPS = 1 ]; then
+			vhost_to_domain 80
+			echo "	CustomLog \${APACHE_LOG_DIR}/$SITE-access.log combined"
+		else
+			vhost_site
+		fi
+		echo "</VirtualHost>"
+		if [ $HTTPS = 1 ]; then
+			echo "<VirtualHost *:443>"
+			vhost_names "$DOMAIN" "${ALIASES[@]}"
+			vhost_site
+			vhost_tls
+			echo "</VirtualHost>"
+		fi
+	} > "$VHOST"
+	a2ensite -q "$SITE" >/dev/null
+
+	if [ ${#REDIRECTS[@]} -gt 0 ]; then
+		backup_conf "$RVHOST"
+		{
+			echo "# GregoBase ($SITE): names redirected to https://$DOMAIN/, written by deploy/install.sh"
+			echo "<VirtualHost *:80>"
+			vhost_names "${REDIRECTS[@]}"
+			vhost_acme
+			vhost_to_domain 80
+			echo "	CustomLog \${APACHE_LOG_DIR}/$SITE-redirect.log combined"
+			echo "</VirtualHost>"
+			if [ $HTTPS = 1 ]; then
+				echo "<VirtualHost *:443>"
+				vhost_names "${REDIRECTS[@]}"
+				vhost_to_domain 443
+				vhost_tls
+				echo "	CustomLog \${APACHE_LOG_DIR}/$SITE-redirect.log combined"
+				echo "</VirtualHost>"
+			fi
+		} > "$RVHOST"
+		a2ensite -q "$SITE-redirect" >/dev/null
+	elif [ -f "$RVHOST" ]; then
+		backup_conf "$RVHOST"
+		a2dissite -q "$SITE-redirect" >/dev/null || true
+		rm -f "$RVHOST"
+	fi
+
+	# certbot --apache's own HTTPS site is replaced by ours
+	if [ $HTTPS = 1 ] && [ -f "$LE_VHOST" ]; then
+		backup_conf "$LE_VHOST"
+		a2dissite -q "$SITE-le-ssl" >/dev/null || true
+		rm -f "$LE_VHOST"
+		echo "certbot's $LE_VHOST replaced (copy in $APACHE_BACKUP)"
+	fi
+
+	if ! apache2ctl configtest; then
+		echo "Apache refuses the new sites: former ones put back (new ones in $APACHE_BACKUP/*.refused)" >&2
+		install -d -m 700 "$APACHE_BACKUP"
+		for f in "$VHOST" "$RVHOST" "$LE_VHOST"; do
+			[ -f "$f" ] && cp -p "$f" "$APACHE_BACKUP/$(basename "$f").refused"
+			a2dissite -q "$(basename "$f" .conf)" >/dev/null 2>&1 || true
+			rm -f "$f"
+			if [ -f "$snap/$(basename "$f")" ]; then
+				cp -p "$snap/$(basename "$f")" "$f"
+				[ -f "$snap/$(basename "$f").enabled" ] && a2ensite -q "$(basename "$f" .conf)" >/dev/null
+			fi
+		done
+		rm -rf "$snap"
+		exit 1
+	fi
+	rm -rf "$snap"
+	service_ctl reload apache2
+}
+
+# Let's Encrypt certificate for all the names: they must all point to this server, IPv6 too (a forgotten
+# AAAA record of the registrar's parking page is enough to make Let's Encrypt fail)
+get_cert() {
+	local mine bad=() n a ok args=()
+	mine=" $(hostname -I 2>/dev/null) "
+	while read -r n; do
+		ok=0
+		while read -r a; do
+			if [[ $mine == *" $a "* ]]; then ok=1; else ok=0; break; fi
+		done < <(getent ahosts "$n" | awk '{print $1}' | sort -u)
+		[ $ok = 1 ] || bad+=("$n")
+		args+=(-d "$n")
+	done < <(all_names)
+	if [ ${#bad[@]} -gt 0 ]; then
+		echo "These names don't point (only) to this server ($(hostname -I 2>/dev/null)):" >&2
+		for n in "${bad[@]}"; do echo "  $n: $(getent ahosts "$n" | awk '{print $1}' | sort -u | tr '\n' ' ')" >&2; done
+		echo "Fix their A/AAAA records (or leave them out), wait for the DNS, then run this again." >&2
+		exit 1
+	fi
+	# The challenges are answered over HTTP by the sites written now (plain HTTP if there's no certificate yet)
+	setup_apache
+	log "Let's Encrypt certificate $SITE: $(all_names | tr '\n' ' ')"
+	certbot certonly --webroot -w "$ACME_ROOT" --cert-name "$SITE" "${args[@]}" \
+		--non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
+		--deploy-hook "systemctl reload apache2"
+	[ -f "$CERT_DIR/fullchain.pem" ] && HTTPS=1
+}
+
+# include/config.php may still name the former domain (GB_BASE_URL, banner of a test instance)
+check_config_names() {
+	local config=$PUBLIC/include/config.php
+	[ -n "$OLD_DOMAIN" ] && [ "$OLD_DOMAIN" != "$DOMAIN" ] && [ -f "$config" ] || return 0
+	if grep -qF "$OLD_DOMAIN" "$config"; then
+		echo "NOTE: $config still names $OLD_DOMAIN:"
+		grep -nF "$OLD_DOMAIN" "$config"
+		echo "Change it with: sudo -u $SITE nano $config"
+	fi
+}
+
 if [ $RENDER_ONLY = 1 ]; then
 	[ -f "$PUBLIC/deploy/render-worker.php" ] || { echo "$PUBLIC/deploy/render-worker.php is missing: update the code first" >&2; exit 1; }
 	setup_render
@@ -300,6 +570,21 @@ if [ $BACKUP_ONLY = 1 ]; then
 	[ -f "$STATE" ] || write_state
 	export_deploy
 	setup_backup
+	exit 0
+fi
+
+if [ $WEB_ONLY = 1 ]; then
+	# Existing installation: only its Apache sites (new domain, redirections, certificate)
+	[ -d "$PUBLIC" ] || { echo "$PUBLIC is missing: not an existing installation" >&2; exit 1; }
+	HANDLER=$(find_handler) || { echo "PHP-FPM of $SITE not found (no pool /etc/php/*/fpm/pool.d/$SITE.conf, no Apache site with $PUBLIC)" >&2; exit 1; }
+	echo "PHP: $HANDLER"
+	if [ $TLS = 1 ]; then get_cert; fi
+	setup_apache
+	write_state
+	check_config_names
+	log "Done"
+	echo "Site: http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/"
+	[ ${#REDIRECTS[@]} -gt 0 ] && echo "Redirected to it: ${REDIRECTS[*]}"
 	exit 0
 fi
 
@@ -434,40 +719,9 @@ for prof in msmtp usr.bin.msmtp; do
 done
 
 # ---------------------------------------------------------------- Apache
-log "Apache vhost $DOMAIN"
-VHOST=/etc/apache2/sites-available/$SITE.conf
-{
-	echo "# GregoBase ($SITE), written by deploy/install.sh"
-	echo "<VirtualHost *:80>"
-	echo "	ServerName $DOMAIN"
-	for a in "${ALIASES[@]}"; do echo "	ServerAlias $a"; done
-	echo "	DocumentRoot $PUBLIC"
-	echo "	<Directory $PUBLIC>"
-	echo "		Options FollowSymLinks"
-	echo "		AllowOverride All"
-	echo "		Require all granted"
-	echo "	</Directory>"
-	echo "	<FilesMatch \"\\.php\$\">"
-	echo "		SetHandler \"proxy:unix:$SOCK|fcgi://localhost\""
-	echo "	</FilesMatch>"
-	echo "	# git metadata isn't for the web"
-	echo "	RedirectMatch 404 /\\.git"
-	[ $TEST = 1 ] && echo "	Header always set X-Robots-Tag \"noindex, nofollow\""
-	echo "	ErrorLog \${APACHE_LOG_DIR}/$SITE-error.log"
-	echo "	CustomLog \${APACHE_LOG_DIR}/$SITE-access.log combined"
-	echo "</VirtualHost>"
-} > "$VHOST.new"
-# certbot adds its own *-le-ssl.conf and a redirect to this file: don't overwrite a vhost changed since
-if [ -f "$VHOST" ] && ! grep -q "written by deploy/install.sh" "$VHOST"; then
-	echo "$VHOST exists and wasn't written by this script: new version left in $VHOST.new"
-elif [ -f "$VHOST" ] && grep -q "RewriteEngine" "$VHOST"; then
-	echo "$VHOST already has certbot's redirect: kept (new version in $VHOST.new)"
-else
-	mv "$VHOST.new" "$VHOST"
-fi
-a2ensite -q "$SITE" >/dev/null
-apache2ctl configtest
-service_ctl reload apache2
+HANDLER="proxy:unix:$SOCK|fcgi://localhost"
+if [ $TLS = 1 ]; then get_cert; fi   # writes the sites in plain HTTP first, for Let's Encrypt
+setup_apache
 
 # ---------------------------------------------------------------- TeX font cache and sandbox
 TEX_WRAPPER_LINE="// define('GB_TEX_WRAPPER', 'bwrap ...'); // TeX not installed"
@@ -488,7 +742,7 @@ fi
 if [ ! -f "$CONFIG" ]; then
 	log "include/config.php"
 	NOTICE="// define('GB_SITE_NOTICE', '...');"
-	[ $TEST = 1 ] && NOTICE="define('GB_SITE_NOTICE', 'This is the test instance of GregoBase: changes made here are not kept. The real site is https://gregobase.selapa.net');"
+	[ $TEST = 1 ] && NOTICE="define('GB_SITE_NOTICE', 'This is the test instance of GregoBase: changes made here are not kept. The real site is https://gregobase.net');"
 	as_site tee "$CONFIG" > /dev/null <<PHP
 <?php
 // Local settings of $SITE, written by deploy/install.sh (see include/config.sample.php)
@@ -565,19 +819,13 @@ write_state
 setup_export
 [ $SKIP_TEX = 0 ] && setup_render
 
-# ---------------------------------------------------------------- TLS
-if [ $TLS = 1 ]; then
-	log "Let's Encrypt"
-	DOMAINS=(-d "$DOMAIN"); for a in "${ALIASES[@]}"; do DOMAINS+=(-d "$a"); done
-	certbot --apache --non-interactive --agree-tos --register-unsafely-without-email --redirect "${DOMAINS[@]}"
-fi
-
 log "Done"
-echo "Site:       http$([ $TLS = 1 ] && echo s)://$DOMAIN/scores.php"
+echo "Site:       http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/"
+[ ${#REDIRECTS[@]} -gt 0 ] && echo "Redirected: ${REDIRECTS[*]}"
 echo "Files:      $HOME_DIR (user $SITE)"
 echo "Database:   $DB"
 [ -f "$ACCOUNTS" ] && echo "Accounts:   sudo cat $ACCOUNTS"
 [ $TEST = 1 ] && echo "Updates:    every 10 min from $BRANCH (systemctl list-timers 'gregobase-update@*')"
-echo "Open data:  http$([ $TLS = 1 ] && echo s)://$DOMAIN/downloads.php, written every night (systemctl list-timers 'gregobase-export@*')"
+echo "Open data:  http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/downloads, written every night (systemctl list-timers 'gregobase-export@*')"
 echo "Rendering:  systemctl status gregobase-render@$SITE (queue of the scores to render)"
 exit 0

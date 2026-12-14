@@ -41,7 +41,7 @@ foreach(array('/etc/gregobase/sites/'.$site.'.conf', dirname($root).'/.gregobase
 	$state = @parse_ini_file($f, false, INI_SCANNER_RAW);
 	if(!empty($state['DOMAIN'])) $base_url = 'https://'.$state['DOMAIN'].'/';
 }
-if(!$base_url) $base_url = 'https://gregobase.selapa.net/';
+if(!$base_url) $base_url = 'https://gregobase.net/';
 $base_url = rtrim($base_url, '/').'/';
 
 $dir = rtrim($opts['dir'] ?? $root.'/downloads', '/');

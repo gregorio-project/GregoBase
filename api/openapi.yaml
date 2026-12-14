@@ -4,7 +4,7 @@ info:
   version: "1.0"
   summary: Read-only access to the Gregorian chant scores of GregoBase
   description: |
-    Read-only JSON API of [GregoBase](https://gregobase.selapa.net/), a database of Gregorian chant scores in GABC.
+    Read-only JSON API of [GregoBase](https://gregobase.net/), a database of Gregorian chant scores in GABC.
     No key is needed and it can be called from any web page (CORS). The whole database is also exported every
     night (SQL, JSON with the same records as this API, and ZIP archives of GABC files): see /downloads.
 
@@ -14,7 +14,7 @@ info:
     name: CC0 1.0 (data)
     url: https://creativecommons.org/publicdomain/zero/1.0/
 servers:
-  - url: https://gregobase.selapa.net/api
+  - url: https://gregobase.net/api
   - url: https://test.gregobase.net/api
     description: Test instance (public dump, changes not kept)
 paths:
