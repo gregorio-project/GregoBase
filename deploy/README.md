@@ -1,7 +1,7 @@
 # Installing, updating and backing up GregoBase
 
 These scripts install GregoBase on a plain Ubuntu server (26.04, also tested on 24.04) the same way as
-gregobase.selapa.net on ks4: one system user per site in `/srv/www/<site>`, `public/` as a git checkout,
+gregobase.net on ks4: one system user per site in `/srv/www/<site>`, `public/` as a git checkout,
 its own PHP-FPM pool, Apache vhost, database, and score rendering in a bubblewrap sandbox.
 They serve three cases: the public test instance, a reinstallation after a disaster, and a development copy.
 
@@ -48,7 +48,7 @@ to the GitHub repository: whoever can push to a branch can have code run as root
         --branch master --data public --test --tls
 
 With `--test`:
-* the data is the public dump of the site (`https://gregobase.selapa.net/downloads/gregobase.sql.gz`, written every
+* the data is the public dump of the site (`https://gregobase.net/downloads/gregobase.sql.gz`, written every
   night by `export.php`, without personal data; another one with `--dump-url`): no real account is ever copied there,
   and `restore.sh` refuses to run on a test instance;
 * there are two accounts, `admin` and `tester` (passwords in `/srv/www/gregobase-test/accounts.txt`);
@@ -150,10 +150,36 @@ scores) and the Apache, PHP and AppArmor settings.
 Kept: 14 daily, 8 weekly and 12 monthly snapshots. A failed backup leaves the unit failed:
 `systemctl status gregobase-backup@gregobase`, `journalctl -u gregobase-backup@gregobase`.
 
-On a server installed before these scripts (gregobase.selapa.net on ks4), once the code is up to date:
+On a server installed before these scripts (the production site on ks4), once the code is up to date:
 
     sudo /srv/www/gregobase/public/deploy/install.sh --backup-only --site gregobase \
-        --domain gregobase.selapa.net --db grego --db-wp grego_wp
+        --domain gregobase.net --db grego --db-wp grego_wp
+
+## Domain, redirections and certificate
+
+The site answers at `https://<domain>/` (`--domain`, and the names given with `--alias`). The names given with
+`--redirect-from` send a permanent redirection (301) to the same path and query string there, so that the old
+links keep working: `http://gregobase.selapa.net/chant.php?id=132` goes to `https://gregobase.net/chant.php?id=132`,
+which the site redirects in turn to `https://gregobase.net/chant/132`.
+
+`install.sh` writes two Apache sites: `/etc/apache2/sites-available/<site>.conf` (the site, and plain HTTP
+redirected to HTTPS) and `<site>-redirect.conf` (the redirected names). With `--tls`, it gets one Let's Encrypt
+certificate for all these names, named after the site (`/etc/letsencrypt/live/<site>`), with `certbot certonly
+--webroot` (`/var/www/letsencrypt`): certbot never changes the Apache files, and its timer renews the certificate
+and reloads Apache. Before asking for it, the script checks that every name points to this server only (A and AAAA
+records). The names are remembered in `/etc/gregobase/sites/<site>.conf` (`ALIASES=`, `REDIRECT_FROM=`).
+
+To change the domain of an existing installation, or its redirections, without touching anything else:
+
+    sudo /srv/www/gregobase/public/deploy/install.sh --web-only --tls --site gregobase --domain gregobase.net \
+        --redirect-from gregobase.org --redirect-from www.gregobase.org --redirect-from www.gregobase.net
+
+The former domain (in the settings) is added to the redirected names by itself. The script stops if another enabled
+Apache site answers to one of the names, and puts the former files back if Apache refuses the new ones (copies of
+the replaced files in `/etc/gregobase/apache-backup`). The HTTPS site that an earlier `certbot --apache` wrote
+(`<site>-le-ssl.conf`) is replaced; its certificate can then be deleted (`sudo certbot delete --cert-name <name>`).
+`GB_BASE_URL` (in `include/config.php`), if it is set, must name the new domain: the script warns if it still names
+the former one.
 
 ## Open data (nightly export)
 
@@ -161,7 +187,7 @@ On a server installed before these scripts (gregobase.selapa.net on ks4), once t
 site's user, and a first export right away. On an existing installation, `update.sh` sets it up (with
 `install.sh --export-only`, which also installs PHP's zip extension if it's missing), or by hand:
 
-    sudo /srv/www/gregobase/public/deploy/install.sh --export-only --site gregobase --domain gregobase.selapa.net
+    sudo /srv/www/gregobase/public/deploy/install.sh --export-only --site gregobase --domain gregobase.net
 
 The files go to `public/downloads/` (not versioned, not in the backups), listed on `downloads.php` ("Open data"):
 
@@ -207,7 +233,9 @@ before it is rendered again.
 
 ## Reinstalling after a disaster
 
-    sudo deploy/install.sh --site gregobase --domain gregobase.selapa.net --data none --backup
+    sudo deploy/install.sh --site gregobase --domain gregobase.net --redirect-from gregobase.selapa.net \
+        --redirect-from gregobase.org --redirect-from www.gregobase.org --redirect-from www.gregobase.net \
+        --data none --backup --tls
     # copy the restic password and /etc/gregobase-backup/repos/*.env back to the new server
     sudo gregobase-restore gregobase /etc/gregobase-backup/repos/marteo.env
 

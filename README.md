@@ -32,10 +32,10 @@ By hand:
 * Create an administrator with `php deploy/adduser.php --login admin --email you@example.org --role admin`
   (it prints the password)
 
-If you want to have a local copy of https://gregobase.selapa.net
+If you want to have a local copy of https://gregobase.net
 
 * Import its public dump, written every night, instead of `gregobase_structure.sql`:
-  `curl -fsSL https://gregobase.selapa.net/downloads/gregobase.sql.gz | gunzip | mariadb <database>`
+  `curl -fsSL https://gregobase.net/downloads/gregobase.sql.gz | gunzip | mariadb <database>`
   (no accounts nor history of the changes in it), then run `php deploy/migrate.php`
 
 ### Open data

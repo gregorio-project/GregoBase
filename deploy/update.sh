@@ -28,7 +28,7 @@ PUBLIC=$HOME_DIR/public
 DEFAULT_REPO=https://github.com/gregorio-project/gregobase.git
 MIRROR=/var/lib/gregobase/src.git
 STATE_DIR=/etc/gregobase/sites
-DOMAIN='' BRANCH='' DB='' DB_WP='' WP_PREFIX='' TEST=0 REPO=''
+DOMAIN='' BRANCH='' DB='' DB_WP='' WP_PREFIX='' TEST=0 REPO='' ALIASES='' REDIRECT_FROM=''
 
 # ---------------------------------------------------------------- settings (same functions in install.sh)
 # Parsed, never sourced: only known keys, with checked values
@@ -42,6 +42,7 @@ read_state() {
 		case $key in
 			BRANCH|REPO) [[ $value =~ ^[A-Za-z0-9._/:@+-]*$ ]] ;;
 			DOMAIN) [[ $value =~ ^[A-Za-z0-9.-]*$ ]] ;;
+			ALIASES|REDIRECT_FROM) [[ $value =~ ^[A-Za-z0-9.,-]*$ ]] ;;
 			DB|DB_WP|WP_PREFIX) [[ $value =~ ^[A-Za-z0-9_]*$ ]] ;;
 			TEST) [[ $value =~ ^[01]?$ ]] ;;
 			*) continue ;;
@@ -60,6 +61,8 @@ DB=$DB
 DB_WP=$DB_WP
 TEST=$TEST
 REPO=${REPO:-$DEFAULT_REPO}
+ALIASES=$ALIASES
+REDIRECT_FROM=$REDIRECT_FROM
 STATE
 	[ -n "$WP_PREFIX" ] && echo "WP_PREFIX=$WP_PREFIX" >> "$STATE_DIR/$SITE.conf.new"
 	chmod 644 "$STATE_DIR/$SITE.conf.new"
