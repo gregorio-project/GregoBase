@@ -26,6 +26,7 @@ BACKUP=0
 BACKUP_ONLY=0
 EXPORT_ONLY=0
 RENDER_ONLY=0
+PDF_ONLY=0
 WEB_ONLY=0
 RESET_DAILY=0
 DB=
@@ -59,6 +60,8 @@ Options:
                          existing installation (deploy/update.sh does it after an update)
   --render-only          only set up the rendering worker (deploy/render-worker.php, queue of the scores)
                          of an existing installation (deploy/update.sh does it after an update)
+  --pdf-only             only set up the PDF worker (deploy/pdf-worker.php, page images of the sources)
+                         of an existing installation (deploy/update.sh does it after an update)
   --web-only             only write the Apache sites (and get the certificate with --tls) of an existing
                          installation: to change its domain or its redirections
   --db NAME              database name (default: <site>, with _ for -)
@@ -89,6 +92,7 @@ while [ $# -gt 0 ]; do
 		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
 		--export-only) EXPORT_ONLY=1 ;;
 		--render-only) RENDER_ONLY=1 ;;
+		--pdf-only) PDF_ONLY=1 ;;
 		--web-only) WEB_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
@@ -316,6 +320,38 @@ WantedBy=multi-user.target
 UNIT
 	service_ctl daemon-reload
 	service_ctl enable --now "gregobase-render@$SITE.service"
+}
+
+# The PDFs uploaded for the page images of the sources are split by a worker apart from the rendering
+# of the scores, with a lower priority (CPU and I/O): a long PDF never delays the scores
+setup_pdf() {
+	if ! command -v mutool > /dev/null; then
+		echo "NOTE: mutool (mupdf-tools) isn't installed: no PDF worker (no import of the page images of the sources)"
+		return 0
+	fi
+	log "PDF worker of $SITE"
+	cat > "/etc/systemd/system/gregobase-pdf@.service" <<UNIT
+[Unit]
+Description=Split the PDFs uploaded into page images of the sources of GregoBase %i
+After=mariadb.service
+
+[Service]
+User=%i
+Group=%i
+WorkingDirectory=$WWW_ROOT/%i/public
+Environment=HOME=$WWW_ROOT/%i TMPDIR=$WWW_ROOT/%i/tmp PATH=/usr/local/bin:/usr/bin:/bin
+Nice=15
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+ExecStart=/usr/bin/php $WWW_ROOT/%i/public/deploy/pdf-worker.php --quiet
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-pdf@$SITE.service"
 }
 
 # ---------------------------------------------------------------- Apache sites and certificate
@@ -558,6 +594,12 @@ check_config_names() {
 if [ $RENDER_ONLY = 1 ]; then
 	[ -f "$PUBLIC/deploy/render-worker.php" ] || { echo "$PUBLIC/deploy/render-worker.php is missing: update the code first" >&2; exit 1; }
 	setup_render
+	exit 0
+fi
+
+if [ $PDF_ONLY = 1 ]; then
+	[ -f "$PUBLIC/deploy/pdf-worker.php" ] || { echo "$PUBLIC/deploy/pdf-worker.php is missing: update the code first" >&2; exit 1; }
+	setup_pdf
 	exit 0
 fi
 
@@ -830,6 +872,7 @@ fi
 [ $BACKUP = 1 ] && setup_backup
 setup_export
 [ $SKIP_TEX = 0 ] && setup_render
+[ $SKIP_TEX = 0 ] && setup_pdf
 
 log "Done"
 echo "Site:       http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/"
@@ -841,4 +884,5 @@ echo "Database:   $DB"
 [ $TEST = 1 ] && [ $RESET_DAILY = 1 ] && echo "Reset:      every night at 04:00 to the public dump (sudo gregobase-reset $SITE --disable to stop)"
 echo "Open data:  http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/downloads, written every night (systemctl list-timers 'gregobase-export@*')"
 echo "Rendering:  systemctl status gregobase-render@$SITE (queue of the scores to render)"
+echo "PDFs:       systemctl status gregobase-pdf@$SITE (page images of the sources)"
 exit 0

@@ -8,3 +8,5 @@ vendor/
 .phpunit.cache/
 .phpunit.result.cache
 scores/render-worker
+sources/
+temp/uploads/

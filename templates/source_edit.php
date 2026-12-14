@@ -25,6 +25,7 @@
 <h4><label for="source-caption">Caption of the page images</label> <span class="hint">(credits; links &lt;a href="https://…"&gt; and &lt;i&gt;, &lt;b&gt; allowed)</span></h4>
 <textarea id="source-caption" name="caption"><?= h($values['caption']) ?></textarea>
 
+<?php if($id): ?><p class="hint">The page images and their labels can be made from a PDF: <a href="<?= u('source/'.$id.'/import') ?>">import a PDF</a>.</p><?php endif; ?>
 <h4><label for="source-pages">Page labels</label> <span class="hint">(one per line, in the order of the page images; at most 16 characters; (blank) for a page without label)</span></h4>
 <textarea id="source-pages" name="pages" class="pages" rows="12"><?= h($values['pages']) ?></textarea>
 
