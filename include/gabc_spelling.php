@@ -18,7 +18,8 @@
  *   lig       ae → æ and oe → œ inside a syllable (cǽlum, cœpit), never across syllables (Mi-cha-el, po-é-ta)
  *   nolig     æ → ae and œ → oe (ǽ → aé)
  *   noaccents no accent at all (á é í ó ú ý ǽ œ́ → a e i o u y æ œ)
- *   accents3  accents only on the words of three syllables or more (the usual way of the Solesmes books)
+ *   accents3  no accent on the words of less than three syllables (the usual way of the Solesmes books)
+ *   No option adds accents.
  */
 
 const GB_SPELLING_VOWELS = 'aeiouyæœ';
@@ -359,7 +360,7 @@ function gb_spelling_options() {
 		'v' => array('latin' => true, 'group' => 'uv', 'label' => 'V (vos, novus)', 'apply' => fn($g, $c) => gb_spelling_v($g)),
 		'lig' => array('latin' => true, 'group' => 'lig', 'label' => 'Æ Œ (cǽlum, cœpit)', 'apply' => fn($g, $c) => gb_spelling_lig($g)),
 		'nolig' => array('latin' => true, 'group' => 'lig', 'label' => 'AE OE (caélum, coepit)', 'apply' => fn($g, $c) => gb_spelling_nolig($g)),
-		'noaccents' => array('latin' => true, 'group' => 'accents', 'label' => 'No accents', 'apply' => fn($g, $c) => gb_spelling_noaccents($g)),
-		'accents3' => array('latin' => true, 'group' => 'accents', 'label' => 'Accents on words of 3 syllables or more', 'apply' => fn($g, $c) => gb_spelling_accents3($g)),
+		'noaccents' => array('latin' => true, 'group' => 'accents', 'label' => 'Remove all accents', 'apply' => fn($g, $c) => gb_spelling_noaccents($g)),
+		'accents3' => array('latin' => true, 'group' => 'accents', 'label' => 'Remove the accents of the words of 1 or 2 syllables', 'apply' => fn($g, $c) => gb_spelling_accents3($g)),
 	);
 }

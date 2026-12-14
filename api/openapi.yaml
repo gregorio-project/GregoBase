@@ -83,7 +83,7 @@ paths:
               - lig: ae → æ, oe → œ inside a syllable (caelum → cælum, saéculum → sǽculum)
               - nolig: æ → ae, œ → oe (sǽculum → saéculum)
               - noaccents: no accents (Dóminus → Dominus)
-              - accents3: accents only on the words of three syllables or more (Dóminus, but Deus, Patri)
+              - accents3: remove the accents of the words of less than three syllables (Dóminus, but Deus, Patri); no option adds accents
       responses:
         "200":
           description: The GABC file
