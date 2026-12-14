@@ -183,6 +183,18 @@ function tex_log_errors($log, $tail_if_none = true) {
 	return array_slice($errors ?: ($tail_if_none ? array_slice($lines, -15) : array()), 0, 30);
 }
 
+// The characters that no font had (LuaTeX writes "Missing character: There is no X (U+XXXX) in font ..."
+// in the log), each once, as "X (U+XXXX)"
+function tex_log_missing_chars($log) {
+	$chars = array();
+	foreach(file($log, FILE_IGNORE_NEW_LINES) ?: array() as $l) {
+		if(preg_match('/^Missing character: There is no (.+?) \((U\+[0-9A-F]+)\) in font/', $l, $m)) {
+			$chars[$m[2]] = $m[1].' ('.$m[2].')';
+		}
+	}
+	return array_slice(array_values($chars), 0, 30);
+}
+
 function gregorio($s) {
 	global $GB_RENDER;
 	$f = mkstemp('.gabc');
@@ -216,6 +228,50 @@ function gregorio($s) {
 	return $tex;
 }
 
+// Text of a chant that TeX will typeset (GABC, verses, commentary), to look for the scripts it uses
+// (the gabc column is JSON, where the characters may be written as \uXXXX)
+function gb_chant_text($c) {
+	$text = array();
+	$gabc = (string)($c['gabc'] ?? '');
+	gb_collect_strings(json_decode($gabc) ?? $gabc, $text);
+	foreach(array('gabc_verses', 'tex_verses', 'commentary') as $k) $text[] = (string)($c[$k] ?? '');
+	return implode("\n", $text);
+}
+
+function gb_collect_strings($v, &$text) {
+	if(is_array($v)) {
+		foreach($v as $x) gb_collect_strings($x, $text);
+	} elseif(is_string($v)) {
+		$text[] = $v;
+	}
+}
+
+// Fonts for the characters that Libertinus Serif doesn't have (it covers Latin, Vietnamese, Greek,
+// Cyrillic and Hebrew): a luaotfload fallback, only for the chants that need it, since loading a
+// CJK font takes time. The Noto CJK fonts come from the fonts-noto-cjk package (deploy/install.sh).
+// The Han characters are drawn in the way of the chant's language: Japanese, Korean, or traditional
+// Chinese otherwise (the Chinese chants of GregoBase use traditional characters).
+function gb_font_fallbacks($c) {
+	$fonts = array();
+	$text = gb_chant_text($c);
+	// Han, kana, bopomofo, hangul, CJK punctuation and full-width forms
+	if(preg_match('/[\x{2E80}-\x{2FDF}\x{3000}-\x{30FF}\x{3100}-\x{31FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{AC00}-\x{D7AF}\x{F900}-\x{FAFF}\x{FE30}-\x{FE4F}\x{FF00}-\x{FFEF}\x{20000}-\x{3134F}]/u', $text)) {
+		$langs = gb_chant_languages($c);
+		$variant = in_array('ja', $langs, true) ? 'JP' : (in_array('ko', $langs, true) ? 'KR' : 'TC');
+		$fonts[] = 'Noto Serif CJK '.$variant.':mode=node;';
+	}
+	return $fonts;
+}
+
+// \setmainfont, with the fallback fonts the chant needs
+function gb_main_font_tex($c) {
+	$fonts = gb_font_fallbacks($c);
+	if(!$fonts) return '\\setmainfont{Libertinus Serif}';
+	$list = implode(', ', array_map(function($f) { return '"'.$f.'"'; }, $fonts));
+	return '\\directlua{luaotfload.add_fallback("gbfallback", {'.$list.'})}'."\n"
+		.'\\setmainfont{Libertinus Serif}[RawFeature={fallback=gbfallback}]';
+}
+
 function mgabc2tex($c, $firstverse = False) {
 	#
 	#  Document header
@@ -241,7 +297,7 @@ function mgabc2tex($c, $firstverse = False) {
 
 \usepackage{fontspec}
 \defaultfontfeatures{Ligatures=TeX}
-\setmainfont{Libertinus Serif}
+'.gb_main_font_tex($c).'
 
 \pagestyle{empty}
 \begin{document}
@@ -341,6 +397,11 @@ function makeimgfiles($id, $tex, $suffix = '') {
 		return false;
 	}
 	if($errors) render_log('LuaLaTeX'.($suffix ? ' ('.$suffix.')' : '').':', $errors);
+	$missing = is_file($log) ? tex_log_missing_chars($log) : array();
+	if($missing) {
+		render_log('Characters missing from the fonts (shown as empty boxes)'.($suffix ? ' ('.$suffix.')' : '').':',
+			array(implode(' ', $missing)));
+	}
 	# The new files are made in the working directory, then moved to scores/
 	$out_dir = workdir().'/out';
 	if(!is_dir($out_dir)) mkdir($out_dir, 0700);

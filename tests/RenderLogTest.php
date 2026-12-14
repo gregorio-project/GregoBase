@@ -15,4 +15,24 @@ class RenderLogTest extends TestCase {
 		$this->assertLessThanOrEqual(20000 + 6, strlen($log));
 		$this->assertStringEndsWith("\n[...]", $log);
 	}
+
+	public function testCjkFallbackOnlyForCjkChants() {
+		// The gabc column is JSON, with \uXXXX escapes
+		$zh = array('gabc' => json_encode('(c4)天(f) 皇(g)'), 'language' => 'zh');
+		$this->assertSame(array('Noto Serif CJK TC:mode=node;'), gb_font_fallbacks($zh));
+		$this->assertStringContainsString('fallback=gbfallback', gb_main_font_tex($zh));
+		$ja = array('gabc' => json_encode(array(array('gabc', '(c4)あ(f)'))), 'language' => 'ja');
+		$this->assertSame(array('Noto Serif CJK JP:mode=node;'), gb_font_fallbacks($ja));
+		$vi = array('gabc' => json_encode('(c4)Bao(e) miệng(e)'), 'language' => 'vi');
+		$this->assertSame(array(), gb_font_fallbacks($vi));
+		$this->assertSame('\setmainfont{Libertinus Serif}', gb_main_font_tex($vi));
+	}
+
+	public function testMissingCharactersOfTheLog() {
+		$log = tempnam(sys_get_temp_dir(), 'log');
+		file_put_contents($log, "Missing character: There is no 天 (U+5929) in font LibertinusSerif:mode=node;!\n"
+			."Missing character: There is no 天 (U+5929) in font LibertinusSerif:mode=node;!\nother\n");
+		$this->assertSame(array('天 (U+5929)'), tex_log_missing_chars($log));
+		unlink($log);
+	}
 }
