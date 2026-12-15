@@ -19,6 +19,7 @@ const GB_ROUTES = array(
 	'chant/new' => array('chant_edit'),
 	'chant/(\d+)' => array('chant', 'id'),
 	'chant/(\d+)/edit' => array('chant_edit', 'id'),
+	'chant/(\d+)/editorial' => array('chant_editorial', 'id'),
 	'chant/(\d+)/image' => array('chant_img', 'id'),
 	'chant/(\d+)/(gabc|pdf|svg|eps|png)' => array('download', 'id', 'format'),
 	'chant/(\d+)/history/(\d+)/(\d+)' => array('history', 'id', 'time', 'user'),
@@ -45,7 +46,8 @@ const GB_ROUTES = array(
 	'register' => array('register'),
 	'lost-password' => array('lostpassword'),
 	'account' => array('account'),
-	'(participate|about|gabc|privacy)' => array('page', 'p'),
+	'admin/accounts' => array('admin_accounts'),
+	'(participate|about|gabc|privacy|roles)' => array('page', 'p'),
 );
 
 // Path from the root of the site for a page, e.g. u('chant/132', array('v' => 2)) => /chant/132?v=2

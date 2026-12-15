@@ -259,6 +259,7 @@ template('chant', array(
 	'title' => $title,
 	'logged_in' => $logged_in,
 	'can_edit' => $logged_in && !GB_READONLY,
+	'can_editorial' => $logged_in && !GB_READONLY && gb_can($current_user, 'editorial'),
 	'score' => $score,
 	'fixes' => $fixes,
 	'usage' => $c['office-part'] > '' ? ($txt['usage'][$c['office-part']] ?? $c['office-part']) : '',

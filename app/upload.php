@@ -18,7 +18,7 @@ require_once('include/readonly.php');
 require_once('include/api_write.php');
 
 $title = 'Batch upload';
-$can = $logged_in && gb_is_role($current_user, array('editor', 'admin'));
+$can = $logged_in && gb_can($current_user, 'upload');
 
 // Files of the form: name => text of the .gabc file
 function upload_files($files) {

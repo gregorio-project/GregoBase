@@ -16,7 +16,7 @@ $token = db_row('SELECT * FROM '.db('api_tokens').' WHERE id = ?', [(int)$b['tok
 $agent = $token && $token['kind'] === 'agent' ? $token['agent'] : null;
 // A changeset with former values is a change (one without added a chant, which a revert keeps)
 $changes = (int)db_value('SELECT COUNT(*) FROM '.db('changesets').' cs WHERE cs.batch_id = ? AND EXISTS (SELECT 1 FROM '.db('changes').' ch WHERE ch.changeset = CONCAT(cs.time, \'|\', cs.chant_id, \'|\', cs.user_id))', [(int)$b['id']]);
-$can_revert = $changes > 0 && $logged_in && !GB_READONLY && !$b['reverted'] && ((int)$b['user_id'] === (int)$current_user->ID || gb_is_role($current_user, 'admin'));
+$can_revert = $changes > 0 && $logged_in && !GB_READONLY && !$b['reverted'] && ((int)$b['user_id'] === (int)$current_user->ID || gb_can($current_user, 'batches'));
 
 $result = null;
 if($_SERVER['REQUEST_METHOD'] === 'POST' && $can_revert && csrf_check($_POST, 'batch-revert-'.intval($b['id']))) {

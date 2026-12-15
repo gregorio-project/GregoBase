@@ -9,7 +9,7 @@ work for them. These rules keep the database safe and the history readable.
 - A token belongs to a contributor's account, made on the account page. The contributor answers for
   everything written with it: the history shows their name, and for an AI agent the agent's name too
   ("Olivier Berten via Claude Opus 5.5 (API)").
-- Only editors, admins and the accounts an admin gave access to (`php deploy/api-access.php --login NAME on`)
+- Only editors, admins and the accounts an admin gave access to (on /admin/accounts, or `php deploy/api-access.php --login NAME on`)
   can make tokens. When that access is taken away, the tokens of the account stop working.
 - Make a token of kind **agent** for an AI, of kind **script** for a program you wrote and checked.
 - Each site chooses what AI agents may do (`agent_mode` in `GET /api/me`):

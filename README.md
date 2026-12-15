@@ -32,6 +32,7 @@ By hand:
 * Import `gregobase_structure.sql` into your db, then create the other tables with `php deploy/migrate.php`
 * Create an administrator with `php deploy/adduser.php --login admin --email you@example.org --role admin`
   (it prints the password)
+* Roles (contributor, editor, administrator) are defined in `pages/roles.md` and `GB_ROLES`/`GB_RIGHTS` (include/auth.php); administrators give them on `/admin/accounts`
 
 If you want to have a local copy of https://gregobase.net
 

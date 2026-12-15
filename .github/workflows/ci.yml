@@ -144,7 +144,7 @@ jobs:
           # The pages of the site (database queries)
           for p in "" scores chant/132 incipit/A "incipit/K?mode=1" incipit usage/an "usage/ps?mode=none" tag/5 source/3 source/none \
                    updates feed pleasefix gregorio-errors missing feature/mgabc feature/nabc feature/euouae tags language/en "language/fr?mode=1" chant/132/edit chant/new login register lost-password \
-                   about privacy downloads; do
+                   about privacy roles downloads; do
             curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
           done
@@ -192,6 +192,16 @@ jobs:
           [ "$code" = 401 ] || { echo "A token without API access still works: $code"; cat /tmp/out; exit 1; }
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-api.log
+      - name: Roles (tests/roles_check.py)
+        run: |
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
+          php -S 127.0.0.1:8082 index.php > /tmp/php-roles.log 2>&1 &
+          sleep 1
+          APW=$(php deploy/adduser.php --login roleadmin --email roleadmin@example.org --role admin | awk '{print $3}')
+          UPW=$(php deploy/adduser.php --login roleuser --email roleuser@example.org --role contributor | awk '{print $3}')
+          python3 tests/roles_check.py http://127.0.0.1:8082 roleadmin "$APW" roleuser "$UPW"
+          rm include/config.php
+          ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-roles.log
       - name: deploy/import-gabc.php (with a stand-in for gregorio)
         run: |
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php

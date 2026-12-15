@@ -134,7 +134,7 @@ case 'batch':
 case 'revert':
 	$b = db_row('SELECT * FROM '.db('api_batches').' WHERE id = ?', [(int)$id]);
 	if(!$b) api_write_error(404, 'not_found', 'No batch '.(int)$id);
-	if((int)$b['user_id'] !== (int)$account['id'] && $account['role'] !== 'admin') api_write_error(403, 'forbidden', 'Only the author of the batch or an admin can revert it');
+	if((int)$b['user_id'] !== (int)$account['id'] && !gb_can($account, 'batches')) api_write_error(403, 'forbidden', 'Only the author of the batch or an admin can revert it');
 	if(!in_array('chants:edit', $token['scopes'], true)) api_write_error(403, 'scope', 'This token can\'t change scores (chants:edit)');
 	if($b['reverted'] && !$dry) api_write_error(409, 'reverted', 'This batch has already been reverted');
 	$r = array('ok' => true, 'status' => 200) + gb_api_batch_revert((int)$id, (int)$account['id'], (int)$token['id'], $dry, $is_agent ? $token['agent'] : null);

@@ -54,7 +54,7 @@ function gb_api_can_have_tokens($user) {
 	$id = (int)(is_array($user) ? ($user['id'] ?? 0) : ($user->ID ?? 0));
 	if(!$id) return false;
 	$u = db_row('SELECT role, api_access, active FROM '.db('users').' WHERE id = ?', [$id]);
-	return $u && $u['active'] && (in_array($u['role'], array('editor', 'admin'), true) || $u['api_access']);
+	return $u && $u['active'] && (gb_can($u + array('id' => $id), 'api') || $u['api_access']);
 }
 
 // Makes a token; returns it (shown once: only its hash is kept)

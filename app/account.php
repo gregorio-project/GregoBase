@@ -114,8 +114,8 @@ include('include/header.php');
 echo '<div class="page account-form">'."\n<h2>$title</h2>\n";
 echo gb_form_errors($errors).gb_form_message($message);
 echo '<p>Username: <b>'.h($u['login']).'</b> · Registered: '.($u['created'] ? date('F j, Y', $u['created']) : '?')
-	.' · <a href="'.h(u('updates', array('user' => (int)$u['id'], 'days' => 365))).'">My changes this year</a>'
-	.(gb_is_role($current_user, array('editor', 'admin')) ? ' · <a href="'.u('upload').'">Batch upload</a>' : '').'</p>
+	.' · <a href="'.h(u('updates', array('user' => (int)$u['id'], 'days' => 365))).'">My changes this year</a></p>
+<p>Role: <a href="'.u('roles').'">'.h(GB_ROLES[$u['role']] ?? $u['role']).'</a>'.(gb_can($current_user, 'upload') ? ' · <a href="'.u('upload').'">Batch upload</a>' : '').(gb_can($current_user, 'accounts') ? ' · <a href="'.u('admin/accounts').'">Accounts</a>' : '').'</p>
 
 <h3>Display name</h3>
 <form action="'.u('account').'" method="post">'.csrf_field('account-profile').'<input type="hidden" name="action" value="profile" />

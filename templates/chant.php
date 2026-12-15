@@ -34,6 +34,9 @@ Please log-in or register if you would like to do it.
 <?php if($can_edit): ?>
  <span class="edit"><a href="<?= u('chant/'.$id.'/edit') ?>">Edit</a></span>
 <?php endif; ?>
+<?php if($can_editorial): ?>
+ <span class="edit"><a href="<?= u('chant/'.$id.'/editorial') ?>" title="Duplicate, copyright (editors)">Editorial</a></span>
+<?php endif; ?>
 </h3>
 <?php if($fixes): ?>
 <dialog id="popup2" class="popup">
