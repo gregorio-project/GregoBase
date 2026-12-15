@@ -10,6 +10,7 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `install.sh` | root | Packages, gregorio, user, git checkout, database, PHP-FPM, Apache, AppArmor, `include/config.php`, first accounts |
 | `update.sh <site>` | root | `git fetch` + reset to the branch of the site (every 10 minutes on a test instance), then `migrate.php` |
 | `backup.sh <site>` | root | Dumps the databases, then backs up the site and its settings with restic to every configured repository |
+| `reset.sh <site>` (installed as `gregobase-reset`) | root | Test instance only: back to the public dump of gregobase.net, accounts kept (`--enable`: every night) |
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
 | `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
 | `render-worker.php` | site user | Renders the queued scores in the background (`gregobase-render@<site>.service`) |
@@ -56,6 +57,24 @@ With `--test`:
 * `gregobase-update@gregobase-test.timer` updates the code from the branch every 10 minutes.
   To try a pull request, change `BRANCH=` in `/etc/gregobase/sites/gregobase-test.conf`
   (or run `sudo gregobase-update gregobase-test` to update at once).
+
+### Nightly reset of the data
+
+Updates only change the code: the scores, accounts and tokens of a test instance stay as the testers left them.
+To bring it back every night to the public dump of gregobase.net, add `--reset-daily` to `install.sh`, or on an
+existing test instance:
+
+    sudo gregobase-reset gregobase-testapi --enable     # every night at 04:00, after the export of gregobase.net
+    sudo gregobase-reset gregobase-testapi --disable
+    sudo gregobase-reset gregobase-testapi              # once, now (maintainers: gregobase-maint reset <site> --yes)
+
+The scores, sources and tags are replaced by the dump; the history, "Please fix" requests, proofreading,
+API tokens, proposals and batches are emptied. The accounts (passwords, roles, write API access) and their
+sessions are kept, and so are `include/config.php` and the branch. The images of the chants that differ from
+the dump are deleted and rendered again when they are shown. The dump is imported and migrated in a separate
+database (`<db>_reset`) that replaces the site's tables only at the end: if the download or a migration fails,
+the site is left as it was. Production (no `TEST=1` in its settings) is refused. Reset and update take the same lock
+(`/run/lock/gregobase-<site>.lock`), so they never run at the same time.
 
 Scores are rendered when they are first displayed.
 

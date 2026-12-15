@@ -19,10 +19,10 @@
 # The dump is imported and migrated in a separate database (<db>_reset), then its tables replace those
 # of the site in one go: if anything fails before, the site is left as it was.
 set -euo pipefail
+SELF=$(readlink -f "$0")
 cd /
 umask 077
 
-SELF=$(readlink -f "$0")
 usage() { sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 SITE='' ACTION=reset YES=0
 DUMP_URL=https://gregobase.net/downloads/gregobase.sql.gz
@@ -208,10 +208,9 @@ if table_in "$STAGE" gregobase_renderings; then
 	xargs -r -n 500 < "$WORK/changed" | while read -r ids; do
 		sql "INSERT IGNORE INTO \`$STAGE\`.reset_changed VALUES (${ids// /),(})"
 	done
-	sql "DELETE r FROM \`$STAGE\`.gregobase_renderings r JOIN \`$STAGE\`.reset_changed c ON c.id = r.chant_id;
-		DELETE r FROM \`$STAGE\`.gregobase_renderings r LEFT JOIN \`$STAGE\`.gregobase_chants c ON c.id = r.chant_id WHERE c.id IS NULL;
-		UPDATE \`$STAGE\`.gregobase_renderings SET status = 'done' WHERE status IN ('queued', 'running');
-		DROP TABLE \`$STAGE\`.reset_changed"
+	mariadb "$STAGE" -e "DELETE r FROM gregobase_renderings r JOIN reset_changed c ON c.id = r.chant_id;
+		DELETE r FROM gregobase_renderings r LEFT JOIN gregobase_chants c ON c.id = r.chant_id WHERE c.id IS NULL;
+		DROP TABLE reset_changed"
 fi
 
 # ---------------------------------------------------------------- the new tables replace the site's
