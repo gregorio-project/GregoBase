@@ -191,18 +191,21 @@ function gb_source_chant_count($id) {
 /*
  * Deletes a source without chants. Its page images aren't deleted: they are moved to
  * sources/deleted/<id>-<time>/, from where an administrator can bring them back.
- * Returns false when chants are still linked to it.
+ * Returns null, or why it wasn't deleted (chants still linked, images that can't be moved): then nothing changes.
  */
 function gb_source_delete($id) {
-	if(gb_source_chant_count($id) > 0) return false;
-	if(!db_value('SELECT 1 FROM '.db('sources').' WHERE id = ?', [intval($id)])) return false;
+	$n = gb_source_chant_count($id);
+	if($n > 0) return $n.' chant(s) are linked to this source: it can\'t be deleted.';
+	if(!db_value('SELECT 1 FROM '.db('sources').' WHERE id = ?', [intval($id)])) return 'This source doesn\'t exist.';
 	$dir = dirname(__DIR__).'/sources/'.intval($id);
 	if(is_dir($dir)) {
 		$trash = dirname(__DIR__).'/sources/deleted';
-		if(!is_dir($trash)) mkdir($trash, 0775, true);
 		$to = $trash.'/'.intval($id).'-'.time();
-		if(!rename($dir, $to)) throw new RuntimeException('Cannot move the images of source '.intval($id));
+		if((!is_dir($trash) && !@mkdir($trash, 0775, true)) || !@rename($dir, $to)) {
+			error_log('GregoBase: cannot move '.$dir.' to '.$to);
+			return 'The page images of this source can\'t be moved aside (sources/deleted/, permissions of the server): nothing was deleted.';
+		}
 	}
 	db_exec('DELETE FROM '.db('sources').' WHERE id = ?', [intval($id)]);
-	return true;
+	return null;
 }
