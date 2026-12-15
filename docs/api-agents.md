@@ -3,6 +3,7 @@
 GregoBase is made by its contributors, and every change is read by people who know the chants.
 The write API (`api/openapi.yaml`) lets a contributor send many changes at once, or let an AI agent
 work for them. These rules keep the database safe and the history readable.
+Why the API works this way: `docs/api-write-design.md`.
 
 ## Who answers for what
 
