@@ -7,7 +7,7 @@
  * edit on the site, with the token, the agent (for an AI) and the batch. Before it, in this order:
  *   1. the chant must still be at the revision the write started from (else 409)
  *   2. the fields must be valid (unknown fields, values or permissions are refused, never ignored)
- *   3. an agent token can't remove music: notes, signs, bars... (gb_music_lost, include/gabc_music.php)
+ *   3. no token can remove music: notes, signs, bars... (gb_music_lost, include/gabc_music.php)
  *   4. gregorio must not report errors that weren't there before (gregorio alone, no TeX)
  *   5. a new chant that looks like an existing one is refused unless allow_duplicate
  *   6. a comment of at least GB_API_MIN_COMMENT characters, shown in the history
@@ -307,12 +307,13 @@ function gb_api_check_music($t, $current, $after, &$report) {
 	}
 	$report['music_changed'] = $current ? gb_music_changed($current['gabc'] ?? '', $current['gabc_verses'] ?? '', $after['gabc'] ?? '', $after['gabc_verses'] ?? '') : false;
 	if(!$changed) return null;
-	if($current && gb_api_is_agent($t)) {
+	// No token can remove music, script or agent: a person who must delete a sign does it on the site, one score at a time
+	if($current) {
 		$lost = gb_music_lost(gb_music_counts($current['gabc'] ?? '', $current['gabc_verses'] ?? ''), gb_music_counts($after['gabc'] ?? '', $after['gabc_verses'] ?? ''));
 		if($lost) {
 			$named = array();
 			foreach($lost as $k => $n) $named[GB_MUSIC_KINDS[$k]] = $n;
-			return gb_api_fail(422, 'music_removed', 'An agent can\'t remove music from a score. If a sign looks wrong, report it with POST /api/chants/{id}/pleasefix so that a person looks at it.', array('removed' => $named));
+			return gb_api_fail(422, 'music_removed', 'The API can\'t remove music from a score. If a sign looks wrong, report it with POST /api/chants/{id}/pleasefix so that a person looks at it; a sign that must go is removed on the site, one score at a time.', array('removed' => $named));
 		}
 	}
 	$after_check = gb_api_gregorio($after);

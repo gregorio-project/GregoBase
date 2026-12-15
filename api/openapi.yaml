@@ -12,7 +12,7 @@ info:
     contributor: `Authorization: Bearer gb_...`. Every write leaves a changeset in the history of the chant,
     with the account, and the name of the agent for an AI. Every write can be tried first with `?dry_run=1`.
     A change gives the `revision` of the chant it starts from and is refused (409) if the chant has changed since.
-    An AI agent can never remove music (notes, signs, bars): it reports the problem instead (pleasefix).
+    No write through the API can remove music (notes, signs, bars): report the problem instead (pleasefix).
     Depending on the site, AI agents may not write at all, write proposals that people review, or write directly
     (see `agent_mode` in /me). Rules for agents: docs/api-agents.md in the repository.
 

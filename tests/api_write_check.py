@@ -91,10 +91,12 @@ check('the change is there', after['remarks'] == 'Test of the write API' and 'AP
 s, r = edit(132, {'remarks': 'Test of the write API'})
 check('the same value again changes nothing', s == 200 and not r['changed'], r)
 
-# Script token: a sign removed on purpose is accepted (a person answers for it)
+# Script token: no music removed either; a sign moved is fine
 s, r = edit(132, {'gabc': {'storage': c['gabc']['storage'], 'elements': c['gabc']['elements'][:-1] + [{'type': 'gabc', 'content': gabc.replace('.', '', 1)}]}},
             token=SCRIPT, dry=True)
-check('a script token may remove a sign (dry run)', s == 200 and r['changed'], r)
+check('a script removing a dot is refused too', s == 422 and r['error'] == 'music_removed', r)
+s, r = edit(132, {'remarks': 'Script change'}, token=SCRIPT, dry=True)
+check('a script changes other fields', s == 200 and r['changed'], r)
 
 # Creation and duplicates
 new = {'comment': 'New score added by the test suite', 'gabc_file': 'name: Test of the API;\noffice-part: Antiphona;\nmode: 1;\n%%\n(c4) Te(f)st(g) (::)'}

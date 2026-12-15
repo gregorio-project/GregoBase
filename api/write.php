@@ -68,7 +68,7 @@ if($method === 'GET' && $path === 'me') {
 		'writes' => GB_API_WRITE && !GB_READONLY,
 		'agent_mode' => GB_API_AGENT_MODE,
 		'quota' => gb_api_quota($token),
-		'rules' => array('min_comment' => GB_API_MIN_COMMENT, 'batch_max' => GB_API_BATCH_MAX, 'agents_may_remove_music' => false),
+		'rules' => array('min_comment' => GB_API_MIN_COMMENT, 'batch_max' => GB_API_BATCH_MAX, 'may_remove_music' => false),
 	), 200);
 }
 

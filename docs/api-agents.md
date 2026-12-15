@@ -29,6 +29,7 @@ work for them. These rules keep the database safe and the history readable.
   disappear. The API refuses it (422 `music_removed`). A lone `(.)` may be a full stop of the text, a
   mistyped bar `(,)` or a lost note: only a person who looks at the source can tell.
   Report it instead: `POST /api/chants/{id}/pleasefix` with what looks wrong and why.
+  This holds for every token, scripts included: a sign that must go is removed on the site, one score at a time.
 - Never "clean up" many chants with one rule without a dry run, and without reading the results.
 - Never change a chant to match another edition: versions differ on purpose (`version`, sources).
 - Never write a comment that hides what was done. Say what changed and why, e.g.
