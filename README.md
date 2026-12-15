@@ -184,8 +184,9 @@ The page labels of a source are listed in the order of its page images (`sources
 one per line, `(blank)` for a page without label; the chants refer to a page by its label.
 
 #### Page images from a PDF
-`/source/<id>/import` (linked from the source and its form) makes the page images and their labels from a PDF
-(`include/source_pdf.php`):
+`/source/<id>/import` (linked from the source) makes the page images and their labels from a PDF
+(`include/source_pdf.php`). The PDF can also be sent with the form of the source, new or not ("Page images from
+a PDF"): the source is saved first, then the PDF is uploaded to its import, whose page follows the splitting.
 
 * the PDF is uploaded in chunks small enough for the limits of PHP (`upload_max_filesize`, `post_max_size`),
   into `GB_UPLOAD_DIR` (by default `gregobase-uploads` in `GB_TEX_TMPDIR`, out of the web root), at most
@@ -193,7 +194,8 @@ one per line, `(blank)` for a page without label; the chants refer to a page by 
 * the PDF worker (`deploy/pdf-worker.php`, a service apart from the rendering of the scores and with a lower
   priority) splits it with mutool, in the same sandbox as TeX (`GB_TEX_WRAPPER`), into PNG images 480 pixels wide,
   in grayscale or in color, as the existing ones;
-* once every page is rendered, the images replace all the images of the source, or are inserted before a given
+* once every page is rendered, the images replace all the images of the source and its labels, or its images only
+  (its labels are kept: e.g. a source whose labels are there but not its images), or are inserted before a given
   image (the following ones are renumbered). The new set of images is made in a directory of its own, which then
   takes the place of `sources/<id>/`, moved to `sources/deleted/<id>-<time>/`: an import that fails leaves the
   source as it was. A replacement is refused, before any page is rendered, if a chant of the source would lose its
@@ -205,4 +207,8 @@ one with each page until the next rule, a label without number is repeated, and 
 have no label. Roman numbers aren't generated: they are added by hand in the form of the source, as any
 correction (lines added or removed in the list of labels).
 
+The images stay 480 pixels wide: small enough that the scans of books still under copyright can't be used for
+printing, and the size that shows a source and its transcription side by side.
+
 Without the service (development), run the worker by hand: `php deploy/pdf-worker.php --once`.
+`tests/source_pdf_check.py` checks the whole import against a running site (run in CI).

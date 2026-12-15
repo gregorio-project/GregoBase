@@ -201,6 +201,7 @@ function gb_source_delete($id) {
 	if(is_dir($dir)) {
 		$trash = dirname(__DIR__).'/sources/deleted';
 		$to = $trash.'/'.intval($id).'-'.time();
+		for($k = 2; file_exists($to); $k++) $to = $trash.'/'.intval($id).'-'.time().'-'.$k; // two changes in the same second
 		if((!is_dir($trash) && !@mkdir($trash, 0775, true)) || !@rename($dir, $to)) {
 			error_log('GregoBase: cannot move '.$dir.' to '.$to);
 			return 'The page images of this source can\'t be moved aside (sources/deleted/, permissions of the server): nothing was deleted.';

@@ -4,7 +4,7 @@
  * administrators: /source/<id>/import.
  *   GET            the page: images and labels of the source, state of the last import, upload form
  *   GET ?status=1  state of the last import (JSON), followed by the page while the PDF worker runs
- *   POST action=start, chunk, finish (JSON, sent by gregobase.js), cancel (form)
+ *   POST action=start, chunk, finish (JSON, sent by gregobase.js, also from the form of the source), cancel (form)
  */
 include('include/db.php');
 require_once('include/readonly.php');
@@ -50,7 +50,7 @@ if($source && $allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	}
 	if($action === 'start') {
 		if(gb_pdf_current_import($id)) gb_import_json(array('error' => 'An import of this source is already under way.'), 409);
-		$mode = ($_POST['mode'] ?? '') === 'insert' ? 'insert' : 'replace';
+		$mode = in_array($_POST['mode'] ?? '', array('replace', 'images', 'insert'), true) ? $_POST['mode'] : 'replace';
 		$position = 0;
 		if($mode === 'insert') {
 			$before = (int)($_POST['before'] ?? 0); // image number, from 1; count + 1: at the end

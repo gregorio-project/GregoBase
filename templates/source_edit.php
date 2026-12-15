@@ -1,7 +1,7 @@
 <?php
 /* Edit form of a source (source_edit.php). $id: 0 for a new source; $values: the fields of the form;
  * $errors, $warnings: messages (HTML); $orphans: list of [chant id, page label] that would lose their page;
- * $chant_count: number of chants linked to the source. */
+ * $chant_count: number of chants linked to the source; $label_count, $image_count, $max_mb, $used_labels: for the PDF import. */
 ?>
 <?php if($errors): ?>
 <div class="form-errors"><?php foreach($errors as $e): ?><p><?= $e ?></p><?php endforeach; ?></div>
@@ -25,7 +25,6 @@
 <h4><label for="source-caption">Caption of the page images</label> <span class="hint">(credits; links &lt;a href="https://…"&gt; and &lt;i&gt;, &lt;b&gt; allowed)</span></h4>
 <textarea id="source-caption" name="caption"><?= h($values['caption']) ?></textarea>
 
-<?php if($id): ?><p class="hint">The page images and their labels can be made from a PDF: <a href="<?= u('source/'.$id.'/import') ?>">import a PDF</a>.</p><?php endif; ?>
 <h4><label for="source-pages">Page labels</label> <span class="hint">(one per line, in the order of the page images; at most 16 characters; (blank) for a page without label)</span></h4>
 <textarea id="source-pages" name="pages" class="pages" rows="12"><?= h($values['pages']) ?></textarea>
 
@@ -41,6 +40,13 @@ The start may be empty, each part being then a whole address (e.g. a manuscript 
 <input id="source-urls_suffix" name="urls_suffix" value="<?= h($values['urls_suffix']) ?>" />
 </details>
 
+<details class="pdf-source">
+<summary>Page images from a PDF</summary>
+<p class="hint">Sent with the form: once the source is saved, the PDF is uploaded, then split by the server
+(follow it on the <?= $id ? '<a href="'.u('source/'.$id.'/import').'">page of the import</a>' : 'page of the import' ?>).</p>
+<?php template('pdf_fields', array('label_count' => $label_count, 'image_count' => $image_count, 'max_mb' => $max_mb, 'used_labels' => $used_labels, 'in_form' => true)); ?>
+</details>
+
 <?php if($orphans): ?>
 <h4>Chants whose page label would no longer be in the list</h4>
 <ul class="columns">
@@ -50,7 +56,7 @@ The start may be empty, each part being then a whole address (e.g. a manuscript 
 </ul>
 <?php endif; ?>
 
-<p><input type="submit" value="<?= $id ? 'Save' : 'Create the source' ?>" />
+<p><input type="submit" value="<?= $id ? 'Save' : 'Create the source' ?>" /> <span class="import-progress" aria-live="polite"></span>
 <?php if($id): ?> <a href="<?= u('source/'.$id) ?>">Cancel</a><?php endif; ?></p>
 </form>
 
