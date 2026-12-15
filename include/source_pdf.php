@@ -286,10 +286,10 @@ function gb_pdf_publish($import, $root, $dir, $n, $rules) {
 	if($import['mode'] === 'replace') {
 		if(is_dir($images)) {
 			$trash = $root.'/sources/deleted';
-			if(!is_dir($trash)) mkdir($trash, 0775, true);
+			if(!is_dir($trash)) mkdir($trash, 0777, true);
 			if(!rename($images, $trash.'/'.intval($source['id']).'-'.time())) return 'Cannot move the former images aside.';
 		}
-		if(!mkdir($images, 0775, true)) return 'Cannot create '.$images.'.';
+		if(!mkdir($images, 0777, true)) return 'Cannot create '.$images.'.';
 		for($p = 1; $p <= $n; $p++) {
 			if(!rename($dir.'/'.$p.'.png', $images.'/'.($p - 1).'.png')) return 'Cannot move the image '.$p.'.';
 			@chmod($images.'/'.($p - 1).'.png', 0644);
@@ -297,7 +297,7 @@ function gb_pdf_publish($import, $root, $dir, $n, $rules) {
 		$pages = $labels;
 	} else {
 		$position = max(0, min((int)$import['position'], count($pages)));
-		if(!is_dir($images) && !mkdir($images, 0775, true)) return 'Cannot create '.$images.'.';
+		if(!is_dir($images) && !mkdir($images, 0777, true)) return 'Cannot create '.$images.'.';
 		foreach(gb_pdf_insert_renames(count($pages), $position, $n) as $r) {
 			if(is_file($images.'/'.$r[0].'.png') && !rename($images.'/'.$r[0].'.png', $images.'/'.$r[1].'.png')) {
 				return 'Cannot renumber the image '.$r[0].' (the images from '.$position.' may be out of order: check them).';
