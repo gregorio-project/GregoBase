@@ -1,7 +1,7 @@
 <?php
 /*
  * Accounts, for administrators (right "accounts", see /roles): find an account, give it a role,
- * suspend it or let it in again. Each change is recorded with its reason (gregobase_account_log).
+ * suspend it or let it in again. Each change is recorded, with its reason when one is given (gregobase_account_log).
  *
  *   /admin/accounts                 all the accounts, 100 a page, and the last changes
  *   /admin/accounts?q=TEXT          accounts whose login, display name or e-mail address contains TEXT
@@ -42,8 +42,6 @@ if($user && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 		$errors[] = 'You can\'t change your own account here: ask another administrator.';
 	} elseif(!isset(GB_ROLES[$role])) {
 		$errors[] = 'Unknown role.';
-	} elseif(mb_strlen($reason) < 5) {
-		$errors[] = 'Give the reason of the change: it is kept with it.';
 	} else {
 		$changes = array();
 		if($role !== $user['role']) $changes['role'] = array($user['role'], $role);
@@ -122,7 +120,7 @@ if($user) {
 		}
 		echo '</p>
 <p><label><input type="checkbox" name="active" value="1"'.($user['active'] ? ' checked="checked"' : '').' /> Active (untick to suspend the account: it is logged out and can no longer log in)</label></p>
-<p><label for="reason">Reason</label> <span class="version">(kept with the change)</span><br /><input type="text" name="reason" id="reason" size="60" required="required" /></p>
+<p><label for="reason">Reason</label> <span class="version">(optional, kept with the change)</span><br /><input type="text" name="reason" id="reason" size="60" /></p>
 <p><input type="submit" value="Save" /></p>
 </form>
 ';
