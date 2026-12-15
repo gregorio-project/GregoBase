@@ -21,4 +21,6 @@ In order to participate, you need to [register](register) or [log in](login).
 * **Original transcriber**: use this field if you’re adding a file transcribed by somebody else.
 * **Sources**: “sequence” means the order on the page, “extent” on how many pages does it extend. If you want to add from a source that’s not in the list, just ask it to be added.
 
+What each account can do: [roles](roles).
+
 Questions and discussions: [GregoBase forum](https://gregobase.discourse.group).

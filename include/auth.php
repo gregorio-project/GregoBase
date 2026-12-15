@@ -130,6 +130,29 @@ function gb_is_role($user, $roles) {
 	return $user && $user->ID && in_array($user->role, (array)$roles, true);
 }
 
+// Roles of the accounts, from the least to the most rights (defined on the page /roles, pages/roles.md).
+// Each role has the rights of the ones before it.
+const GB_ROLES = array(
+	'contributor' => 'Contributor', // every account: adds, edits, proofreads and reports scores
+	'editor' => 'Editor',           // + editorial decisions: duplicates, copyright
+	'admin' => 'Administrator',     // + accounts: roles, suspension
+);
+
+// What needs more than the contributor role: right => lowest role that has it
+const GB_RIGHTS = array(
+	'editorial' => 'editor',        // mark a score as a duplicate of another, or as under copyright
+	'accounts' => 'admin',          // give a role, suspend an account (/admin/accounts)
+);
+
+// $user (the current user, or a row of gregobase_users) has the right $right
+function gb_can($user, $right) {
+	if(!$user) return false;
+	$role = is_array($user) ? ($user['role'] ?? '') : ($user->ID ? $user->role : '');
+	if(!isset(GB_ROLES[$role], GB_RIGHTS[$right])) return false;
+	$rank = array_flip(array_keys(GB_ROLES));
+	return $rank[$role] >= $rank[GB_RIGHTS[$right]];
+}
+
 // Display name of an account (HTML-escaped), or '' if the account doesn't exist (anymore)
 function user_display_name($id) {
 	static $cache = array();

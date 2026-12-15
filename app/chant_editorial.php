@@ -1,0 +1,107 @@
+<?php
+/*
+ * Editorial decisions on a score, for editors and admins (right "editorial", see /roles):
+ * duplicate of another score, under copyright. Recorded in the history of the score like any change.
+ *
+ *   /chant/<id>/editorial
+ *
+ * This page doesn't redirect duplicates (the score page does), so that a duplicate can be undone here.
+ */
+include('include/db.php');
+require_once('include/readonly.php');
+
+$id = intval($_GET['id'] ?? 0);
+$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
+if(!$c) {
+	http_response_code(404);
+	die('Wrong id');
+}
+if(!$logged_in) gb_redirect(u('login', array('redirect_to' => u('chant/'.$id.'/editorial'))));
+$can = gb_can($current_user, 'editorial');
+
+// End of the chain of duplicates from $start, or null if it loops back to $id
+function editorial_chain_end($start, $id) {
+	$seen = array($id => true);
+	$next = (int)$start;
+	$last = $next;
+	while($next > 0) {
+		if(isset($seen[$next]) || count($seen) > 20) return null;
+		$seen[$next] = true;
+		$last = $next;
+		$next = (int)db_value('SELECT duplicateof FROM '.db('chants').' WHERE id = ?', [$next]);
+	}
+	return $last;
+}
+
+$errors = array();
+$message = '';
+if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
+	$dup = trim((string)($_POST['duplicateof'] ?? ''));
+	$dup = preg_match('/(\d+)\s*$/', $dup, $m) ? (int)$m[1] : 0; // a number, or the address of the score
+	$copyrighted = !empty($_POST['copyrighted']) ? 1 : 0;
+	$comment = trim((string)($_POST['comment'] ?? ''));
+	if(!csrf_check($_POST, 'editorial-'.$id)) {
+		$errors[] = 'The form has expired. Please try again.';
+	} elseif(mb_strlen($comment) < 10) {
+		$errors[] = 'Give the reason in the comment (at least 10 characters): it is shown in the history of the score.';
+	} elseif($dup && $dup === $id) {
+		$errors[] = 'A score can\'t be a duplicate of itself.';
+	} elseif($dup && !db_value('SELECT id FROM '.db('chants').' WHERE id = ?', [$dup])) {
+		$errors[] = 'There is no score '.$dup.'.';
+	} elseif($dup && editorial_chain_end($dup, $id) === null) {
+		$errors[] = 'Score '.$dup.' is itself (through other ones) a duplicate of this one.';
+	} else {
+		$new = array('duplicateof' => $dup ? (string)$dup : '', 'copyrighted' => (string)$copyrighted);
+		$old = array();
+		foreach($new as $f => $v) {
+			if((string)($c[$f] ?? '') !== $v && !($f === 'copyrighted' && (int)$c[$f] === (int)$v)) $old[$f] = (string)($c[$f] ?? '');
+		}
+		if(!$old) {
+			$message = 'No changes made.';
+		} else {
+			$uid = (int)$current_user->ID;
+			$t = time();
+			while(db_value('SELECT 1 FROM '.db('changesets').' WHERE user_id = ? AND chant_id = ? AND time = ?', [$uid, $id, $t])) $t++;
+			db_exec('INSERT INTO '.db('changesets').' (user_id, chant_id, time, comment) VALUES (?, ?, ?, ?)', [$uid, $id, $t, $comment]);
+			foreach($old as $f => $v) {
+				db_exec('INSERT INTO '.db('changes').' VALUES (?, ?, ?)', [$t.'|'.$id.'|'.$uid, $f, $v]);
+				db_exec('UPDATE '.db('chants').' SET `'.$f.'` = ? WHERE id = ?', [$f === 'duplicateof' ? ($dup ?: null) : $copyrighted, $id]);
+			}
+			$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
+			$message = 'Saved, in the <a href="'.h(u('chant/'.$id.'/history/'.$t.'/'.$uid)).'">history of the score</a>.';
+		}
+	}
+}
+
+$title = 'Editorial - '.$c['incipit'];
+include('include/header.php');
+echo '<div class="page account-form">'."\n<h2>".h($title)."</h2>\n";
+if(!$can) {
+	echo '<p>Only editors and administrators can mark a score as a duplicate or under copyright (see <a href="'.u('roles').'">roles</a>). '
+		.'You can <a href="'.u('chant/'.$id).'">report the problem</a> on the page of the score.</p>'."\n</div>\n";
+	include('include/footer.php');
+	exit;
+}
+echo gb_form_errors($errors).gb_form_message($message);
+echo '<p><a href="'.u('chant/'.$id).'">Score '.$id.'</a>'.($c['duplicateof'] ? ' (its page leads to <a href="'.u('chant/'.intval($c['duplicateof'])).'">score '.intval($c['duplicateof']).'</a>)' : '').'</p>'."\n";
+$dups = db_all('SELECT id, incipit FROM '.db('chants').' WHERE duplicateof = ? ORDER BY id', [$id]);
+if($dups) {
+	echo '<p>Marked as duplicates of this score: '.implode(', ', array_map(function($d) {
+		return '<a href="'.u('chant/'.intval($d['id']).'/editorial').'">'.intval($d['id']).' '.h($d['incipit']).'</a>';
+	}, $dups)).'</p>'."\n";
+}
+if(GB_READONLY) {
+	echo '<p>GregoBase is read-only for now.</p>'."\n";
+} else {
+	echo '<form action="'.u('chant/'.$id.'/editorial').'" method="post">'.csrf_field('editorial-'.$id).'
+<p><label for="duplicateof">Duplicate of score</label> <span class="version">(its number or address; empty: not a duplicate)</span><br />
+<input type="text" name="duplicateof" id="duplicateof" value="'.($c['duplicateof'] ? intval($c['duplicateof']) : '').'" size="30" /></p>
+<p><label><input type="checkbox" name="copyrighted" value="1"'.($c['copyrighted'] ? ' checked="checked"' : '').' /> Under copyright: its GABC and images are not served</label></p>
+<p><label for="comment">Reason</label> <span class="version">(shown in the history)</span><br /><input type="text" name="comment" id="comment" size="60" required="required" minlength="10" /></p>
+<p><input type="submit" value="Save" /></p>
+</form>
+';
+}
+echo "</div>\n";
+include('include/footer.php');
+?>
