@@ -16,12 +16,13 @@ $status_text = array('uploading' => 'being uploaded', 'queued' => 'waiting to be
 	data-running="<?= in_array($last['status'], array('queued', 'running'), true) ? '1' : '0' ?>">
 <p><b>Last import</b> (<?= $last['mode'] === 'insert' ? 'insertion' : 'replacement' ?>):
 <span class="import-state"><?= h($status_text[$last['status']] ?? $last['status']) ?></span>
- — <span class="import-pages"><?= $last['pdf_pages'] ? intval($last['pages_done']).' / '.intval($last['pdf_pages']) : '' ?></span> pages
+<span class="import-pages"><?= $last['pdf_pages'] ? ' — '.intval($last['pages_done']).' / '.intval($last['pdf_pages']).' pages' : '' ?></span>
 </p>
 <?php if($last['status'] === 'error'): ?><p class="form-errors"><?= h($last['error']) ?></p><?php endif; ?>
 <?php if($last['status'] === 'done'): ?><p>Check the page labels in the <a href="<?= u('source/'.$id.'/edit') ?>">form of the source</a> (Roman numbers are added there by hand).</p><?php endif; ?>
 <?php if(in_array($last['status'], array('queued', 'running'), true) && !$last['worker']): ?>
-<p class="form-warnings">The PDF worker isn't running: the import will wait until it is started (<code>php deploy/pdf-worker.php</code>, see README.md).</p>
+<p class="form-warnings">The PDF worker isn't running, so the import is waiting: it will be split as soon as the worker is started
+(see "PDF worker" in deploy/README.md).</p>
 <?php endif; ?>
 <?php if(in_array($last['status'], array('uploading', 'queued'), true)): ?>
 <form action="<?= u('source/'.$id.'/import') ?>" method="post"><?= csrf_field('import-'.$id) ?>

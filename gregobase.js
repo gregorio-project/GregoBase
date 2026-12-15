@@ -98,7 +98,7 @@
 				.then(function (s) {
 					if (!s) return;
 					var pages = box.querySelector('.import-pages');
-					if (pages && s.pdf_pages) pages.textContent = s.pages_done + ' / ' + s.pdf_pages;
+					if (pages && s.pdf_pages) pages.textContent = ' — ' + s.pages_done + ' / ' + s.pdf_pages + ' pages';
 					if (s.status !== 'queued' && s.status !== 'running') {
 						clearInterval(timer);
 						window.location.reload();
