@@ -659,3 +659,17 @@ input.list-filter {
 		margin-right: 280px;
 	}
 }
+
+/* /admin/accounts */
+table.accounts-list {
+	display: block;
+	overflow-x: auto;
+	font-size: 0.9em;
+}
+table.accounts-list th, table.accounts-list td {
+	padding: 0.15em 0.5em;
+	text-align: left;
+}
+table.accounts-list tr.suspended {
+	color: gray;
+}
