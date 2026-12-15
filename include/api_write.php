@@ -19,6 +19,7 @@
  */
 
 require_once(__DIR__.'/chant_write.php');
+require_once(__DIR__.'/gabc_import.php');
 require_once(__DIR__.'/gabc_music.php');
 require_once(__DIR__.'/render.php');
 
@@ -247,51 +248,24 @@ function gb_api_gabc_input($v) {
 
 // A .gabc file (headers, %%, score) as the fields of a new chant
 function gb_api_gabc_file_fields($file, &$notes = array()) {
-	global $txt;
-	$file = str_replace("\r", '', (string)$file);
-	$p = strpos($file, "\n%%");
-	if(substr($file, 0, 2) === '%%') $p = -1;
-	if($p === false) return array('gabc' => trim($file));
+	$f = gb_gabc_file_fields($file); // include/gabc_import.php, also used by deploy/import-gabc.php
 	$fields = array();
-	foreach(explode("\n", substr($file, 0, max(0, $p))) as $line) {
-		if(!preg_match('/^\s*([a-z-]+)\s*:\s*(.*?)\s*;?\s*$/i', $line, $m)) continue;
-		$name = strtolower($m[1]);
-		$value = $m[2];
-		if($name === 'name') $fields['incipit'] = $value;
-		elseif($name === 'office-part') $fields['usage'] = array_search($value, $txt['usage']) !== false ? array_search($value, $txt['usage']) : $value;
-		elseif($name === 'mode') $fields['mode'] = $value;
-		elseif($name === 'mode-differentia') $fields['mode_var'] = $value;
-		elseif($name === 'transcriber') $fields['transcriber'] = $value;
-		elseif($name === 'commentary') $fields['commentary'] = $value;
-		elseif($name === 'book') {
-			list($found, $unknown) = gb_api_book_sources($value);
-			if($found) $fields['sources'] = $found;
-			foreach($unknown as $b) $notes[] = 'book "'.$b.'" is no GregoBase source: left out';
-		}
+	foreach(array('incipit' => 'incipit', 'office-part' => 'usage', 'mode' => 'mode', 'mode_var' => 'mode_var', 'transcriber' => 'transcriber', 'commentary' => 'commentary') as $col => $name) {
+		if(isset($f[$col])) $fields[$name] = $f[$col];
 	}
-	$fields['gabc'] = ltrim(substr($file, $p + 3), "\n");
+	if(isset($f['book'])) {
+		list($found, $unknown) = gb_api_book_sources($f['book']);
+		if($found) $fields['sources'] = $found;
+		foreach($unknown as $b) $notes[] = 'book "'.$b.'" is no GregoBase source: left out';
+	}
+	$fields['gabc'] = $f['gabc'] === null ? '' : (string)json_decode($f['gabc']); // one GABC element: the stored value is its JSON string
 	return $fields;
 }
 
-// Sources of a "book" header as GregoBase writes it in its GABC files (include/gabc.php, gb_book_header):
-// "The Liber Usualis, 1961, p. 12 & Graduale Romanum, 1974, p. 3". A source is found by its title and year.
-// Returns array(sources as in the read API, list of the parts that match no source).
+// Sources of a "book" header (gb_gabc_book_sources), as in the read API
 function gb_api_book_sources($book) {
-	$found = array();
-	$unknown = array();
-	foreach(explode(' & ', (string)$book) as $part) {
-		$part = trim($part);
-		if($part === '') continue;
-		if(preg_match('/^(.+?),\s*(\d{3,4})?\s*,\s*p\.\s*(.*)$/u', $part, $m)) {
-			$id = db_value('SELECT id FROM '.db('sources').' WHERE title = ? AND IFNULL(year, \'\') = ? ORDER BY id LIMIT 1', [trim($m[1]), (string)($m[2] ?? '')]);
-			if($id) {
-				$found[] = array('id' => (int)$id, 'page' => trim($m[3]), 'sequence' => 0, 'extent' => 1);
-				continue;
-			}
-		}
-		$unknown[] = $part;
-	}
-	return array($found, $unknown);
+	list($found, $unknown) = gb_gabc_book_sources($book);
+	return array(array_map(function($s) { return array('id' => $s['source']) + $s; }, $found), $unknown);
 }
 
 // ---------------------------------------------------------------- checks
@@ -303,19 +277,7 @@ function gb_api_gregorio($row) {
 	if(!gb_music_texts($row['gabc'] ?? '', $row['gabc_verses'] ?? '') && ($row['tex_verses'] ?? '') === '') {
 		return array('errors' => 0, 'log' => array(), 'version' => null);
 	}
-	$cwd = getcwd();
-	try {
-		$check = gb_check_chant($row);
-	} finally {
-		chdir($cwd); // gregorio runs in a working directory, removed since
-	}
-	if($check['gregorio_version'] === null && !$check['errors']) return null;
-	$errors = 0;
-	foreach($check['log'] as $l) {
-		if(stripos($l, 'error') !== false) $errors++;
-	}
-	if($check['errors'] && !$errors) $errors = 1;
-	return array('errors' => $errors, 'log' => array_slice($check['log'], 0, 30), 'version' => $check['gregorio_version']);
+	return gb_gregorio_check($row);
 }
 
 // The chant row after the write: the current one with the given fields
@@ -359,8 +321,7 @@ function gb_api_check_music($t, $current, $after, &$report) {
 
 // Existing chants that a new one would duplicate: same incipit (case and accents aside), usage and mode
 function gb_api_possible_duplicates($input) {
-	$rows = db_all('SELECT id, incipit, `office-part`, mode FROM '.db('chants').' WHERE incipit = ? AND IFNULL(`office-part`, \'\') = ? AND IFNULL(mode, \'\') = ? AND duplicateof IS NULL LIMIT 10',
-		[(string)($input['incipit'] ?? ''), (string)($input['office-part'] ?? ''), (string)($input['mode'] ?? '')]);
+	$rows = gb_possible_duplicates($input);
 	$list = array();
 	foreach($rows as $r) $list[] = array('id' => (int)$r['id'], 'incipit' => $r['incipit'], 'url' => gb_base_url().'chant/'.(int)$r['id']);
 	return $list;
