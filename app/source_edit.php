@@ -30,11 +30,12 @@ if($allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	if(!csrf_check($_POST, 'source-'.$id)) {
 		$errors[] = 'Your session has expired or the form is invalid: please send it again.';
 	} elseif(isset($_POST['delete'])) {
-		if(gb_source_delete($id)) {
+		$error = gb_source_delete($id);
+		if($error === null) {
 			header('Location: '.u('scores'), true, 303);
 			exit;
 		}
-		$errors[] = 'This source can\'t be deleted: '.$chant_count.' chant(s) are linked to it.';
+		$errors[] = h($error);
 	} else {
 		list($new, $errors, $warnings) = gb_source_validate($_POST, $row);
 		$values = array_intersect_key(array_map(function($v) { return is_string($v) ? $v : ''; }, $_POST), $values) + $values;
