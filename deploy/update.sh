@@ -92,6 +92,10 @@ if [ ! -f "$STATE_DIR/$SITE.conf" ]; then
 fi
 read_state "$SITE"
 REPO=${REPO:-$DEFAULT_REPO}
+# One at a time, never during a reset of the data (deploy/reset.sh takes the same lock)
+install -d -m 755 /run/lock
+exec 9> "/run/lock/gregobase-$SITE.lock"
+flock -w 1800 9 || { echo "$SITE is busy (update or reset running)" >&2; exit 1; }
 as_site() { sudo -u "$SITE" -H "$@"; }
 git_site() { as_site git -C "$PUBLIC" "$@"; }
 # The WordPress table prefix used to be in wordpress-retired/wordpress.env
@@ -101,13 +105,14 @@ if [ -n "$DB_WP" ] && [ -z "$WP_PREFIX" ] && [ -f "$HOME_DIR/wordpress-retired/w
 fi
 
 # Production only (the branch of a test instance can be changed by the maintainers): install the scripts
-# of the deployed commit, and remove the old settings files once the scripts that read them are replaced
+# of the deployed commit (gregobase-update and gregobase-reset always, the others if already installed),
+# and remove the old settings files once the scripts that read them are replaced
 install_tools() {
 	[ "$TEST" = 1 ] && return 0
 	local f name
-	for f in update backup restore maint; do
-		case $f in update) name=gregobase-update ;; *) name=gregobase-$f ;; esac
-		[ "$f" = update ] || [ -f "/usr/local/sbin/$name" ] || continue
+	for f in update reset backup restore maint; do
+		name=gregobase-$f
+		case $f in update|reset) ;; *) [ -f "/usr/local/sbin/$name" ] || continue ;; esac
 		[ -f "$RUN/deploy/$f.sh" ] || continue
 		cmp -s "$RUN/deploy/$f.sh" "/usr/local/sbin/$name" || install -m 755 "$RUN/deploy/$f.sh" "/usr/local/sbin/$name"
 	done
