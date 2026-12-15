@@ -146,6 +146,22 @@ sur `master`.
     journalctl -u 'gregobase-*' --since today
     gregobase-maint reload                   # vérifie la configuration Apache, la recharge, redémarre PHP-FPM
 
+### Ajouter beaucoup de partitions d'un coup
+
+Mettre les fichiers `.gabc` (ou un `.zip` de ces fichiers) sur le serveur, les essayer, puis les ajouter quand la
+liste est bonne :
+
+    gregobase-maint import gregobase --user LOGIN --comment "Hymnes de l'Antiphonale monasticum 1934" \
+        --source 12 --page-from-name --tags "Hymni" ~/hymnes.zip
+    gregobase-maint import gregobase ... --apply
+
+Sans `--apply`, rien n'est écrit : chaque fichier est listé OK ou REFUSED, avec la raison (erreurs de gregorio, pas
+de nom, une partition de même incipit, usage et mode déjà présente, ou dans un autre fichier). Les en-têtes `name`,
+`office-part`, `mode`, `mode-differentia`, `transcriber` et `commentary` remplissent les champs. Les partitions sont
+ajoutées au nom du compte GregoBase `--user`, avec le commentaire dans leur historique. Avec `--page-from-name`, la
+page dans la source est le premier nombre du nom de chaque fichier (`0123-ave-maria.gabc` : page 123).
+`--allow-duplicates` ajoute une partition même si une autre lui ressemble. Détails : `deploy/import-gabc.php`.
+
 ### La base de données
 
 Sur le serveur, `mariadb grego` (production) ou `mariadb gregobase_test` (test), sans mot de passe.

@@ -15,6 +15,8 @@
 #                                                         restore the database and files of a backup
 #   gregobase-maint reload                                check and reload Apache, restart PHP-FPM
 #   gregobase-maint logs      <site> [lines]              errors of Apache, PHP-FPM and the GregoBase units
+#   gregobase-maint import    <site> --user LOGIN --comment TEXT [options] FILE.gabc|FILE.zip...
+#                                                         add new scores (deploy/import-gabc.php; a dry run unless --apply)
 #
 # <site> is the name of the installation (directory /srv/www/<site>), e.g. gregobase or gregobase-test.
 # <repo> is the name of a backup destination, a file /etc/gregobase-backup/repos/<repo>.env.
@@ -32,7 +34,7 @@ WHO=${SUDO_USER:-root}
 HISTORY_DIR=/var/lib/gregobase-maint
 REPOS_DIR=/etc/gregobase-backup/repos
 
-usage() { sed -n '5,18p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '5,20p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 die() { echo "gregobase-maint: $*" >&2; exit 1; }
 note() { logger -t gregobase-maint -- "$WHO: $*" 2>/dev/null || true; }
 
@@ -221,6 +223,36 @@ cmd_restore() {
 	/usr/local/sbin/gregobase-restore "$SITE" "$REPOS_DIR/$repo.env" "$snapshot"
 }
 
+# New scores from .gabc files (deploy/import-gabc.php), run as the site's user. The files are read as the
+# caller (sudo -u $SUDO_USER), so that nobody imports a file they couldn't read themselves.
+cmd_import() {
+	load_site "$1"; shift
+	local args=() files=() f i=0 tmp
+	while [ $# -gt 0 ]; do
+		case $1 in
+			--user) [[ ${2:-} =~ ^[A-Za-z0-9._@-]{1,60}$ ]] || die "--user: a login"; args+=("$1" "$2"); shift 2 ;;
+			--source) [[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "--source: the id of a source"; args+=("$1" "$2"); shift 2 ;;
+			--comment|--tags) [ $# -ge 2 ] || die "$1: a text"; args+=("$1" "$2"); shift 2 ;;
+			--page-from-name|--allow-duplicates|--apply) args+=("$1"); shift ;;
+			-*) die "unknown option $1 (see deploy/import-gabc.php)" ;;
+			*) [[ $1 =~ \.(gabc|zip)$ ]] || die "only .gabc and .zip files: $1"; files+=("$1"); shift ;;
+		esac
+	done
+	[ ${#files[@]} -gt 0 ] || die "no file to import"
+	tmp=$(sudo -u "$SITE" mktemp -d "$HOME_DIR/tmp/import.XXXXXX")
+	for f in "${files[@]}"; do
+		i=$((i + 1))
+		sudo -u "$SITE" mkdir "$tmp/$i"
+		# shellcheck disable=SC2024 # read as the caller on purpose, written by the site's user
+		sudo -u "$WHO" cat -- "$f" | sudo -u "$SITE" tee "$tmp/$i/$(basename -- "$f")" > /dev/null || { sudo -u "$SITE" rm -rf "$tmp"; die "cannot read $f"; }
+	done
+	note "import $SITE ${args[*]} (${#files[@]} file(s))"
+	local status=0
+	(cd "$HOME_DIR" && sudo -u "$SITE" env HOME="$HOME_DIR" TMPDIR="$HOME_DIR/tmp" php "$PUBLIC/deploy/import-gabc.php" "${args[@]}" "$tmp"/*/*) || status=$?
+	sudo -u "$SITE" rm -rf "$tmp"
+	return "$status"
+}
+
 cmd_reload() {
 	note "reload apache2, php-fpm and the rendering workers"
 	apache2ctl configtest || die "Apache settings have an error: not reloaded"
@@ -260,6 +292,7 @@ case $CMD in
 	restore) [ $# -ge 3 ] && [ $# -le 4 ] || usage 1; cmd_restore "$@" ;;
 	logs) [ $# -ge 1 ] && [ $# -le 2 ] || usage 1; cmd_logs "$@" ;;
 	reload) [ $# -eq 0 ] || usage 1; cmd_reload ;;
+	import) [ $# -ge 2 ] || usage 1; cmd_import "$@" ;;
 	-h|--help|help|'') usage ;;
 	*) echo "Unknown command: $CMD" >&2; usage 1 ;;
 esac

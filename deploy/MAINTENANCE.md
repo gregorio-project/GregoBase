@@ -144,6 +144,21 @@ Only branches of the main repository are possible (not those of a fork). Product
     journalctl -u 'gregobase-*' --since today
     gregobase-maint reload                   # checks the Apache settings, reloads Apache, restarts PHP-FPM
 
+### Add many scores at once
+
+Put the `.gabc` files (or a `.zip` of them) on the server, then try them, and add them once the list is right:
+
+    gregobase-maint import gregobase --user LOGIN --comment "Hymns of the Antiphonale monasticum 1934" \
+        --source 12 --page-from-name --tags "Hymni" ~/hymns.zip
+    gregobase-maint import gregobase ... --apply
+
+Without `--apply`, nothing is written: each file is listed as OK or REFUSED, with the reason (gregorio errors, no
+name, a score with the same incipit, usage and mode already there, or in another file). The headers `name`,
+`office-part`, `mode`, `mode-differentia`, `transcriber` and `commentary` fill the fields. The scores are added in
+the name of the GregoBase account `--user`, with the comment in their history. With `--page-from-name`, the page
+in the source is the first number of each file name (`0123-ave-maria.gabc`: page 123).
+`--allow-duplicates` adds a score even when one looks the same. Details: `deploy/import-gabc.php`.
+
 ### The database
 
 On the server, `mariadb grego` (production) or `mariadb gregobase_test` (test), without a password.
