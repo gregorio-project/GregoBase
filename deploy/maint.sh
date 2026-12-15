@@ -190,7 +190,7 @@ cmd_reset() {
 	[ -x /usr/local/sbin/gregobase-reset ] || die "gregobase-reset isn't installed (it comes with 'gregobase-maint update gregobase')"
 	if [ "${2:-}" != --yes ]; then
 		echo "This replaces the scores, sources and tags of $SITE by the public dump of gregobase.net, and empties"
-		echo "its history, problem reports and API tokens. The accounts are kept."
+		echo "its history and problem reports. The accounts and their API tokens are kept."
 		echo "To go on: gregobase-maint reset $SITE --yes"
 		exit 1
 	fi

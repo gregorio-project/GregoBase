@@ -69,9 +69,10 @@ existing test instance:
     sudo gregobase-reset gregobase-testapi              # once, now (maintainers: gregobase-maint reset <site> --yes)
 
 The scores, sources and tags are replaced by the dump; the history, "Please fix" requests, proofreading,
-API tokens, proposals and batches are emptied. The accounts (passwords, roles, write API access) and their
-sessions are kept, and so are `include/config.php` and the branch. The images of the chants that differ from
-the dump are deleted and rendered again when they are shown. The dump is imported and migrated in a separate
+API proposals and batches are emptied. The accounts (passwords, roles, write API access), their API tokens and
+their sessions are kept, and so are `include/config.php` and the branch. Only the images of the chants that are
+the same, with the same id, in the dump are kept: all the others (changed, created or deleted on the test instance,
+e.g. by a batch upload, whose ids the dump may give to other chants) are deleted and rendered again when shown. The dump is imported and migrated in a separate
 database (`<db>_reset`) that replaces the site's tables only at the end: if the download or a migration fails,
 the site is left as it was. Production (no `TEST=1` in its settings) is refused. Reset and update take the same lock
 (`/run/lock/gregobase-<site>.lock`), so they never run at the same time.

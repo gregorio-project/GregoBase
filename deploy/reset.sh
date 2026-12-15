@@ -11,10 +11,11 @@
 # Only for a test instance (TEST=1 in /etc/gregobase/sites/<site>.conf): production is refused.
 #
 # Replaced by the dump: the scores, sources and tags. Emptied: the history of the changes, "Please fix"
-# requests, proofreading, and every table that isn't in the dump (API tokens, proposals and batches...).
-# Kept: the accounts (passwords, roles, write API access, account log), so the testers stay logged in;
-# include/config.php, the code and the branch; the rendered scores of the chants that are the same as
-# in the dump (the images of the others are deleted, and rendered again when they are shown).
+# requests, proofreading, and every table that isn't in the dump (proposals and batches of the API...).
+# Kept: the accounts (passwords, roles, write API access, account log) and their write API tokens, so the
+# testers stay logged in; include/config.php, the code and the branch; the rendered scores of the chants
+# that are the same, with the same id, in the dump (all other images are deleted, and rendered again when
+# they are shown).
 #
 # The dump is imported and migrated in a separate database (<db>_reset), then its tables replace those
 # of the site in one go: if anything fails before, the site is left as it was.
@@ -119,7 +120,7 @@ fi
 
 if [ $YES = 0 ]; then
 	echo "This replaces the scores, sources and tags of $SITE (database $DB) by the dump $DUMP_URL,"
-	echo "and empties its history, its problem reports and its API tokens. The accounts are kept."
+	echo "and empties its history and its problem reports. The accounts and their API tokens are kept."
 	if [ -t 0 ]; then
 		read -r -p "Go on? [y/N] " answer
 		[[ $answer =~ ^[yYoO] ]] || exit 1
@@ -181,37 +182,47 @@ copy_table() {
 }
 copy_table gregobase_users
 copy_table gregobase_account_log
+copy_table gregobase_api_tokens      # write API (testers keep their tokens; tokens of a missing account are dropped below)
+if table_in "$STAGE" gregobase_api_tokens; then
+	mariadb "$STAGE" -e "DELETE t FROM gregobase_api_tokens t LEFT JOIN gregobase_users u ON u.id = t.user_id WHERE u.id IS NULL"
+fi
 # The accounts were copied from WordPress once: not again
 if table_in "$DB" gregobase_schema; then
 	sql "INSERT IGNORE INTO \`$STAGE\`.gregobase_schema SELECT * FROM \`$DB\`.gregobase_schema WHERE name = 'wp-accounts'"
 fi
 USERS=$(sql "SELECT COUNT(*) FROM \`$STAGE\`.gregobase_users")
 
-# Renderings: kept for the chants that are the same as in the dump; the others are rendered again
-: > "$WORK/changed"
+# Renderings: kept only for the chants that are the same, with the same id, in the site and in the dump.
+# Every other image goes, even of a chant deleted since (an id the dump may give to another chant later,
+# e.g. after a batch upload): it is rendered again when it is shown.
+: > "$WORK/keep"
 if table_in "$DB" gregobase_chants; then
 	cols=$(common_columns gregobase_chants)
 	if [ -n "$cols" ] && [ "$cols" != NULL ]; then
 		o="o.${cols//,/,o.}"
 		n="n.${cols//,/,n.}"
-		sql "SELECT o.id FROM \`$DB\`.gregobase_chants o LEFT JOIN \`$STAGE\`.gregobase_chants n ON n.id = o.id
-				WHERE n.id IS NULL OR NOT (JSON_ARRAY($o) <=> JSON_ARRAY($n))
-			UNION SELECT n.id FROM \`$STAGE\`.gregobase_chants n LEFT JOIN \`$DB\`.gregobase_chants o ON o.id = n.id
-				WHERE o.id IS NULL" > "$WORK/changed"
+		sql "SELECT o.id FROM \`$DB\`.gregobase_chants o JOIN \`$STAGE\`.gregobase_chants n ON n.id = o.id
+			WHERE JSON_ARRAY($o) <=> JSON_ARRAY($n) ORDER BY o.id" > "$WORK/keep"
 		copy_table gregobase_renderings
 	fi
 fi
-grep -qvx '[0-9]\+' "$WORK/changed" && { echo "unexpected chant ids" >&2; exit 1; }
-CHANGED=$(wc -l < "$WORK/changed")
+grep -qvx '[0-9]\+' "$WORK/keep" && { echo "unexpected chant ids" >&2; exit 1; }
+KEPT=$(wc -l < "$WORK/keep")
 if table_in "$STAGE" gregobase_renderings; then
-	sql "CREATE TABLE \`$STAGE\`.reset_changed (id int NOT NULL PRIMARY KEY)"
-	xargs -r -n 500 < "$WORK/changed" | while read -r ids; do
-		sql "INSERT IGNORE INTO \`$STAGE\`.reset_changed VALUES (${ids// /),(})"
+	sql "CREATE TABLE \`$STAGE\`.reset_keep (id int NOT NULL PRIMARY KEY)"
+	xargs -r -n 500 < "$WORK/keep" | while read -r ids; do
+		sql "INSERT IGNORE INTO \`$STAGE\`.reset_keep VALUES (${ids// /),(})"
 	done
-	mariadb "$STAGE" -e "DELETE r FROM gregobase_renderings r JOIN reset_changed c ON c.id = r.chant_id;
-		DELETE r FROM gregobase_renderings r LEFT JOIN gregobase_chants c ON c.id = r.chant_id WHERE c.id IS NULL;
-		DROP TABLE reset_changed"
+	mariadb "$STAGE" -e "DELETE r FROM gregobase_renderings r LEFT JOIN reset_keep k ON k.id = r.chant_id WHERE k.id IS NULL;
+		DROP TABLE reset_keep"
 fi
+# Ids of the images in scores/ (pdf/123.pdf, svg/123.1.svg...) that aren't kept
+sudo -u "$SITE" -H find "$PUBLIC/scores/pdf" "$PUBLIC/scores/png" "$PUBLIC/scores/svg" "$PUBLIC/scores/eps" \
+		-maxdepth 1 -type f -name '[0-9]*' -printf '%f\n' 2>/dev/null \
+	| sed -n 's/^\([0-9]\{1,10\}\)\..*/\1/p' | LC_ALL=C sort -u > "$WORK/files" || true
+LC_ALL=C sort "$WORK/keep" > "$WORK/keep.sorted"
+LC_ALL=C comm -23 "$WORK/files" "$WORK/keep.sorted" > "$WORK/changed"
+CHANGED=$(wc -l < "$WORK/changed")
 
 # ---------------------------------------------------------------- the new tables replace the site's
 if has_systemd && systemctl -q is-active "gregobase-render@$SITE.service" 2>/dev/null; then
@@ -227,7 +238,7 @@ $( [ -n "$OLD_TABLES" ] && [ "$OLD_TABLES" != NULL ] && echo "DROP TABLE $OLD_TA
 RENAME TABLE $RENAMES;
 SQL
 
-# Images of the chants that changed (as the site's user: root never deletes in the site's directories)
+# Images that aren't kept (as the site's user: root never deletes in the site's directories)
 if [ "$CHANGED" -gt 0 ]; then
 	# shellcheck disable=SC2016
 	xargs -r -n 500 < "$WORK/changed" sudo -u "$SITE" -H sh -c 'cd "$0" || exit 1
@@ -247,5 +258,5 @@ if [ "$USERS" = 0 ]; then
 	echo "New accounts: sudo cat $HOME_DIR/accounts.txt"
 fi
 
-echo "$SITE reset to the dump of ${DUMP_DATE:-$DUMP_URL}: $CHANTS chants, $USERS accounts kept, $CHANGED scores to render again"
-logger -t gregobase-reset -- "$SITE reset ($CHANTS chants, $USERS accounts kept, $CHANGED changed)" 2>/dev/null || true
+echo "$SITE reset to the dump of ${DUMP_DATE:-$DUMP_URL}: $CHANTS chants, $USERS accounts kept, $KEPT renderings kept, images of $CHANGED chants deleted"
+logger -t gregobase-reset -- "$SITE reset ($CHANTS chants, $USERS accounts kept, images of $CHANGED chants deleted)" 2>/dev/null || true
