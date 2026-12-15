@@ -83,7 +83,8 @@ Scores are rendered when they are first displayed.
 
 Registration, password reset and change of e-mail address send e-mails with PHP's `mail()`, that is the server's
 `sendmail` command, from the address `GB_MAIL_FROM` of `include/config.php`. Without them nobody can register or
-reset a password (logging in still works). The simplest setup is `msmtp-mta`, which relays to an SMTP service
+reset a password (logging in still works): the pages then say that e-mails can't be sent, and `gregobase-update`
+warns about a missing `GB_MAIL_FROM` or `.msmtprc`. The simplest setup is `msmtp-mta`, which relays to an SMTP service
 (a transactional e-mail service, or a mailbox dedicated to the site, never a personal one):
 
     sudo apt install msmtp-mta

@@ -215,8 +215,12 @@ if [ -f "$RUN/deploy/migrate.php" ]; then
 		[ "$TEST" = 1 ] && ARGS+=(--all-accounts)
 	fi
 	php "$RUN/deploy/migrate.php" "${ARGS[@]}"
-	as_site grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
-		|| echo "NOTE: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent (deploy/README.md)"
+	# The define() of install.sh's config.php is commented out: only an active one counts
+	as_site grep -Eq "^[[:space:]]*define\([[:space:]]*['\"]GB_MAIL_FROM['\"][[:space:]]*,[[:space:]]*['\"][^'\"]" "$PUBLIC/include/config.php" \
+		|| echo "WARNING: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent, the pages say so (deploy/README.md)"
+	if [ "$(readlink -f /usr/sbin/sendmail 2>/dev/null)" = /usr/bin/msmtp ] && [ ! -f "$HOME_DIR/.msmtprc" ]; then
+		echo "WARNING: no $HOME_DIR/.msmtprc: msmtp can't send the site's e-mails (deploy/README.md)"
+	fi
 fi
 
 install_tools
