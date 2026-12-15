@@ -248,7 +248,7 @@ if(!$c['copyrighted']) {
 
 $history = array();
 foreach(db_all('SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC', [intval($c['id'])]) as $m) {
-	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => user_display_name($m['user_id']),
+	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => user_display_name($m['user_id']).(($m['agent'] ?? '') > '' ? ' via '.$m['agent'].' (API)' : ''),
 		'url' => u('chant/'.$id.'/history/'.intval($m['time']).'/'.intval($m['user_id'])));
 }
 

@@ -160,6 +160,27 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/?page_id=5")" = "301 $B/participate" ]
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log
+      - name: Write API (tests/api_write_check.py, with a stand-in for gregorio)
+        run: |
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\ndefine('GB_API_AGENT_MODE', 'direct');\n" > include/config.php
+          PATH="$PWD/tests/bin:$PATH" php -S 127.0.0.1:8081 index.php > /tmp/php-api.log 2>&1 &
+          sleep 1
+          php deploy/adduser.php --login apitest --email apitest@example.org --role contributor
+          TOKENS=$(php -r 'require "include/db.php"; require "include/api_write.php"; $u = gb_user_by("login", "apitest");
+            echo gb_api_token_create($u["id"], "agent", "agent", "Test agent", array_keys(GB_API_SCOPES)), " ", gb_api_token_create($u["id"], "script", "script", null, array_keys(GB_API_SCOPES));')
+          python3 tests/api_write_check.py http://127.0.0.1:8081/api/index.php $TOKENS
+          # Pages of the write API
+          for p in proposals batch/1 account chant/132 updates; do
+            curl -fsS -o /tmp/out "http://127.0.0.1:8081/$p" || [ "$p" = account ] || { echo "FAILED: $p"; exit 1; }
+            ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
+          done
+          grep -q "via Test agent (API)" /tmp/out
+          # With the default mode (humans), an agent can't write
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
+          A=${TOKENS%% *}
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $A" -d '{}' http://127.0.0.1:8081/api/index.php/chants)" = 403 ]
+          rm include/config.php
+          ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-api.log
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
         run: |
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php

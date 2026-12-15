@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS `gregobase_api_log` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `token_id` int(11) NOT NULL,
   `time` int(11) NOT NULL,
-  `method` varchar(8) NOT NULL,
+  `operation` varchar(16) NOT NULL,                 -- edit, create, fix, batch, revert
   `path` varchar(255) NOT NULL,
   `chant_id` int(11) DEFAULT NULL,
   `batch_id` int(11) DEFAULT NULL,
@@ -48,6 +48,27 @@ CREATE TABLE IF NOT EXISTS `gregobase_api_log` (
   PRIMARY KEY (`id`),
   KEY `token_time` (`token_id`,`time`),
   KEY `time` (`time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Writes of AI agents waiting for a person to accept them (GB_API_AGENT_MODE = 'proposals')
+CREATE TABLE IF NOT EXISTS `gregobase_api_proposals` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `token_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,          -- account of the token
+  `agent` varchar(100) DEFAULT NULL,
+  `chant_id` int(11) NOT NULL DEFAULT 0, -- 0: a new chant (its id once accepted)
+  `revision` varchar(16) DEFAULT NULL, -- revision of the chant the proposal starts from
+  `input` mediumtext NOT NULL,         -- fields to write (JSON, as gb_chant_save takes them)
+  `comment` text NOT NULL,
+  `report` mediumtext DEFAULT NULL,    -- changes and checks at the time of the proposal (JSON)
+  `batch_id` int(11) DEFAULT NULL,
+  `created` int(11) NOT NULL,
+  `status` enum('pending','accepted','rejected','stale') NOT NULL DEFAULT 'pending',
+  `reviewed_by` int(11) DEFAULT NULL,
+  `reviewed` int(11) DEFAULT NULL,
+  `changeset` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `status` (`status`, `created`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Changesets written through the API: token, agent (empty for a person) and batch

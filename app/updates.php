@@ -33,7 +33,7 @@ foreach($mod as $d => $ml) {
 		$t = chant_from_id($m['chant_id']);
 		if($t) {
 			echo "<li>".' <a href="'.u('chant/'.$m['chant_id']).'">'.format_incipit($t[1])."</a><br />\n";
-			echo "<i>".htmlspecialchars($m['comment'] ?? '').'</i>'.($u > ''?"":' <span class="version">(<a href="'.h(u('updates', array('user' => intval($m['user_id'])))).'">'.user_display_name($m['user_id'])."</a>)</span>")."</li>\n";
+			echo "<i>".htmlspecialchars($m['comment'] ?? '').'</i>'.($u > ''?"":' <span class="version">(<a href="'.h(u('updates', array('user' => intval($m['user_id'])))).'">'.user_display_name($m['user_id'])."</a>".(($m['agent'] ?? '') > '' ? ' via '.h($m['agent']).' (API)' : '').")</span>")."</li>\n";
 		}
 	}
 	echo "</ul>\n";

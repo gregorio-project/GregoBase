@@ -6,6 +6,7 @@
  *
  *   gb_chant_load($id)                          the chant, its sources and its tags, as stored
  *   gb_chant_save($id, $input, $user_id, $meta) adds ($id = 0) or changes a chant, in one transaction
+ *   gb_chant_revision($loaded)                  short fingerprint of the stored chant, to detect a change
  *
  * $input holds the fields of gregobase_chants that are given (the others are left as they are when
  * changing a chant), plus 'tags' (list of names) and 'sources' (list of source/page/sequence/extent),
@@ -29,6 +30,27 @@ function gb_chant_load($id) {
 	$tags = db_column('SELECT t.tag FROM '.db('chant_tags').' ct JOIN '.db('tags').' t ON t.id = ct.tag_id WHERE ct.chant_id = ?', [intval($id)]);
 	sort($tags, SORT_NATURAL | SORT_FLAG_CASE);
 	return array('chant' => $c, 'sources' => $sources, 'tags' => $tags);
+}
+
+// Fingerprint of a chant as stored (fields, tags, sources): it changes with any change to the chant.
+// A write through the API gives the revision it started from, and is refused if the chant has changed since.
+function gb_chant_revision($loaded) {
+	$c = $loaded['chant'];
+	$fields = array();
+	foreach(array_merge(GB_CHANT_FIELDS, array('copyrighted', 'duplicateof')) as $f) $fields[$f] = (string)($c[$f] ?? '');
+	$sources = array();
+	foreach($loaded['sources'] as $s) $sources[] = array((string)$s['source'], (string)$s['page'], (string)$s['sequence'], (string)$s['extent']);
+	sort($sources);
+	return substr(hash('sha256', json_encode(array($fields, $loaded['tags'], $sources), JSON_UNESCAPED_UNICODE)), 0, 16);
+}
+
+// The chant has changed since the revision a write started from
+class GbChantConflict extends RuntimeException {
+	public $revision;
+	public function __construct($revision) {
+		parent::__construct('The chant has changed since the revision you started from (current revision: '.$revision.')');
+		$this->revision = $revision;
+	}
 }
 
 // Stored form of the gabc column, from a list of elements array(type, content):
@@ -102,33 +124,44 @@ function gb_changeset_insert($user_id, $chant_id, $comment, $meta = array()) {
 
 /*
  * Adds a chant ($id = 0) or changes chant $id, for user $user_id.
- * $meta: 'comment' (of the changeset), 'dry_run', and 'token_id', 'agent', 'batch_id' for the API.
+ * $meta: 'comment' (of the changeset), 'dry_run', and 'token_id', 'agent', 'batch_id' for the API;
+ * 'revision': the write is refused (GbChantConflict) if the chant isn't at this revision any more.
  * Returns array(
  *   'id' => chant id (0 for a new chant in a dry run), 'created' => bool, 'changed' => bool,
  *   'changeset' => 'time|chant|user' or null, 'changes' => field => array('old' => ..., 'new' => ...),
  *   'render' => bool (a new rendering is needed), 'dry_run' => bool)
+ *   'revision' => revision of the chant after the write)
  * Throws InvalidArgumentException when chant $id doesn't exist.
  */
 function gb_chant_save($id, $input, $user_id, $meta = array()) {
 	global $pdo;
 	$id = intval($id);
 	$dry = !empty($meta['dry_run']);
-	$current = $id ? gb_chant_load($id) : null;
-	if($id && !$current) throw new InvalidArgumentException('No chant '.$id);
 
 	foreach(array('gabc_verses', 'tex_verses') as $k) {
 		if(array_key_exists($k, $input)) $input[$k] = str_replace("\r", '', (string)$input[$k]);
 	}
-	if($current) $input['language'] ??= $current['chant']['language'];
-	$input = validate_chant_fields($input);
 
 	$pdo->beginTransaction();
 	try {
+		$current = null;
+		if($id) {
+			// The row stays locked until the end of the transaction: no other write in between
+			if(!db_value('SELECT id FROM '.db('chants').' WHERE id = ? FOR UPDATE', [$id])) throw new InvalidArgumentException('No chant '.$id);
+			$current = gb_chant_load($id);
+			if(isset($meta['revision']) && (string)$meta['revision'] !== gb_chant_revision($current)) {
+				throw new GbChantConflict(gb_chant_revision($current));
+			}
+			$input['language'] ??= $current['chant']['language'];
+		}
+		$input = validate_chant_fields($input);
 		$result = $current ? gb_chant_update($current, $input, $user_id, $meta) : gb_chant_insert($input, $user_id, $meta);
+		$result['revision'] = gb_chant_revision(gb_chant_load($result['id']));
 		if($dry) {
 			$pdo->rollBack();
 			if(!$current) {
 				$result['id'] = 0;
+				$result['revision'] = null;
 				foreach($result['changes']['sources']['new'] ?? array() as $i => $s) $result['changes']['sources']['new'][$i]['chant_id'] = '0';
 			}
 			$result['changeset'] = null;

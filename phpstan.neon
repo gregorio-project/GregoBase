@@ -25,3 +25,6 @@ parameters:
         - GB_DEBUG
         - GB_READONLY
         - GB_REGISTRATION
+        - GB_API_WRITE
+        - GB_API_AGENT_MODE
+        - GB_API_GREGORIO_CHECK
