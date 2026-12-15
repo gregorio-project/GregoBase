@@ -5,6 +5,14 @@ function h($s) {
 	return htmlspecialchars((string)($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+// Address of the external facsimile of the page $i of a source (its `urls`: [start, [one part per page], end]),
+// or null: no `urls`, an empty part (no link for that page), or not an http(s) address
+function gb_source_page_url($urls, $i) {
+	if(!is_array($urls) || !isset($urls[1][$i]) || (string)$urls[1][$i] === '') return null;
+	$url = $urls[0].$urls[1][$i].($urls[2] ?? '');
+	return preg_match('#^https?://[^\s"<>]+$#', $url) ? $url : null;
+}
+
 // Remarks may contain a few formatting tags (<i>, <b>, links...): escape everything,
 // then restore only these tags. Anything else (<script>, <eu>, <nlba>...) is shown as text.
 function safe_remarks($s) {

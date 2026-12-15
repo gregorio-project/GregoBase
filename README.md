@@ -175,11 +175,10 @@ The code of GregoBase is under the [MIT license](LICENSE). The scores are in the
 except those marked as copyrighted.
 
 ### Sources
-The editors and administrators (role `editor` or `admin` in `gregobase_users`) add, edit and delete the
-sources at `/source/new` and `/source/<id>/edit`, linked from `/scores` and from each source page
-(`include/sources_edit.php`). A source with chants can't be deleted. To give the role to an existing account:
-
-    UPDATE gregobase_users SET role = 'editor' WHERE login = '…';
+The editors and administrators (right `sources` in `GB_RIGHTS`) add, edit and delete the sources at
+`/source/new` and `/source/<id>/edit`, linked from `/scores` and from each source page
+(`include/sources_edit.php`). A source with chants can't be deleted. Administrators give the editor role on
+`/admin/accounts`.
 
 The page labels of a source are listed in the order of its page images (`sources/<id>/<n>.png`, n from 0),
 one per line, `(blank)` for a page without label; the chants refer to a page by its label. The page images

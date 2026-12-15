@@ -45,6 +45,26 @@ class SourcesEditTest extends TestCase {
 		$this->assertCount(1, $warnings);
 	}
 
+	public function testFacsimileLinks() {
+		// (blank) is a page without link; the start may be empty, each part being a whole address
+		list($row, $errors) = gb_source_validate(array('title' => 'x', 'pages' => "1\n2\n3",
+			'urls_prefix' => 'https://e.org/p/', 'urls_parts' => "10\n(blank)\n12", 'urls_suffix' => '.jpg'));
+		$this->assertSame(array(), $errors);
+		$urls = json_decode($row['urls'], true);
+		$this->assertSame('https://e.org/p/10.jpg', gb_source_page_url($urls, 0));
+		$this->assertNull(gb_source_page_url($urls, 1));
+		$this->assertNull(gb_source_page_url($urls, 3));
+		list(, $errors) = gb_source_validate(array('title' => 'x', 'pages' => "1\n2",
+			'urls_parts' => "https://library-a.org/f1\nhttp://library-b.org/f2"));
+		$this->assertSame(array(), $errors);
+		// every address must be http(s), nothing that could leave the href attribute
+		foreach(array("javascript:alert(1)\nhttps://a/", "https://a/\"x\nhttps://b/", "ftp://a/\nhttps://b/") as $parts) {
+			list(, $errors) = gb_source_validate(array('title' => 'x', 'pages' => "1\n2", 'urls_parts' => $parts));
+			$this->assertCount(1, $errors, $parts);
+		}
+		$this->assertNull(gb_source_page_url(null, 0));
+	}
+
 	public function testUnchangedFormChangesNothing() {
 		// the values of the form of an existing row give back that row, spaces and JSON layout included
 		$former = array('title' => 'Liber', 'editor' => 'Solesmes', 'year' => 1961, 'period' => null,

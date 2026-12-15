@@ -141,6 +141,7 @@ const GB_ROLES = array(
 // What needs more than the contributor role: right => lowest role that has it
 const GB_RIGHTS = array(
 	'editorial' => 'editor',        // mark a score as a duplicate of another, or as under copyright
+	'sources' => 'editor',          // add, edit and delete the sources (/source/new, /source/<id>/edit)
 	'accounts' => 'admin',          // give a role, suspend an account (/admin/accounts)
 );
 
