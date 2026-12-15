@@ -36,6 +36,7 @@ const GB_ROUTES = array(
 	'missing' => array('missing'),
 	'pleasefix' => array('pleasefix'),
 	'proposals' => array('proposals'),
+	'upload' => array('upload'),
 	'batch/(\d+)' => array('batch', 'id'),
 	'gregorio-errors' => array('gregorio-errors'),
 	'downloads' => array('downloads'),

@@ -14,7 +14,9 @@ if(!$b) {
 }
 $token = db_row('SELECT * FROM '.db('api_tokens').' WHERE id = ?', [(int)$b['token_id']]);
 $agent = $token && $token['kind'] === 'agent' ? $token['agent'] : null;
-$can_revert = $logged_in && !GB_READONLY && !$b['reverted'] && ((int)$b['user_id'] === (int)$current_user->ID || gb_is_role($current_user, 'admin'));
+// A changeset with former values is a change (one without added a chant, which a revert keeps)
+$changes = (int)db_value('SELECT COUNT(*) FROM '.db('changesets').' cs WHERE cs.batch_id = ? AND EXISTS (SELECT 1 FROM '.db('changes').' ch WHERE ch.changeset = CONCAT(cs.time, \'|\', cs.chant_id, \'|\', cs.user_id))', [(int)$b['id']]);
+$can_revert = $changes > 0 && $logged_in && !GB_READONLY && !$b['reverted'] && ((int)$b['user_id'] === (int)$current_user->ID || gb_is_role($current_user, 'admin'));
 
 $result = null;
 if($_SERVER['REQUEST_METHOD'] === 'POST' && $can_revert && csrf_check($_POST, 'batch-revert-'.intval($b['id']))) {
@@ -46,6 +48,6 @@ foreach(db_all('SELECT * FROM '.db('changesets').' WHERE batch_id = ? ORDER BY t
 echo "</ul>\n";
 if($can_revert) {
 	echo '<form action="'.u('batch/'.intval($b['id'])).'" method="post">'.csrf_field('batch-revert-'.intval($b['id']))
-		.'<p><input type="submit" value="Revert the whole batch" /> <span class="version">Each chant gets back its values from before the batch (the history keeps everything). Chants changed since are left as they are.</span></p></form>'."\n";
+		.'<p><input type="submit" value="Revert the whole batch" /> <span class="version">Each chant gets back its values from before the batch (the history keeps everything). Chants changed since are left as they are, and chants added by the batch are kept (nothing is deleted).</span></p></form>'."\n";
 }
 include('include/footer.php');

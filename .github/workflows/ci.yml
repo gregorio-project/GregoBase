@@ -170,11 +170,14 @@ jobs:
             echo gb_api_token_create($u["id"], "agent", "agent", "Test agent", array_keys(GB_API_SCOPES)), " ", gb_api_token_create($u["id"], "script", "script", null, array_keys(GB_API_SCOPES));')
           python3 tests/api_write_check.py http://127.0.0.1:8081/api/index.php $TOKENS
           # Pages of the write API
-          for p in proposals batch/1 account chant/132 updates; do
-            curl -fsS -o /tmp/out "http://127.0.0.1:8081/$p" || [ "$p" = account ] || { echo "FAILED: $p"; exit 1; }
+          for p in proposals batch/1 account upload chant/132 updates; do
+            curl -fsS -o /tmp/out "http://127.0.0.1:8081/$p" || [ "$p" = account ] || [ "$p" = upload ] || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
           done
           grep -q "via Test agent (API)" /tmp/out || { echo "The agent isn't named in the updates"; exit 1; }
+          # Batch upload page, for editors
+          PW=$(php deploy/adduser.php --login uploader --email uploader@example.org --role editor | awk '{print $3}')
+          python3 tests/upload_check.py http://127.0.0.1:8081 uploader "$PW"
           # With the default mode (humans), an agent can't write
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
           sleep 3 # the opcache of the PHP server may keep the former config.php for a moment

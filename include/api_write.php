@@ -278,7 +278,12 @@ function gb_api_gregorio($row) {
 	if(!gb_music_texts($row['gabc'] ?? '', $row['gabc_verses'] ?? '') && ($row['tex_verses'] ?? '') === '') {
 		return array('errors' => 0, 'log' => array(), 'version' => null);
 	}
-	$check = gb_check_chant($row);
+	$cwd = getcwd();
+	try {
+		$check = gb_check_chant($row);
+	} finally {
+		chdir($cwd); // gregorio runs in a working directory, removed since
+	}
 	if($check['gregorio_version'] === null && !$check['errors']) return null;
 	$errors = 0;
 	foreach($check['log'] as $l) {
@@ -413,7 +418,7 @@ function gb_api_write($ctx, $id, $input, $revision, $comment, $dry, $report) {
 	if($agent && !empty($report['music_changed'])) $comment .= ' [music changed]';
 	$propose = !$dry && $agent && GB_API_AGENT_MODE === 'proposals';
 	$meta = array('comment' => $comment, 'dry_run' => $dry || $propose, 'revision' => $revision,
-		'token_id' => (int)$t['id'], 'agent' => $agent, 'batch_id' => $ctx['batch_id'] ?? null);
+		'token_id' => $t['id'] ? (int)$t['id'] : null, 'agent' => $agent, 'batch_id' => $ctx['batch_id'] ?? null);
 	try {
 		$r = gb_chant_save($id, $input, (int)$ctx['user']['id'], $meta);
 	} catch(GbChantConflict $e) {
@@ -482,6 +487,19 @@ function gb_api_proposal_record($p) {
 
 // ---------------------------------------------------------------- batches
 
+// Context of the batch upload page (app/upload.php): an editor on the site, without a token
+function gb_api_site_context($user) {
+	return array('token' => array('id' => 0, 'kind' => 'script', 'agent' => null, 'scopes' => array_keys(GB_API_SCOPES)),
+		'user' => $user, 'batch_id' => null);
+}
+
+// New batch of $user (token 0: from the site); returns its id
+function gb_api_batch_start($user_id, $token_id, $comment, $operations) {
+	db_exec('INSERT INTO '.db('api_batches').' (user_id, token_id, created, comment, operations) VALUES (?, ?, ?, ?, ?)',
+		[(int)$user_id, (int)$token_id, time(), mb_substr(trim((string)$comment), 0, 1000), (int)$operations]);
+	return db_insert_id();
+}
+
 // Runs the operations of a batch. $req: comment, apply (false: dry run), atomic, operations.
 function gb_api_batch($ctx, $req) {
 	$ops = $req['operations'] ?? null;
@@ -513,10 +531,7 @@ function gb_api_batch($ctx, $req) {
 				'message' => $apply ? 'Nothing was written: '.$failed.' operation(s) would fail (atomic batch)' : 'Dry run: send "apply": true to write', 'results' => $results);
 		}
 	}
-	$comment = mb_substr(trim((string)($req['comment'] ?? '')), 0, 1000);
-	db_exec('INSERT INTO '.db('api_batches').' (user_id, token_id, created, comment, operations) VALUES (?, ?, ?, ?, ?)',
-		[(int)$ctx['user']['id'], (int)$ctx['token']['id'], time(), $comment, count($ops)]);
-	$ctx['batch_id'] = db_insert_id();
+	$ctx['batch_id'] = gb_api_batch_start($ctx['user']['id'], $ctx['token']['id'], $req['comment'] ?? '', count($ops));
 	$results = array();
 	foreach($ops as $i => $op) {
 		$results[$i] = $run($op, false);
