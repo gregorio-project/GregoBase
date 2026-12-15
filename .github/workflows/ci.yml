@@ -170,6 +170,17 @@ jobs:
           python3 tests/roles_check.py http://127.0.0.1:8082 roleadmin "$APW" roleuser "$UPW"
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-roles.log
+      - name: Page images of the sources from a PDF (tests/source_pdf_check.py)
+        run: |
+          sudo apt-get install -y -q mupdf-tools > /dev/null
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\ndefine('GB_TEX_TMPDIR', '%s');\n" "$(mktemp -d)" > include/config.php
+          php -S 127.0.0.1:8083 index.php > /tmp/php-pdf.log 2>&1 &
+          sleep 1
+          EPW=$(php deploy/adduser.php --login pdfeditor --email pdfeditor@example.org --role editor | awk '{print $3}')
+          UPW=$(php deploy/adduser.php --login pdfuser --email pdfuser@example.org --role contributor | awk '{print $3}')
+          python3 tests/source_pdf_check.py http://127.0.0.1:8083 "$PWD" pdfeditor "$EPW" pdfuser "$UPW"
+          rm include/config.php
+          ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-pdf.log
       - name: deploy/import-gabc.php (with a stand-in for gregorio)
         run: |
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php

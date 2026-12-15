@@ -1,6 +1,6 @@
 <?php
 /*
- * Page images of a source from a PDF (app/source_import.php, deploy/pdf-worker.php).
+ * Page images of a source from a PDF (app/source_import.php, app/source_edit.php, deploy/pdf-worker.php).
  *
  * 1. The browser uploads the PDF in chunks (gregobase.js), small enough for the limits of PHP
  *    (upload_max_filesize, post_max_size), into the upload directory, out of the web root by default.
@@ -14,6 +14,7 @@
  *    images is made in a directory of its own, which then takes the place of the former one (moved to
  *    sources/deleted/): an import that fails leaves the source as it was.
  *    As in the form of the source, a replacement is refused if a chant of the source would lose its page.
+ *    Mode "images": the images replace all the images, and the labels of the source are kept.
  *
  * Labels: each rule gives a PDF page and the label of that page, e.g. {from: 5, label: "1"},
  * {from: 300, label: "1*"}, {from: 320, label: "<1>"}: the number in the label goes up by one with each
@@ -147,6 +148,7 @@ function gb_pdf_insert_labels($pages, $position, $labels) {
  * all its labels, some chants of the source would lose their page (those already without page don't count).
  */
 function gb_pdf_check_labels($source, $mode, $labels) {
+	if($mode === 'images') return null; // the labels of the source are kept
 	foreach($labels as $l) {
 		if(mb_strlen((string)$l) > GB_SOURCE_PAGE_MAX) {
 			return 'The generated label "'.$l.'" is longer than '.GB_SOURCE_PAGE_MAX.' characters: change the numbering.';
@@ -359,6 +361,9 @@ function gb_pdf_publish($import, $root, $dir, $n, $rules) {
 		if($import['mode'] === 'replace') {
 			$position = 0;
 			$pages = $labels;
+		} elseif($import['mode'] === 'images') {
+			// The images only: the labels of the source are kept (e.g. a source whose labels are there, not its images)
+			$position = 0;
 		} else {
 			// Images without label count too, so that none is left behind
 			$position = max(0, min((int)$import['position'], gb_pdf_slots($pages, $existing)));

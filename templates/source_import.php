@@ -15,7 +15,7 @@ $status_text = array('uploading' => 'being uploaded', 'queued' => 'waiting to be
 <?php if($last): ?>
 <div class="import-status" id="import-status" data-status-url="<?= h(u('source/'.$id.'/import', array('status' => 1))) ?>"
 	data-running="<?= in_array($last['status'], array('queued', 'running'), true) ? '1' : '0' ?>">
-<p><b>Last import</b> (<?= $last['mode'] === 'insert' ? 'insertion' : 'replacement' ?>):
+<p><b>Last import</b> (<?= h(array('insert' => 'insertion', 'images' => 'images only', 'replace' => 'replacement')[$last['mode']] ?? $last['mode']) ?>):
 <span class="import-state"><?= h($status_text[$last['status']] ?? $last['status']) ?></span>
 <span class="import-pages"><?= $last['pdf_pages'] ? ' — '.intval($last['pages_done']).' / '.intval($last['pdf_pages']).' pages' : '' ?></span>
 </p>
@@ -35,37 +35,9 @@ $status_text = array('uploading' => 'being uploaded', 'queued' => 'waiting to be
 
 <?php if(!$busy): ?>
 <h3>Import a PDF</h3>
-<form action="<?= u('source/'.$id.'/import') ?>" method="post" class="pdf-import source-edit" data-max-bytes="<?= intval($max_mb) * 1048576 ?>">
+<form action="<?= u('source/'.$id.'/import') ?>" method="post" class="pdf-import source-edit">
 <?= csrf_field('import-'.$id) ?>
-<h4><label for="import-file">PDF file</label> <span class="hint">(at most <?= intval($max_mb) ?> MB)</span></h4>
-<input type="file" id="import-file" name="pdf" accept="application/pdf,.pdf" required="required" />
-
-<h4>The pages of the PDF</h4>
-<p><label><input type="radio" name="mode" value="replace" checked="checked" /> replace all the page images<?= $image_count ? ' ('.intval($image_count).' now)' : '' ?></label><br />
-<label><input type="radio" name="mode" value="insert" /> are inserted before the image number</label>
-<?php $after = max($label_count, $image_count) + 1; ?>
-<input type="number" name="before" min="1" max="<?= intval($after) ?>" value="<?= intval($after) ?>" aria-label="Image number" class="narrow" />
-<span class="hint">(<?= intval($after) ?>: after the last one)</span></p>
-<?php if($used_labels): ?>
-<p class="hint">A replacement must keep the labels of the pages of the chants of this source
-(<?= h(implode(', ', array_slice($used_labels, 0, 30))) ?><?= count($used_labels) > 30 ? '...' : '' ?>):
-otherwise it is refused, as in the form of the source.</p>
-<?php endif; ?>
-
-<h4>Page labels</h4>
-<p class="hint">For each change of numbering: the page of the PDF where it starts, and the label of that page
-(e.g. 1, 1*, &lt;1&gt;, [1], 001). The number goes up by one with each page until the next change; a label without number
-is repeated; an empty label or (blank): pages without label. The pages before the first change have no label.
-Roman numbers aren't generated: add them by hand in the form of the source afterwards.</p>
-<table class="import-rules">
-<tr><th>From page of the PDF</th><th>Label of that page</th></tr>
-<tr class="clone-rule"><td><input type="number" name="from[]" min="1" value="1" aria-label="Page of the PDF" class="narrow" /></td>
-<td><input name="label[]" value="1" aria-label="Label of that page" maxlength="16" /></td></tr>
-</table>
-<a href="#" class="add" data-clone=".clone-rule"><img src="<?= u('list-add.png') ?>" alt="Add a change of numbering" /></a>
-
-<p><label><input type="checkbox" name="color" value="1" /> images in color (grayscale otherwise)</label></p>
+<?php template('pdf_fields', compact('label_count', 'image_count', 'max_mb', 'used_labels')); ?>
 <p><input type="submit" value="Upload and split" /> <span class="import-progress" aria-live="polite"></span></p>
-<noscript><p class="form-errors">The upload needs JavaScript.</p></noscript>
 </form>
 <?php endif; ?>
