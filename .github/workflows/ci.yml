@@ -174,11 +174,13 @@ jobs:
             curl -fsS -o /tmp/out "http://127.0.0.1:8081/$p" || [ "$p" = account ] || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
           done
-          grep -q "via Test agent (API)" /tmp/out
+          grep -q "via Test agent (API)" /tmp/out || { echo "The agent isn't named in the updates"; exit 1; }
           # With the default mode (humans), an agent can't write
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
+          sleep 3 # the opcache of the PHP server may keep the former config.php for a moment
           A=${TOKENS%% *}
-          [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $A" -d '{}' http://127.0.0.1:8081/api/index.php/chants)" = 403 ]
+          code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST -H "Authorization: Bearer $A" -d '{}' http://127.0.0.1:8081/api/index.php/chants)
+          [ "$code" = 403 ] || { echo "An agent could write in the default mode: $code"; cat /tmp/out; exit 1; }
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-api.log
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
