@@ -31,13 +31,16 @@ larger scale:
 - **Musical signs were deleted.** The rule removed a lone `(.)` or `(')`, or a sign written before its note.
   An automatic rule can't tell whether that is a typo, a full stop of the text or a lost note.
 - **Contributors found out afterwards**, by looking at the scores, and said so publicly ("Fixed AI correction").
-  The changesets didn't say clearly enough that an AI had made them.
+  Yet the changes were signed: they were made with an account created for them, named "Olivier Berten with
+  Claude AI". A signature is not enough: the changes of one run must also be grouped, so that people can review
+  them in one place, and kept apart from the person's own changes.
 - **A second script was needed to repair them**, because there was no way to revert a batch.
 
 Hence five principles:
 
-1. A write by an AI is always signed with the human account that answers for it and the name of the agent.
-   Both are shown in the history.
+1. A write by an AI is always signed with the human account that answers for it and the name of the agent,
+   without a separate account. Both are shown in the history, and the writes of one run form a batch, with its
+   own page.
 2. Every write can be tried as a dry run, and a batch is a dry run by default.
 3. A write that doesn't start from the current version of the score is refused, so no human correction is ever
    overwritten silently.
