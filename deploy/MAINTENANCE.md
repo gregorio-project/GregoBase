@@ -156,7 +156,9 @@ Without `--apply`, nothing is written: each file is listed as OK or REFUSED, wit
 name, a score with the same incipit, usage and mode already there, or in another file). The headers `name`,
 `office-part`, `mode`, `mode-differentia`, `transcriber` and `commentary` fill the fields. The scores are added in
 the name of the GregoBase account `--user`, with the comment in their history. With `--page-from-name`, the page
-in the source is the first number of each file name (`0123-ave-maria.gabc`: page 123).
+in the source is the first number of each file name (`0123-ave-maria.gabc`: page 123). A `book` header as GregoBase
+writes it (`book: The Liber Usualis, 1961, p. 123;`, several joined by ` & `) gives the sources and pages of its
+file instead of `--source`; a book that is no GregoBase source (same title and year) is only reported.
 `--allow-duplicates` adds a score even when one looks the same. Details: `deploy/import-gabc.php`.
 
 ### The database

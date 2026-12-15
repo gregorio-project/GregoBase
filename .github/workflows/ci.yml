@@ -183,6 +183,11 @@ jobs:
           [ "$($M -e "SELECT COUNT(*) FROM gregobase_changesets cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit LIKE 'Import test%' AND cs.comment = 'Import test in CI'")" = 2 ]
           # Already there now: refused as possible duplicates
           php deploy/import-gabc.php --user admin --comment "Import test in CI" "$D/0012-a.gabc" | grep "possible duplicate"
+          # Source and page from the "book" header, as GregoBase writes it; it wins over --source
+          printf 'name: Import test B;\nmode: 3;\nbook: The Liber Usualis, 1961, p. 123 & Antiphonale Monasticum, 1934, p. 7 & No such book, 1900, p. 1;\n%%%%\n(c4) B(f) (::)\n' > "$D/0099-b.gabc"
+          php deploy/import-gabc.php --user admin --comment "Import test in CI" --source 5 --page-from-name --apply "$D/0099-b.gabc" | tee /tmp/import.txt
+          grep -q 'book "No such book, 1900, p. 1" is no GregoBase source' /tmp/import.txt
+          [ "$($M -e "SELECT GROUP_CONCAT(CONCAT(cs.source, ':', cs.page) ORDER BY cs.source) FROM gregobase_chant_sources cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit = 'Import test B'")" = "3:123,7:7" ]
           rm include/config.php
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
         run: |

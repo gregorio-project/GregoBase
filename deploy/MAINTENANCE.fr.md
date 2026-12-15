@@ -159,7 +159,10 @@ Sans `--apply`, rien n'est écrit : chaque fichier est listé OK ou REFUSED, ave
 de nom, une partition de même incipit, usage et mode déjà présente, ou dans un autre fichier). Les en-têtes `name`,
 `office-part`, `mode`, `mode-differentia`, `transcriber` et `commentary` remplissent les champs. Les partitions sont
 ajoutées au nom du compte GregoBase `--user`, avec le commentaire dans leur historique. Avec `--page-from-name`, la
-page dans la source est le premier nombre du nom de chaque fichier (`0123-ave-maria.gabc` : page 123).
+page dans la source est le premier nombre du nom de chaque fichier (`0123-ave-maria.gabc` : page 123). Un en-tête
+`book` tel que GregoBase l'écrit (`book: The Liber Usualis, 1961, p. 123;`, plusieurs reliés par ` & `) donne les
+sources et pages de son fichier à la place de `--source` ; un livre qui n'est pas une source de GregoBase (même titre
+et année) est seulement signalé.
 `--allow-duplicates` ajoute une partition même si une autre lui ressemble. Détails : `deploy/import-gabc.php`.
 
 ### La base de données

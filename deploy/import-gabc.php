@@ -8,14 +8,15 @@
  *
  *   --user              account the scores are added in the name of (shown in their history)
  *   --comment           comment of every new score, at least 10 characters (e.g. where the files come from)
- *   --source ID         source of all the scores (see /api/sources); with --page-from-name, the page is the
- *                       first number of each file name (e.g. 0123-ave-maria.gabc: page 123)
+ *   --source ID         source of the scores whose file has no "book" header (see /api/sources); with
+ *                       --page-from-name, the page is the first number of the file name (0123-ave-maria.gabc: page 123)
  *   --tags              tags of all the scores, separated by commas
  *   --allow-duplicates  add a score even if one with the same incipit, usage and mode exists
  *   --apply             write (without it: a dry run)
  *
  * The headers name, office-part (code or label), mode, mode-differentia, transcriber and commentary of each
- * file fill the fields of its score. A file is refused when gregorio reports errors, when it has no name or
+ * file fill the fields of its score. Its "book" header, as GregoBase writes it ("The Liber Usualis, 1961, p. 12",
+ * several joined by " & "), gives its sources and pages: a book that is no GregoBase source is only reported. A file is refused when gregorio reports errors, when it has no name or
  * no score, or when it looks like a score already there (or like another file of the import).
  * On the server, maintainers run it with gregobase-maint import (deploy/maint.sh), else as the site's user:
  *   sudo -u gregobase env HOME=/srv/www/gregobase TMPDIR=/srv/www/gregobase/tmp \
@@ -85,6 +86,15 @@ $failed = 0;
 $seen = array();
 foreach($files as $name => $text) {
 	$fields = gb_gabc_file_fields($text);
+	list($book_sources, $book_unknown) = gb_gabc_book_sources($fields['book'] ?? '');
+	unset($fields['book']);
+	if(!$book_sources && $source) {
+		$page = isset($opts['page-from-name']) && preg_match('/\d+/', basename($name), $m) ? (string)intval($m[0]) : '';
+		$book_sources[] = array('source' => $source, 'page' => $page, 'sequence' => 0, 'extent' => 1);
+	}
+	$notes = array();
+	foreach($book_unknown as $b) $notes[] = 'book "'.$b.'" is no GregoBase source: left out';
+	$where = implode(', ', array_map(function($s) use ($sources) { return $sources[$s['source']]['title'].($s['page'] !== '' ? ' p. '.$s['page'] : ''); }, $book_sources));
 	$problems = gb_new_chant_problems($fields);
 	if(!$problems) {
 		$key = gb_duplicate_key($fields);
@@ -99,23 +109,20 @@ foreach($files as $name => $text) {
 	}
 	if(!$problems) $seen[gb_duplicate_key($fields)] = $name;
 	$label = sprintf('%-40s %s', mb_strimwidth($name, 0, 40, '…'), mb_strimwidth(($fields['incipit'] ?? '?').(($fields['office-part'] ?? '') > '' ? ' ('.$fields['office-part'].($fields['mode'] ?? '' ? ', '.$fields['mode'] : '').')' : ''), 0, 50, '…'));
+	$more = array_merge($where !== '' ? array($where) : array(), $notes);
 	if($problems) {
 		$failed++;
-		echo 'REFUSED  ', $label, "\n         ", implode("\n         ", $problems), "\n";
+		echo 'REFUSED  ', $label, "\n         ", implode("\n         ", array_merge($problems, $notes)), "\n";
 		continue;
 	}
 	$ok++;
 	if(!$apply) {
-		echo 'OK       ', $label, "\n";
+		echo 'OK       ', $label, $more ? "\n         ".implode("\n         ", $more) : '', "\n";
 		continue;
 	}
-	$input = $fields + array('tags' => $tags, 'sources' => array());
-	if($source) {
-		$page = isset($opts['page-from-name']) && preg_match('/\d+/', basename($name), $m) ? (string)intval($m[0]) : '';
-		$input['sources'][] = array('source' => $source, 'page' => $page, 'sequence' => 0, 'extent' => 1);
-	}
+	$input = $fields + array('tags' => $tags, 'sources' => $book_sources);
 	$r = gb_chant_save(0, $input, (int)$user['id'], array('comment' => $comment));
-	echo 'ADDED    ', $label, "\n         chant/", $r['id'], "\n";
+	echo 'ADDED    ', $label, "\n         chant/", $r['id'], $more ? "\n         ".implode("\n         ", $more) : '', "\n";
 }
 echo "\n", count($files), ' file(s): ', $ok, $apply ? ' added' : ' can be added', ', ', $failed, ' refused', ($gregorio_version ? ' (gregorio '.$gregorio_version.')' : ''), ".\n";
 if(!$apply && $ok) echo "Dry run: nothing was written. Add --apply to add them, in the name of ", $user['login'], ".\n";
