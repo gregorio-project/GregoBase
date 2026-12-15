@@ -9,6 +9,8 @@
 #                                                         earlier version deployed with gregobase-maint)
 #   gregobase-maint readonly  <site> on [message]|off     read-only mode (file READONLY of the site)
 #   gregobase-maint branch    <site> <branch>             test instance only: deploy another branch (a pull request)
+#   gregobase-maint reset     <site> --yes                test instance only: back to the public dump of gregobase.net
+#                                                         (accounts kept; gregobase-reset)
 #   gregobase-maint backup    <site>                      backup now (gregobase-backup@<site>), waits for the end
 #   gregobase-maint snapshots <site>                      list the backups
 #   gregobase-maint restore   <site> <repo> <snapshot|latest> --yes
@@ -34,7 +36,7 @@ WHO=${SUDO_USER:-root}
 HISTORY_DIR=/var/lib/gregobase-maint
 REPOS_DIR=/etc/gregobase-backup/repos
 
-usage() { sed -n '5,20p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '5,22p' "$SELF" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 die() { echo "gregobase-maint: $*" >&2; exit 1; }
 note() { logger -t gregobase-maint -- "$WHO: $*" 2>/dev/null || true; }
 
@@ -182,6 +184,20 @@ cmd_branch() {
 	cmd_update "$SITE"
 }
 
+cmd_reset() {
+	load_site "$1"
+	[ "$TEST" = 1 ] || die "$SITE isn't a test instance: its data is never reset"
+	[ -x /usr/local/sbin/gregobase-reset ] || die "gregobase-reset isn't installed (it comes with 'gregobase-maint update gregobase')"
+	if [ "${2:-}" != --yes ]; then
+		echo "This replaces the scores, sources and tags of $SITE by the public dump of gregobase.net, and empties"
+		echo "its history, problem reports and API tokens. The accounts are kept."
+		echo "To go on: gregobase-maint reset $SITE --yes"
+		exit 1
+	fi
+	note "reset $SITE"
+	/usr/local/sbin/gregobase-reset "$SITE" --yes
+}
+
 cmd_backup() {
 	load_site "$1"
 	note "backup $SITE"
@@ -279,7 +295,7 @@ cmd_logs() {
 	done
 	echo "==== journal of gregobase-*@$SITE"
 	journalctl -u "gregobase-update@$SITE.service" -u "gregobase-backup@$SITE.service" -u "gregobase-render@$SITE.service" \
-		-u "gregobase-export@$SITE.service" -n "$n" --no-pager || true
+		-u "gregobase-export@$SITE.service" -u "gregobase-reset@$SITE.service" -n "$n" --no-pager || true
 }
 
 CMD=${1:-}
@@ -287,6 +303,7 @@ CMD=${1:-}
 case $CMD in
 	status|update|backup|snapshots) [ $# -eq 1 ] || usage 1; "cmd_$CMD" "$1" ;;
 	branch) [ $# -eq 2 ] || usage 1; cmd_branch "$@" ;;
+	reset) [ $# -ge 1 ] && [ $# -le 2 ] || usage 1; cmd_reset "$@" ;;
 	rollback) [ $# -ge 1 ] && [ $# -le 2 ] || usage 1; cmd_rollback "$@" ;;
 	readonly) [ $# -ge 2 ] || usage 1; cmd_readonly "$@" ;;
 	restore) [ $# -ge 3 ] && [ $# -le 4 ] || usage 1; cmd_restore "$@" ;;
