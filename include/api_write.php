@@ -48,14 +48,12 @@ const GB_API_SCOPES = array(
 
 // ---------------------------------------------------------------- tokens
 
-// Accounts that have contributed (a change, a proofreading or a report), editors and admins can make tokens
+// Editors, admins and the accounts given access (deploy/api-access.php) can make tokens
 function gb_api_can_have_tokens($user) {
-	if(!$user || empty($user->ID)) return false;
-	if(gb_is_role($user, array('editor', 'admin'))) return true;
-	$id = (int)$user->ID;
-	return (bool)db_value('SELECT 1 FROM '.db('changesets').' WHERE user_id = ? LIMIT 1', [$id])
-		|| (bool)db_value('SELECT 1 FROM '.db('proofreading').' WHERE user_id = ? LIMIT 1', [$id])
-		|| (bool)db_value('SELECT 1 FROM '.db('pleasefix').' WHERE user_id = ? LIMIT 1', [$id]);
+	$id = (int)(is_array($user) ? ($user['id'] ?? 0) : ($user->ID ?? 0));
+	if(!$id) return false;
+	$u = db_row('SELECT role, api_access, active FROM '.db('users').' WHERE id = ?', [$id]);
+	return $u && $u['active'] && (in_array($u['role'], array('editor', 'admin'), true) || $u['api_access']);
 }
 
 // Makes a token; returns it (shown once: only its hash is kept)
@@ -91,6 +89,7 @@ function gb_api_authenticate($header) {
 	if($t['expires'] < time()) return 'This token has expired: make a new one on your account page';
 	$u = gb_user_by('id', $t['user_id']);
 	if(!$u || !$u['active']) return 'The account of this token is not active';
+	if(!gb_api_can_have_tokens($u)) return 'The account of this token has no access to the write API (ask an admin)';
 	db_exec('UPDATE '.db('api_tokens').' SET last_used = ? WHERE id = ?', [time(), (int)$t['id']]);
 	$t['scopes'] = array_values(array_filter(explode(',', (string)$t['scopes'])));
 	return array($t, $u);

@@ -91,7 +91,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 		$agent = trim((string)($_POST['agent'] ?? ''));
 		$scopes = array_values(array_intersect(array_keys(GB_API_SCOPES), (array)($_POST['scopes'] ?? array())));
 		if(!gb_api_can_have_tokens($current_user)) {
-			$errors[] = 'API tokens are for accounts that have already contributed (a change, a proofreading or a report).';
+			$errors[] = 'API tokens are for editors, admins and the accounts given access by an admin.';
 		} elseif($label === '') {
 			$errors[] = 'Give the token a name, to recognise it.';
 		} elseif($kind === 'agent' && !gb_api_agents_allowed()) {
