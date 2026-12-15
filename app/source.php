@@ -76,9 +76,10 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 			echo "</td>\n";
 			if(is_dir('./sources/'.$s)) {
 				echo '<td>';
-				if(is_array($urls)) echo '<a target="_new" href="'.$urls[0].$urls[1][$i].$urls[2].'">';
+				$url = gb_source_page_url($urls, $i);
+				if($url) echo '<a target="_new" href="'.h($url).'">';
 				echo '<img src="'.u('sources/'.$s.'/'.$i.'.png').'" alt="" />';
-				if(is_array($urls)) echo '</a>';
+				if($url) echo '</a>';
 				echo '</td>';
 			}
 		}

@@ -1,6 +1,6 @@
 <?php
 /*
- * Editing of the sources (app/source_edit.php), for the editors and administrators only.
+ * Editing of the sources (app/source_edit.php), for the accounts with the right 'sources' (GB_RIGHTS).
  *
  * A source is a row of gregobase_sources. Its page images are sources/<id>/<n>.png, where n is the
  * position (from 0) of the page label in the JSON list `pages`; the chants give their page by its
@@ -9,7 +9,9 @@
  * keeps its former value and type. A page
  * without label (cover, blank page) is written "(blank)" in the form. Two pages may have the same label
  * (manuscripts): it is allowed, but a chant on that label is shown on the first one.
- * `urls`, when set, links each page to an external facsimile: [prefix, [one part per page], suffix].
+ * `urls`, when set, links each page to an external facsimile: [start, [one part per page], end]
+ * (gb_source_page_url). An empty part, "(blank)" in the form, is a page without link; the start may be empty,
+ * each part being then a whole address (a manuscript split between several libraries).
  */
 
 require_once(__DIR__.'/functions.php');
@@ -19,7 +21,7 @@ const GB_SOURCE_BLANK = '(blank)'; // a page without label, in the form
 
 // Can this account edit the sources? (also false on a read-only site)
 function gb_can_edit_sources($user) {
-	return !(defined('GB_READONLY') && GB_READONLY) && gb_is_role($user, array('editor', 'admin'));
+	return !(defined('GB_READONLY') && GB_READONLY) && gb_can($user, 'sources');
 }
 
 /*
@@ -119,12 +121,17 @@ function gb_source_validate($post, $former_row = null) {
 	$parts = gb_source_pages_from_text($post['urls_parts'] ?? '', is_array($former_urls) ? ($former_urls[1] ?? array()) : array());
 	$suffix = $str('urls_suffix');
 	if($prefix !== '' || $parts || $suffix !== '') {
-		if(!preg_match('#^https?://#', $prefix)) {
-			$errors[] = 'The links to the facsimile need an address starting with http:// or https://.';
-		} elseif(count($parts) != count($pages)) {
-			$errors[] = 'The links to the facsimile need one part per page: '.count($parts).' parts for '.count($pages).' pages.';
+		if(count($parts) != count($pages)) {
+			$errors[] = 'The links to the facsimile need one part per page ((blank) for a page without link): '.count($parts).' parts for '.count($pages).' pages.';
 		} else {
-			$row['urls'] = json_encode(array($prefix, $parts, $suffix), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+			$urls = array($prefix, $parts, $suffix);
+			foreach($parts as $i => $part) {
+				if((string)$part !== '' && gb_source_page_url($urls, $i) === null) {
+					$errors[] = 'The link of the page '.h($pages[$i]).' (line '.($i + 1).'), '.h($prefix.$part.$suffix).', isn\'t an http:// or https:// address.';
+					break;
+				}
+			}
+			$row['urls'] = json_encode($urls, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		}
 	}
 	// Same lists as before: the former JSON is kept as it is (some are written with spaces)
@@ -153,10 +160,9 @@ function gb_source_form_values($row) {
 	);
 }
 
-// Chants of a source whose page label isn't in a new list of labels: list of array(chant_id, page)
+// Chants of a source whose page label isn't in a list of labels (NULL: no label at all): list of array(chant_id, page)
 function gb_source_orphaned_links($id, $pages_json) {
-	if($pages_json === null) return array();
-	$labels = array_flip(array_map('strval', json_decode($pages_json, true)));
+	$labels = array_flip(array_map('strval', json_decode((string)$pages_json, true) ?: array()));
 	$out = array();
 	foreach(db_all('SELECT chant_id, page FROM '.db('chant_sources').' WHERE source = ? ORDER BY sequence', [intval($id)]) as $l) {
 		if(!isset($labels[(string)$l['page']])) $out[] = array((int)$l['chant_id'], (string)$l['page']);

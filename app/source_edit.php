@@ -39,14 +39,15 @@ if($allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
 		list($new, $errors, $warnings) = gb_source_validate($_POST, $row);
 		$values = array_intersect_key(array_map(function($v) { return is_string($v) ? $v : ''; }, $_POST), $values) + $values;
 		if(!$errors && $id) {
-			// Chants whose page would disappear with the new labels (those already missing aren't counted)
+			// Saving is refused if a chant of the source would lose its page label (also when the list is emptied);
+			// chants whose label was already missing before don't prevent it
 			$before = array_map(function($o) { return $o[0].'|'.$o[1]; }, gb_source_orphaned_links($id, $row['pages']));
 			foreach(gb_source_orphaned_links($id, $new['pages']) as $o) {
 				if(!in_array($o[0].'|'.$o[1], $before, true)) $orphans[] = $o;
 			}
-			if($orphans && !isset($_POST['confirm_orphans'])) {
-				$errors[] = count($orphans).' chant(s) are on page labels that are no longer in the list (see below). '
-					.'Check the labels, or tick the box to save anyway.';
+			if($orphans) {
+				$errors[] = count($orphans).' chant(s) are on page labels that would no longer be in the list (see below): '
+					.'keep these labels, or change the page of these chants first.';
 			}
 		}
 		if(!$errors) {

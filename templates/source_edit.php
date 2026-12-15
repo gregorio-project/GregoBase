@@ -30,23 +30,23 @@
 
 <details<?= $values['urls_prefix'] !== '' ? ' open="open"' : '' ?>>
 <summary>Links to an external facsimile</summary>
-<p class="hint">Each page links to the address made of the start, its part and the end.</p>
+<p class="hint">Each page links to the address made of the start, its part and the end; (blank) for a page without link.
+The start may be empty, each part being then a whole address (e.g. a manuscript split between several libraries).</p>
 <h4><label for="source-urls_prefix">Start of the address</label></h4>
 <input id="source-urls_prefix" name="urls_prefix" value="<?= h($values['urls_prefix']) ?>" placeholder="https://…" />
-<h4><label for="source-urls_parts">Part of each page</label> <span class="hint">(one per line, as many as page labels)</span></h4>
+<h4><label for="source-urls_parts">Part of each page</label> <span class="hint">(one per line, as many as page labels; (blank): no link)</span></h4>
 <textarea id="source-urls_parts" name="urls_parts" class="pages" rows="6"><?= h($values['urls_parts']) ?></textarea>
 <h4><label for="source-urls_suffix">End of the address</label></h4>
 <input id="source-urls_suffix" name="urls_suffix" value="<?= h($values['urls_suffix']) ?>" />
 </details>
 
 <?php if($orphans): ?>
-<h4>Chants whose page label is no longer in the list</h4>
+<h4>Chants whose page label would no longer be in the list</h4>
 <ul class="columns">
 <?php foreach($orphans as $o): ?>
 <li><a href="<?= u('chant/'.intval($o[0])) ?>"><?= intval($o[0]) ?></a>, page <?= h($o[1]) ?></li>
 <?php endforeach; ?>
 </ul>
-<p><label><input type="checkbox" name="confirm_orphans" value="1" /> Save anyway</label></p>
 <?php endif; ?>
 
 <p><input type="submit" value="<?= $id ? 'Save' : 'Create the source' ?>" />
