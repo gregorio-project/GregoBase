@@ -194,7 +194,10 @@ one per line, `(blank)` for a page without label; the chants refer to a page by 
   priority) splits it with mutool, in the same sandbox as TeX (`GB_TEX_WRAPPER`), into PNG images 480 pixels wide,
   in grayscale or in color, as the existing ones;
 * once every page is rendered, the images replace all the images of the source, or are inserted before a given
-  image (the following ones are renumbered); the former images of a replaced source are moved to `sources/deleted/`.
+  image (the following ones are renumbered). The new set of images is made in a directory of its own, which then
+  takes the place of `sources/<id>/`, moved to `sources/deleted/<id>-<time>/`: an import that fails leaves the
+  source as it was. A replacement is refused, before any page is rendered, if a chant of the source would lose its
+  page (as in the form of the source); the import page lists the labels used by the chants.
 
 The labels of the new pages come from a few rules given with the upload: for each change of numbering, the page
 of the PDF where it starts and the label of that page (`1`, `1*`, `<1>`, `[1]`, `001`...); the number goes up by

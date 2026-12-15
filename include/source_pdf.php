@@ -1,6 +1,6 @@
 <?php
 /*
- * Page images of a source from a PDF (app/source_images.php, deploy/pdf-worker.php).
+ * Page images of a source from a PDF (app/source_import.php, deploy/pdf-worker.php).
  *
  * 1. The browser uploads the PDF in chunks (gregobase.js), small enough for the limits of PHP
  *    (upload_max_filesize, post_max_size), into the upload directory, out of the web root by default.
@@ -10,7 +10,10 @@
  *    sandbox as TeX (GB_TEX_WRAPPER).
  * 3. Once every page is rendered, the images are put in sources/<id>/: they replace all the images, or are
  *    inserted before a given image (the following ones are renumbered); the page labels of the source are
- *    replaced or inserted in the same way, generated from the rules given at the upload.
+ *    replaced or inserted in the same way, generated from the rules given at the upload. The new set of
+ *    images is made in a directory of its own, which then takes the place of the former one (moved to
+ *    sources/deleted/): an import that fails leaves the source as it was.
+ *    As in the form of the source, a replacement is refused if a chant of the source would lose its page.
  *
  * Labels: each rule gives a PDF page and the label of that page, e.g. {from: 5, label: "1"},
  * {from: 300, label: "1*"}, {from: 320, label: "<1>"}: the number in the label goes up by one with each
@@ -127,14 +130,56 @@ function gb_pdf_digits_as_strings($pages) {
 	return $digits && !array_filter($digits, 'is_int');
 }
 
+// Number of places of a source: its images on disk, or its labels if it has more labels than images
+function gb_pdf_slots($pages, $image_count) {
+	return max(is_array($pages) ? count($pages) : 0, (int)$image_count);
+}
+
+// Labels after the insertion of $labels before the image $position (pages without label up to there if needed)
+function gb_pdf_insert_labels($pages, $position, $labels) {
+	$pages = array_pad(is_array($pages) ? $pages : array(), $position, '');
+	array_splice($pages, $position, 0, $labels);
+	return $pages;
+}
+
 /*
- * Renaming of the existing images for an insertion of $n images before the image $position:
- * list of array(from, to), last ones first so that no file is overwritten.
+ * Why the labels $labels can't be those of the source (null if they can): too long, or, if they replace
+ * all its labels, some chants of the source would lose their page (those already without page don't count).
  */
-function gb_pdf_insert_renames($existing, $position, $n) {
-	$out = array();
-	for($i = $existing - 1; $i >= $position; $i--) $out[] = array($i, $i + $n);
-	return $out;
+function gb_pdf_check_labels($source, $mode, $labels) {
+	foreach($labels as $l) {
+		if(mb_strlen((string)$l) > GB_SOURCE_PAGE_MAX) {
+			return 'The generated label "'.$l.'" is longer than '.GB_SOURCE_PAGE_MAX.' characters: change the numbering.';
+		}
+	}
+	if($mode !== 'replace') return null;
+	$lost = gb_pdf_lost_labels($source, $labels);
+	if(!$lost) return null;
+	$chants = count(array_unique(array_merge(...array_values($lost))));
+	return $chants.' chant(s) of the source would lose their page, as these labels wouldn\'t be generated: '
+		.implode(', ', array_slice(array_keys($lost), 0, 20)).(count($lost) > 20 ? '...' : '')
+		.'. Change the numbering, or insert the pages instead of replacing them.';
+}
+
+// Labels of a source (in their order) that are the pages of some of its chants
+function gb_pdf_used_labels($id, $pages) {
+	$linked = array_flip(array_map('strval', db_column('SELECT DISTINCT page FROM '.db('chant_sources').' WHERE source = ?', [intval($id)])));
+	$used = array();
+	foreach(is_array($pages) ? $pages : array() as $p) {
+		if((string)$p !== '' && isset($linked[(string)$p])) $used[(string)$p] = true;
+	}
+	return array_map('strval', array_keys($used));
+}
+
+// Labels of the chants of a source missing from $labels: label => ids of the chants (chants already without page left out)
+function gb_pdf_lost_labels($source, $labels) {
+	$before = array();
+	foreach(gb_source_orphaned_links($source['id'], $source['pages']) as $o) $before[$o[0].'|'.$o[1]] = true;
+	$lost = array();
+	foreach(gb_source_orphaned_links($source['id'], json_encode(array_values($labels))) as $o) {
+		if(!isset($before[$o[0].'|'.$o[1]])) $lost[$o[1]][] = $o[0];
+	}
+	return $lost;
 }
 
 // ---------------------------------------------------------------- imports (database)
@@ -167,10 +212,20 @@ function gb_pdf_append($import, $tmp, $offset) {
 	if((int)$offset !== (int)$import['received']) return 'Chunk out of order (expected at '.intval($import['received']).').';
 	$data = file_get_contents($tmp);
 	if($data === false || $data === '') return 'Empty chunk.';
-	if((int)$import['received'] === 0 && substr($data, 0, 5) !== '%PDF-') return 'This file isn\'t a PDF.';
-	if((int)$import['received'] + strlen($data) > min((int)$import['size'], gb_pdf_max_bytes())) return 'The file is larger than announced or than allowed.';
-	if(file_put_contents(gb_pdf_upload_dir().'/'.$import['file'], $data, FILE_APPEND | LOCK_EX) !== strlen($data)) return 'Cannot write the file.';
-	db_exec('UPDATE '.db('source_imports').' SET received = received + ? WHERE id = ?', [strlen($data), intval($import['id'])]);
+	if((int)$offset === 0 && substr($data, 0, 5) !== '%PDF-') return 'This file isn\'t a PDF.';
+	if((int)$offset + strlen($data) > min((int)$import['size'], gb_pdf_max_bytes())) return 'The file is larger than announced or than allowed.';
+	// The chunk takes its place before being written: of two requests with the same chunk, only one goes on
+	if(db_exec('UPDATE '.db('source_imports').' SET received = received + ? WHERE id = ? AND status = \'uploading\' AND received = ?',
+		[strlen($data), intval($import['id']), intval($offset)]) != 1) {
+		return 'Chunk out of order (sent twice?).';
+	}
+	$f = @fopen(gb_pdf_upload_dir().'/'.$import['file'], 'c');
+	$ok = $f && fseek($f, (int)$offset) === 0 && fwrite($f, $data) === strlen($data);
+	if($f) fclose($f);
+	if(!$ok) {
+		db_exec('UPDATE '.db('source_imports').' SET received = received - ? WHERE id = ?', [strlen($data), intval($import['id'])]);
+		return 'Cannot write the file.';
+	}
 	return null;
 }
 
@@ -257,6 +312,12 @@ function gb_pdf_process($import, $root, $progress = null) {
 			array_column(json_decode($import['rules'], true) ?: array(), 'label'), $n);
 		if($errors) return strip_tags(html_entity_decode(implode(' ', $errors)));
 		db_exec('UPDATE '.db('source_imports').' SET pdf_pages = ? WHERE id = ?', [$n, intval($import['id'])]);
+		// The labels are checked before the pages are rendered (and again when they are published)
+		$source = db_row('SELECT * FROM '.db('sources').' WHERE id = ?', [intval($import['source_id'])]);
+		if(!$source) return 'The source has been deleted.';
+		$pages = json_decode($source['pages'] ?? '', true);
+		$error = gb_pdf_check_labels($source, $import['mode'], gb_pdf_labels($n, $rules, gb_pdf_digits_as_strings($pages)));
+		if($error) return $error;
 		mkdir($work.'/images', 0700);
 		$space = $import['color'] ? 'rgb' : 'gray';
 		for($a = 1; $a <= $n; $a += GB_PDF_BATCH) {
@@ -274,44 +335,71 @@ function gb_pdf_process($import, $root, $progress = null) {
 	}
 }
 
-// Puts the $n images (1.png...) of $dir in the source, and its labels; returns null or an error message
+/*
+ * Puts the $n images (1.png...) of $dir in the source, and its labels; returns null or an error message.
+ * The new set of images is made in sources/.import-<id>-*, hard links to the images kept; it then takes
+ * the place of sources/<id>, moved to sources/deleted/<id>-<time>. Until then nothing has changed.
+ */
 function gb_pdf_publish($import, $root, $dir, $n, $rules) {
 	$source = db_row('SELECT * FROM '.db('sources').' WHERE id = ?', [intval($import['source_id'])]);
 	if(!$source) return 'The source has been deleted.';
+	$id = intval($source['id']);
 	$pages = json_decode($source['pages'] ?? '', true);
 	if(!is_array($pages)) $pages = array();
 	$labels = gb_pdf_labels($n, $rules, gb_pdf_digits_as_strings($pages));
-	$images = $root.'/sources/'.intval($source['id']);
+	$error = gb_pdf_check_labels($source, $import['mode'], $labels);
+	if($error) return $error;
+	$images = $root.'/sources/'.$id;
+	$existing = gb_source_image_count($root, $id);
 
-	if($import['mode'] === 'replace') {
-		if(is_dir($images)) {
-			$trash = $root.'/sources/deleted';
-			if(!is_dir($trash)) mkdir($trash, 0777, true);
-			if(!rename($images, $trash.'/'.intval($source['id']).'-'.time())) return 'Cannot move the former images aside.';
-		}
-		if(!mkdir($images, 0777, true)) return 'Cannot create '.$images.'.';
-		for($p = 1; $p <= $n; $p++) {
-			if(!rename($dir.'/'.$p.'.png', $images.'/'.($p - 1).'.png')) return 'Cannot move the image '.$p.'.';
-			@chmod($images.'/'.($p - 1).'.png', 0644);
-		}
-		$pages = $labels;
-	} else {
-		$position = max(0, min((int)$import['position'], count($pages)));
-		if(!is_dir($images) && !mkdir($images, 0777, true)) return 'Cannot create '.$images.'.';
-		foreach(gb_pdf_insert_renames(count($pages), $position, $n) as $r) {
-			if(is_file($images.'/'.$r[0].'.png') && !rename($images.'/'.$r[0].'.png', $images.'/'.$r[1].'.png')) {
-				return 'Cannot renumber the image '.$r[0].' (the images from '.$position.' may be out of order: check them).';
+	$new = $root.'/sources/.import-'.$id.'-'.bin2hex(random_bytes(4));
+	if(!@mkdir($new, 0777, true)) return 'Cannot create '.$new.'.';
+	$trash = null;
+	try {
+		if($import['mode'] === 'replace') {
+			$position = 0;
+			$pages = $labels;
+		} else {
+			// Images without label count too, so that none is left behind
+			$position = max(0, min((int)$import['position'], gb_pdf_slots($pages, $existing)));
+			$pages = gb_pdf_insert_labels($pages, $position, $labels);
+			for($i = 0; $i < $existing; $i++) {
+				$from = $images.'/'.$i.'.png';
+				$to = $new.'/'.($i < $position ? $i : $i + $n).'.png';
+				if(!@link($from, $to) && !@copy($from, $to)) return 'Cannot copy the image '.$i.' of the source.';
 			}
 		}
 		for($p = 1; $p <= $n; $p++) {
-			if(!rename($dir.'/'.$p.'.png', $images.'/'.($position + $p - 1).'.png')) return 'Cannot move the image '.$p.'.';
-			@chmod($images.'/'.($position + $p - 1).'.png', 0644);
+			$to = $new.'/'.($position + $p - 1).'.png';
+			if(!@rename($dir.'/'.$p.'.png', $to)) return 'Cannot move the image '.$p.'.';
+			@chmod($to, 0644);
 		}
-		array_splice($pages, $position, 0, $labels);
+		// The new directory takes the place of the former one
+		if(is_dir($images)) {
+			if(!is_dir($root.'/sources/deleted')) @mkdir($root.'/sources/deleted', 0777, true);
+			$trash = $root.'/sources/deleted/'.$id.'-'.time();
+			for($k = 2; file_exists($trash); $k++) $trash = $root.'/sources/deleted/'.$id.'-'.time().'-'.$k;
+			if(!@rename($images, $trash)) {
+				$trash = null;
+				return 'Cannot move the former images aside.';
+			}
+		}
+		if(!@rename($new, $images)) {
+			if($trash) @rename($trash, $images);
+			return 'Cannot put the new images in place.';
+		}
+		try {
+			db_exec('UPDATE '.db('sources').' SET pages = ? WHERE id = ?',
+				[json_encode($pages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $id]);
+		} catch(Throwable $e) {
+			// Back to the former images
+			if(@rename($images, $new) && $trash) @rename($trash, $images);
+			throw $e;
+		}
+		return null;
+	} finally {
+		gb_pdf_remove_dir($new);
 	}
-	db_exec('UPDATE '.db('sources').' SET pages = ? WHERE id = ?',
-		[json_encode($pages, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), intval($source['id'])]);
-	return null;
 }
 
 function gb_pdf_remove_dir($dir) {

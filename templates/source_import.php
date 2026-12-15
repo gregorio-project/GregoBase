@@ -1,7 +1,8 @@
 <?php
 /* Page images of a source from a PDF (source_import.php). $id, $source: the source;
  * $label_count, $image_count: its page labels and images; $last: state of its last import (or null);
- * $busy: an import is under way; $max_mb: largest PDF accepted. */
+ * $busy: an import is under way; $max_mb: largest PDF accepted; $used_labels: labels of the pages
+ * of its chants (that a replacement must keep). */
 $status_text = array('uploading' => 'being uploaded', 'queued' => 'waiting to be split', 'running' => 'being split',
 	'done' => 'done', 'error' => 'failed', 'cancelled' => 'cancelled');
 ?>
@@ -42,8 +43,14 @@ $status_text = array('uploading' => 'being uploaded', 'queued' => 'waiting to be
 <h4>The pages of the PDF</h4>
 <p><label><input type="radio" name="mode" value="replace" checked="checked" /> replace all the page images<?= $image_count ? ' ('.intval($image_count).' now)' : '' ?></label><br />
 <label><input type="radio" name="mode" value="insert" /> are inserted before the image number</label>
-<input type="number" name="before" min="1" max="<?= intval($label_count) + 1 ?>" value="<?= intval($label_count) + 1 ?>" aria-label="Image number" class="narrow" />
-<span class="hint">(<?= intval($label_count) + 1 ?>: after the last one)</span></p>
+<?php $after = max($label_count, $image_count) + 1; ?>
+<input type="number" name="before" min="1" max="<?= intval($after) ?>" value="<?= intval($after) ?>" aria-label="Image number" class="narrow" />
+<span class="hint">(<?= intval($after) ?>: after the last one)</span></p>
+<?php if($used_labels): ?>
+<p class="hint">A replacement must keep the labels of the pages of the chants of this source
+(<?= h(implode(', ', array_slice($used_labels, 0, 30))) ?><?= count($used_labels) > 30 ? '...' : '' ?>):
+otherwise it is refused, as in the form of the source.</p>
+<?php endif; ?>
 
 <h4>Page labels</h4>
 <p class="hint">For each change of numbering: the page of the PDF where it starts, and the label of that page

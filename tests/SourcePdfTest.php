@@ -31,11 +31,20 @@ class SourcePdfTest extends TestCase {
 		$this->assertCount(1, $errors);
 	}
 
-	public function testInsertRenames() {
-		// 5 images, 2 inserted before the image 1 (from 0): 4→6, 3→5, 2→4, 1→3, last ones first
-		$this->assertSame(array(array(4, 6), array(3, 5), array(2, 4), array(1, 3)), gb_pdf_insert_renames(5, 1, 2));
-		$this->assertSame(array(), gb_pdf_insert_renames(5, 5, 3)); // at the end
-		$this->assertSame(array(), gb_pdf_insert_renames(0, 0, 3)); // no image yet
+	public function testInsertion() {
+		// labels inserted before the image 1 (from 0); beyond the labels: pages without label up to there
+		$this->assertSame(array('i', 1, 2, 'ii', 'iii'), gb_pdf_insert_labels(array('i', 'ii', 'iii'), 1, array(1, 2)));
+		$this->assertSame(array('i', '', '', 1), gb_pdf_insert_labels(array('i'), 3, array(1)));
+		$this->assertSame(array(1), gb_pdf_insert_labels(null, 0, array(1)));
+		// images without label count: none is left behind
+		$this->assertSame(7, gb_pdf_slots(array(1, 2, 3, 4, 5), 7));
+		$this->assertSame(5, gb_pdf_slots(array(1, 2, 3, 4, 5), 0));
+	}
+
+	public function testGeneratedLabelsNotTooLong() {
+		$labels = gb_pdf_labels(2, array(array('from' => 1, 'label' => str_repeat('9', GB_SOURCE_PAGE_MAX))));
+		$this->assertNotNull(gb_pdf_check_labels(array('id' => 0, 'pages' => '[]'), 'insert', $labels));
+		$this->assertNull(gb_pdf_check_labels(array('id' => 0, 'pages' => '[]'), 'insert', array(1, 2)));
 	}
 
 	public function testChunkSize() {

@@ -54,7 +54,8 @@ if($source && $allowed && $_SERVER['REQUEST_METHOD'] === 'POST') {
 		$position = 0;
 		if($mode === 'insert') {
 			$before = (int)($_POST['before'] ?? 0); // image number, from 1; count + 1: at the end
-			if($before < 1 || $before > count($pages) + 1) gb_import_json(array('error' => 'Insert before an image between 1 and '.(count($pages) + 1).'.'), 400);
+			$slots = gb_pdf_slots($pages, gb_source_image_count($root, $id));
+			if($before < 1 || $before > $slots + 1) gb_import_json(array('error' => 'Insert before an image between 1 and '.($slots + 1).'.'), 400);
 			$position = $before - 1;
 		}
 		list($rules, $errors) = gb_pdf_parse_rules($_POST['from'] ?? array(), $_POST['label'] ?? array());
@@ -110,6 +111,7 @@ if(!$source) {
 		'last' => gb_import_state($last),
 		'busy' => (bool)gb_pdf_current_import($id),
 		'max_mb' => intdiv(gb_pdf_max_bytes(), 1048576),
+		'used_labels' => gb_pdf_used_labels($id, $pages),
 	));
 }
 include('include/footer.php');

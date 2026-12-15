@@ -136,9 +136,9 @@ flock -w 1800 9 || { echo "$SITE is busy (update or reset running)" >&2; exit 1;
 
 STAGE=${DB}_reset
 WORK=$(mktemp -d /var/lib/gregobase/reset-"$SITE".XXXXXX)
-WORKER=0
+STOPPED=''
 cleanup() {
-	[ $WORKER = 1 ] && systemctl start "gregobase-render@$SITE.service"
+	for w in $STOPPED; do systemctl start "$w@$SITE.service"; done
 	rm -rf "$WORK"; mariadb -e "DROP DATABASE IF EXISTS \`$STAGE\`" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -225,10 +225,13 @@ LC_ALL=C comm -23 "$WORK/files" "$WORK/keep.sorted" > "$WORK/changed"
 CHANGED=$(wc -l < "$WORK/changed")
 
 # ---------------------------------------------------------------- the new tables replace the site's
-if has_systemd && systemctl -q is-active "gregobase-render@$SITE.service" 2>/dev/null; then
-	WORKER=1
-	systemctl stop "gregobase-render@$SITE.service"
-fi
+# The workers (scores, PDFs of the sources) don't write while the tables are replaced
+for w in gregobase-render gregobase-pdf; do
+	if has_systemd && systemctl -q is-active "$w@$SITE.service" 2>/dev/null; then
+		STOPPED="$STOPPED $w"
+		systemctl stop "$w@$SITE.service"
+	fi
+done
 OLD_TABLES=$(sql "SELECT GROUP_CONCAT(CONCAT('\`$DB\`.\`', table_name, '\`')) FROM information_schema.tables WHERE table_schema = '$DB'")
 RENAMES=$(sql "SELECT GROUP_CONCAT(CONCAT('\`$STAGE\`.\`', table_name, '\` TO \`$DB\`.\`', table_name, '\`'))
 	FROM information_schema.tables WHERE table_schema = '$STAGE'")
@@ -244,8 +247,8 @@ if [ "$CHANGED" -gt 0 ]; then
 	xargs -r -n 500 < "$WORK/changed" sudo -u "$SITE" -H sh -c 'cd "$0" || exit 1
 		for id; do rm -f pdf/"$id".* png/"$id".* svg/"$id".* eps/"$id".*; done' "$PUBLIC/scores"
 fi
-[ $WORKER = 1 ] && systemctl start "gregobase-render@$SITE.service"
-WORKER=0
+for w in $STOPPED; do systemctl start "$w@$SITE.service"; done
+STOPPED=''
 
 # A new test instance without accounts: an administrator and a contributor, as install.sh makes them
 if [ "$USERS" = 0 ]; then

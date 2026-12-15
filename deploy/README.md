@@ -71,7 +71,8 @@ existing test instance:
 
 The scores, sources and tags are replaced by the dump; the history, "Please fix" requests, proofreading,
 API proposals and batches are emptied. The accounts (passwords, roles, write API access), their API tokens and
-their sessions are kept, and so are `include/config.php` and the branch. Only the images of the chants that are
+their sessions are kept, and so are `include/config.php`, the branch and the page images of the sources (`sources/`).
+The imports of PDFs are emptied; the rendering and PDF workers are stopped while the tables are replaced. Only the images of the chants that are
 the same, with the same id, in the dump are kept: all the others (changed, created or deleted on the test instance,
 e.g. by a batch upload, whose ids the dump may give to other chants) are deleted and rendered again when shown. The dump is imported and migrated in a separate
 database (`<db>_reset`) that replaces the site's tables only at the end: if the download or a migration fails,
@@ -253,6 +254,11 @@ shared by PHP-FPM and the worker. While the site is read-only, the worker waits.
 
 If it is stopped, the imports wait in the queue (the import page says so) and are split when it is back; an
 interrupted import starts again from the beginning, the source being changed only once every page is rendered.
+
+The former page images of a source (replaced, or renumbered by an insertion, or of a deleted source) are kept in
+`sources/deleted/<id>-<time>/`, from where an administrator can bring them back; this directory isn't emptied
+automatically. `sources/` isn't in the dump, and `gregobase-reset` doesn't touch it: on a test instance, the
+images made by imports stay after a reset, while the labels go back to those of the dump.
 
 ### Checking the scores with gregorio
 
