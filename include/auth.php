@@ -367,8 +367,15 @@ function gb_current_path() {
  * (e.g. msmtp-mta relaying to an SMTP service, see deploy/README.md).
  * GB_MAIL_FROM (include/config.php) is the sender address.
  */
+const GB_MAIL_UNAVAILABLE = 'Sorry, this site can\'t send e-mails at the moment, so this can\'t be done. Please try again later, or tell the administrators on the forum.';
+
+// false when GB_MAIL_FROM is missing: the pages that send e-mails then say so instead of pretending
+function gb_mail_configured() {
+	return defined('GB_MAIL_FROM') && GB_MAIL_FROM !== '';
+}
+
 function gb_mail($to, $subject, $body) {
-	if(!defined('GB_MAIL_FROM') || GB_MAIL_FROM === '') {
+	if(!gb_mail_configured()) {
 		error_log('GregoBase: GB_MAIL_FROM is not set in include/config.php, e-mail to '.$to.' not sent');
 		return false;
 	}
