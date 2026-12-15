@@ -14,6 +14,7 @@ const GB_PAGES = array(
 	'gabc' => 53,
 	'privacy' => 223,
 	'news' => 0,
+	'roles' => 0,
 );
 
 // Pages removed: name => array(page that replaces it, former WordPress page ID)
