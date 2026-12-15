@@ -192,6 +192,35 @@ jobs:
           [ "$code" = 401 ] || { echo "A token without API access still works: $code"; cat /tmp/out; exit 1; }
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-api.log
+      - name: deploy/import-gabc.php (with a stand-in for gregorio)
+        run: |
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
+          export PATH="$PWD/tests/bin:$PATH"
+          D=$(mktemp -d)
+          printf 'name: Import test A;\noffice-part: Antiphona;\nmode: 1;\n%%%%\n(c4) A(f)ve(g) (::)\n' > "$D/0012-a.gabc"
+          printf 'name: Import test A;\noffice-part: an;\nmode: 1;\n%%%%\n(c4) A(f)ve(gh) (::)\n' > "$D/0013-same.gabc"
+          printf 'name: Import test C;\n%%%%\n(c4) C(g) SYNTAXERROR(h) (::)\n' > "$D/c.gabc"
+          printf 'name: Import test Z;\nmode: 8;\n%%%%\n(c4) Z(f) (::)\n' > "$D/0044-z.gabc"
+          (cd "$D" && zip -q z.zip 0044-z.gabc)
+          M="mariadb -h 127.0.0.1 -uroot -proot -N online"
+          ! php deploy/import-gabc.php --user admin --comment "Import test in CI" "$D"/*.gabc "$D/z.zip" > /tmp/import.txt
+          cat /tmp/import.txt
+          grep -q "5 file(s): 2 can be added, 3 refused" /tmp/import.txt   # 0044-z.gabc twice (alone and in z.zip): refused once
+          grep -q "same incipit, usage and mode as" /tmp/import.txt
+          grep -q "gregorio reports errors" /tmp/import.txt
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE incipit LIKE 'Import test%'")" = 0 ]
+          php deploy/import-gabc.php --user admin --comment "Import test in CI" --source 3 --page-from-name --tags "Import test" --apply "$D/0012-a.gabc" "$D/z.zip"
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE incipit LIKE 'Import test%'")" = 2 ]
+          [ "$($M -e "SELECT GROUP_CONCAT(page ORDER BY page) FROM gregobase_chant_sources cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit LIKE 'Import test%' AND cs.source = 3")" = "12,44" ]
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_changesets cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit LIKE 'Import test%' AND cs.comment = 'Import test in CI'")" = 2 ]
+          # Already there now: refused as possible duplicates
+          php deploy/import-gabc.php --user admin --comment "Import test in CI" "$D/0012-a.gabc" | grep "possible duplicate"
+          # Source and page from the "book" header, as GregoBase writes it; it wins over --source
+          printf 'name: Import test B;\nmode: 3;\nbook: The Liber Usualis, 1961, p. 123 & Antiphonale Monasticum, 1934, p. 7 & No such book, 1900, p. 1;\n%%%%\n(c4) B(f) (::)\n' > "$D/0099-b.gabc"
+          php deploy/import-gabc.php --user admin --comment "Import test in CI" --source 5 --page-from-name --apply "$D/0099-b.gabc" | tee /tmp/import.txt
+          grep -q 'book "No such book, 1900, p. 1" is no GregoBase source' /tmp/import.txt
+          [ "$($M -e "SELECT GROUP_CONCAT(CONCAT(cs.source, ':', cs.page) ORDER BY cs.source) FROM gregobase_chant_sources cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit = 'Import test B'")" = "3:123,7:7" ]
+          rm include/config.php
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
         run: |
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
