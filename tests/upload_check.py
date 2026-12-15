@@ -56,6 +56,8 @@ check('the upload form', 'Check the files' in h, h[-500:])
 z = io.BytesIO()
 with zipfile.ZipFile(z, 'w') as f:
     f.writestr('hymns/b.gabc', 'name: Upload test B ' + RUN + ';\noffice-part: Hymnus;\nmode: 8;\n%%\n(c4) B(g)e(h) (::)')
+    # source and page from the book header, instead of the common source
+    f.writestr('hymns/d.gabc', 'name: Upload test D ' + RUN + ';\nmode: 2;\nbook: Antiphonale Monasticum, 1934, p. 7 & Nowhere, 1900, p. 1;\n%%\n(c4) D(f) (::)')
     f.writestr('hymns/c.gabc', 'name: Upload test C ' + RUN + ';\n%%\n(c4) C(g) SYNTAXERROR(h) (::)')
 files = [('a.gabc', ('name: Upload test A ' + RUN + ';\noffice-part: Antiphona;\nmode: 1;\n%%\n(c4) A(f)ve(g) (::)').encode()),
          ('dup.gabc', ('name: Upload test A ' + RUN + ';\noffice-part: Antiphona;\nmode: 1;\n%%\n(c4) A(f)ve(gh) (::)').encode()),
@@ -64,8 +66,9 @@ body, ctype = multipart([('gb_nonce', nonce(h, 'check')), ('action', 'check'), (
                          ('comment', 'Batch upload by the test suite')], files)
 req = urllib.request.Request(BASE + '/upload', data=body, headers={'Content-Type': ctype})
 h = web.open(req).read().decode()
-check('4 files read, 2 can be added (a duplicate inside the upload)', '4 file(s) read, 2 can be added' in h and 'Possible duplicate of a.gabc' in h, re.sub(r'\s+', ' ', re.sub('<[^>]+>', ' ', h))[-1500:])
+check('5 files read, 3 can be added (a duplicate inside the upload)', '5 file(s) read, 3 can be added' in h and 'Possible duplicate of a.gabc' in h, re.sub(r'\s+', ' ', re.sub('<[^>]+>', ' ', h))[-1500:])
 check('the gregorio error is shown', 'gregorio reports errors' in h, h[-1500:])
+check('the book header gives the source', 'Antiphonale Monasticum, 1934, p. 7' in h and 'book &quot;Nowhere, 1900, p. 1&quot; is no GregoBase source' in h, h[-2500:])
 
 # Apply: the form as the browser would send it (checked boxes only)
 form = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', h))
@@ -75,11 +78,13 @@ data += [(m, '1') for m in re.findall(r'<input type="checkbox" name="(add\[\d+\]
 data += [(m, '12') for m in re.findall(r'<input name="(file\[\d+\]\[page\])"', h)]
 h = web.open(BASE + '/upload', urllib.parse.urlencode(data).encode()).read().decode()
 m = re.search(r'(\d+) score\(s\) added, as <a href="[^"]*batch/(\d+)"', h)
-check('3 scores added as one batch', m and m.group(1) == '3', re.sub('<[^>]+>', ' ', h)[-800:])
+check('4 scores added as one batch', m and m.group(1) == '4', re.sub('<[^>]+>', ' ', h)[-800:])
 if m:
     b = web.open(BASE + '/batch/' + m.group(2)).read().decode()
-    check('the batch lists them', b.count('/history/') == 3, b[-800:])
+    check('the batch lists them', b.count('/history/') == 4, b[-800:])
     api = urllib.request.urlopen(BASE + '/api/index.php/chants?source=3&since=%d' % (__import__('time').time() - 3600)).read().decode()
     check('they are in the source', api.count(RUN) == 3, api[-300:])
+    api = urllib.request.urlopen(BASE + '/api/index.php/chants?source=7&since=%d' % (__import__('time').time() - 3600)).read().decode()
+    check('the one with a book header is in its source', api.count(RUN) == 1 and 'Upload test D' in api, api[-300:])
 print('%d failure(s)' % failures)
 sys.exit(1 if failures else 0)

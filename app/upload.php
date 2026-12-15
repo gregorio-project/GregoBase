@@ -55,11 +55,21 @@ function upload_files($files) {
 }
 
 // The operation of one file: a new chant from the .gabc file, with the common settings
+// (the "book" header of the file, when it names GregoBase sources, gives them instead of the common source)
 function upload_operation($text, $common, $page) {
 	$fields = array();
 	if($common['tags']) $fields['tags'] = $common['tags'];
-	if($common['source']) $fields['sources'] = array(array('id' => $common['source'], 'page' => (string)$page, 'sequence' => 0, 'extent' => 1));
+	if($common['source'] && !isset(gb_api_gabc_file_fields($text)['sources'])) $fields['sources'] = array(array('id' => $common['source'], 'page' => (string)$page, 'sequence' => 0, 'extent' => 1));
 	return array('comment' => $common['comment'], 'gabc_file' => $text, 'fields' => $fields);
+}
+
+// Source and page of a file at the check step: from its book header, or the page asked for the common source
+function upload_where($row, $common, $i) {
+	global $sources;
+	if($row['book']) {
+		return implode('<br />', array_map(function($s) use ($sources) { return h($sources[$s['id']]['title'].', '.$sources[$s['id']]['year'].($s['page'] !== '' ? ', p. '.$s['page'] : '')); }, $row['book']));
+	}
+	return $common['source'] ? '<input name="file['.$i.'][page]" size="5" aria-label="Page" />' : '';
 }
 
 function upload_common($post) {
@@ -92,7 +102,8 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 		$seen = array(); // incipit|usage|mode of the files that can be added: duplicates inside the upload
 		foreach($files as $name => $text) {
 			$r = gb_api_create($ctx, upload_operation($text, $common, ''), true);
-			$fields = gb_api_gabc_file_fields($text);
+			$notes = array();
+			$fields = gb_api_gabc_file_fields($text, $notes);
 			$key = gb_sort_key($fields['incipit'] ?? '').'|'.($fields['usage'] ?? '').'|'.($fields['mode'] ?? '');
 			if($r['ok'] && isset($seen[$key])) {
 				$r = gb_api_fail(409, 'possible_duplicate', 'Same incipit, usage and mode as '.$seen[$key], array('chants' => array(), 'file' => $seen[$key]));
@@ -100,7 +111,7 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 				$seen[$key] = $name;
 			}
 			$rows[] = array('name' => $name, 'text' => $text, 'result' => $r, 'incipit' => $fields['incipit'] ?? '',
-				'usage' => $fields['usage'] ?? '', 'mode' => $fields['mode'] ?? '');
+				'usage' => $fields['usage'] ?? '', 'mode' => $fields['mode'] ?? '', 'book' => $fields['sources'] ?? array(), 'notes' => $notes);
 		}
 		if($files) $step = 'check';
 	} elseif($action === 'apply') {
@@ -175,7 +186,10 @@ if($step === 'check') {
 	echo '<form action="'.u('upload').'" method="post">'.csrf_field('upload').'<input type="hidden" name="action" value="apply" />'
 		.'<input type="hidden" name="source" value="'.intval($common['source']).'" /><input type="hidden" name="tags" value="'.h(implode(', ', $common['tags'])).'" />'
 		.'<input type="hidden" name="comment" value="'.h($common['comment']).'" />'."\n";
-	echo '<table class="upload-check"><tr><th>Add</th><th>File</th><th>Incipit</th><th>Usage</th><th>Mode</th>'.($common['source'] ? '<th>Page</th>' : '').'<th>Check</th></tr>'."\n";
+	$book = count(array_filter($rows, function($r) { return $r['book']; }));
+	$page_column = $common['source'] || $book;
+	if($book) echo '<p>'.$book.' file(s) name their source and page in their <tt>book</tt> header: they are used instead of the source chosen.</p>'."\n";
+	echo '<table class="upload-check"><tr><th>Add</th><th>File</th><th>Incipit</th><th>Usage</th><th>Mode</th>'.($page_column ? '<th>Source, page</th>' : '').'<th>Check</th></tr>'."\n";
 	foreach($rows as $i => $row) {
 		$r = $row['result'];
 		$dup = !$r['ok'] && $r['error'] === 'possible_duplicate';
@@ -183,7 +197,8 @@ if($step === 'check') {
 			.'<input type="hidden" name="file['.$i.'][name]" value="'.h($row['name']).'" /><input type="hidden" name="file['.$i.'][text]" value="'.h(base64_encode($row['text'])).'" />'
 			.($dup ? '<input type="hidden" name="file['.$i.'][duplicate]" value="1" />' : '').'</td>'
 			.'<td>'.h($row['name']).'</td><td>'.h($row['incipit']).'</td><td>'.h($row['usage']).'</td><td>'.h($row['mode']).'</td>'
-			.($common['source'] ? '<td><input name="file['.$i.'][page]" size="5" aria-label="Page" /></td>' : '').'<td>';
+			.($page_column ? '<td>'.upload_where($row, $common, $i).'</td>' : '').'<td>';
+		foreach($row['notes'] as $n) echo h($n).'<br />';
 		if($r['ok']) {
 			echo 'OK';
 		} elseif($dup) {
@@ -209,7 +224,7 @@ The headers <code>name</code>, <code>office-part</code>, <code>mode</code>, <cod
 Each file is checked first (gregorio, possible duplicates); nothing is written before you confirm. The scores added form a batch, listed on one page.</p>
 <form action="'.u('upload').'" method="post" enctype="multipart/form-data">'.csrf_field('upload').'<input type="hidden" name="action" value="check" />
 <p><label for="files">Files</label><br /><input type="file" name="files[]" id="files" multiple="multiple" accept=".gabc,.zip" required="required" /></p>
-<p><label for="source">Source of all the scores</label><br />'.$source_select($common['source']).' <span class="version">(the page of each one is asked at the next step)</span></p>
+<p><label for="source">Source of the scores</label><br />'.$source_select($common['source']).' <span class="version">(the page of each one is asked at the next step; a <tt>book</tt> header as GregoBase writes it, e.g. <tt>book: The Liber Usualis, 1961, p. 12;</tt>, gives the source and page of its file instead)</span></p>
 <p><label for="tags">Tags for all the scores</label> <span class="version">(separated by commas)</span><br /><input name="tags" id="tags" value="'.h(implode(', ', $common['tags'])).'" style="width:100%" /></p>
 <p><label for="comment">Comment</label> <span class="version">(shown in the history of every score)</span><br /><input name="comment" id="comment" value="'.h($common['comment']).'" required="required" minlength="'.GB_API_MIN_COMMENT.'" style="width:100%" placeholder="Hymns of the Antiphonale monasticum 1934, transcribed by ..." /></p>
 <p><input type="submit" value="Check the files" /></p>

@@ -72,7 +72,10 @@ paths:
               properties:
                 comment: { type: string }
                 fields: { $ref: "#/components/schemas/ChantFields" }
-                gabc_file: { type: string, example: "name: Ave Maria;\noffice-part: Antiphona;\nmode: 1;\n%%\n(c4) A(f)ve(g) (::)" }
+                gabc_file:
+                  type: string
+                  description: "Text of a .gabc file: its headers name, office-part, mode, mode-differentia, transcriber, commentary and book (as GregoBase writes it: Title, Year, p. Page, joined by ' & ') fill the fields; fields given beside it win. A book that is no GregoBase source is reported in notes."
+                  example: "name: Ave Maria;\noffice-part: Antiphona;\nmode: 1;\nbook: The Liber Usualis, 1961, p. 12;\n%%\n(c4) A(f)ve(g) (::)"
                 allow_duplicate: { type: boolean }
       responses:
         "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/WriteResult" } } } }

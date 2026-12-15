@@ -247,7 +247,7 @@ function gb_api_gabc_input($v) {
 }
 
 // A .gabc file (headers, %%, score) as the fields of a new chant
-function gb_api_gabc_file_fields($file) {
+function gb_api_gabc_file_fields($file, &$notes = array()) {
 	global $txt;
 	$file = str_replace("\r", '', (string)$file);
 	$p = strpos($file, "\n%%");
@@ -264,9 +264,35 @@ function gb_api_gabc_file_fields($file) {
 		elseif($name === 'mode-differentia') $fields['mode_var'] = $value;
 		elseif($name === 'transcriber') $fields['transcriber'] = $value;
 		elseif($name === 'commentary') $fields['commentary'] = $value;
+		elseif($name === 'book') {
+			list($found, $unknown) = gb_api_book_sources($value);
+			if($found) $fields['sources'] = $found;
+			foreach($unknown as $b) $notes[] = 'book "'.$b.'" is no GregoBase source: left out';
+		}
 	}
 	$fields['gabc'] = ltrim(substr($file, $p + 3), "\n");
 	return $fields;
+}
+
+// Sources of a "book" header as GregoBase writes it in its GABC files (include/gabc.php, gb_book_header):
+// "The Liber Usualis, 1961, p. 12 & Graduale Romanum, 1974, p. 3". A source is found by its title and year.
+// Returns array(sources as in the read API, list of the parts that match no source).
+function gb_api_book_sources($book) {
+	$found = array();
+	$unknown = array();
+	foreach(explode(' & ', (string)$book) as $part) {
+		$part = trim($part);
+		if($part === '') continue;
+		if(preg_match('/^(.+?),\s*(\d{3,4})?\s*,\s*p\.\s*(.*)$/u', $part, $m)) {
+			$id = db_value('SELECT id FROM '.db('sources').' WHERE title = ? AND IFNULL(year, \'\') = ? ORDER BY id LIMIT 1', [trim($m[1]), (string)($m[2] ?? '')]);
+			if($id) {
+				$found[] = array('id' => (int)$id, 'page' => trim($m[3]), 'sequence' => 0, 'extent' => 1);
+				continue;
+			}
+		}
+		$unknown[] = $part;
+	}
+	return array($found, $unknown);
 }
 
 // ---------------------------------------------------------------- checks
@@ -377,9 +403,15 @@ function gb_api_create($ctx, $req, $dry) {
 	$t = $ctx['token'];
 	if(!in_array('chants:create', $t['scopes'], true)) return gb_api_fail(403, 'scope', 'This token can\'t add scores (chants:create)');
 	$fields = $req['fields'] ?? array();
+	$notes = array();
 	if(isset($req['gabc_file'])) {
 		if(!is_string($req['gabc_file']) || strlen($req['gabc_file']) > GB_API_GABC_MAX) return gb_api_fail(400, 'bad_field', 'gabc_file is the text of a .gabc file');
-		$fields = array_merge(gb_api_gabc_file_fields($req['gabc_file']), is_array($fields) ? $fields : array());
+		$from_file = gb_api_gabc_file_fields($req['gabc_file'], $notes);
+		if(isset($from_file['sources']) && !in_array('chants:sources', $t['scopes'], true)) {
+			unset($from_file['sources']);
+			$notes[] = 'sources of the book header left out: this token can\'t set sources (chants:sources)';
+		}
+		$fields = array_merge($from_file, is_array($fields) ? $fields : array());
 	}
 	$comment = trim((string)($req['comment'] ?? '')) === '' ? 'Added to the database' : gb_api_comment($req);
 	if(is_array($comment)) return $comment;
@@ -392,7 +424,7 @@ function gb_api_create($ctx, $req, $dry) {
 	if($dups && empty($req['allow_duplicate'])) {
 		return gb_api_fail(409, 'possible_duplicate', 'A score with the same incipit, usage and mode exists: send "allow_duplicate": true if this one is different', array('chants' => $dups));
 	}
-	$report = array('ignored' => $ignored);
+	$report = array('ignored' => $ignored, 'notes' => $notes);
 	$fail = gb_api_check_music($t, null, gb_api_row_after(null, $input), $report);
 	if($fail) return $fail;
 	return gb_api_write($ctx, 0, $input, null, $comment, $dry, $report);
@@ -428,6 +460,7 @@ function gb_api_write($ctx, $id, $input, $revision, $comment, $dry, $report) {
 		'chant_id' => $r['id'] ?: null, 'changes' => $r['changes'], 'music_changed' => !empty($report['music_changed']));
 	if(isset($report['gregorio'])) $out['gregorio'] = $report['gregorio'];
 	if($report['ignored']) $out['ignored'] = $report['ignored'];
+	if(!empty($report['notes'])) $out['notes'] = $report['notes'];
 	if(!$r['changed']) return $out;
 	if($propose) {
 		db_exec('INSERT INTO '.db('api_proposals').' (token_id, user_id, agent, chant_id, revision, input, comment, report, batch_id, created, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\')',

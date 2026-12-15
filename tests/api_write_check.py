@@ -106,6 +106,10 @@ created = r.get('chant_id')
 if created:
     n = chant(created)
     check('its fields come from the headers', n['incipit'] == 'Test of the API' and n['usage'] == 'an' and n['mode'] == '1', n)
+book = dict(new, gabc_file='name: Test of the book header;\nmode: 4;\nbook: Antiphonale Monasticum, 1934, p. 7 & Nowhere, 1900, p. 1;\n%%\n(c4) B(f) (::)')
+s, r = call('POST', '/chants?dry_run=1', AGENT, book)
+check('the book header gives the source and page', s == 200 and [(str(x['source']), x['page']) for x in r.get('changes', {}).get('sources', {}).get('new', [])] == [('7', '7')]
+      and any('Nowhere' in n for n in r.get('notes', [])), r)
 s, r = call('POST', '/chants', AGENT, new)
 check('the same score again is a possible duplicate', s == 409 and r['error'] == 'possible_duplicate', r)
 
