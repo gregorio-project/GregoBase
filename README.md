@@ -189,8 +189,12 @@ the same way.
   the page of a source still lists all its chants, duplicates included (their links redirect).
 * The form only takes an empty field, `-1`, or the number (or address) of an existing score; never the score
   itself, nor a score whose duplicates lead back to it (a loop) or to a soft-deleted score. A duplicate of a
-  duplicate is stored as a duplicate of the end of the chain, so that a page redirects at once. Older data may
-  still hold chains: the page of a score follows them (a loop is shown as it is).
+  duplicate is stored as a duplicate of the end of the chain, so that a page redirects at once.
+* The scores that led to a score follow it when it changes: if it becomes a duplicate of `N`, they become
+  duplicates of `N`; if it is soft-deleted, they are too. Each of them gets its own entry in its history (with
+  the reason given for the first one), and the form lists them (`include/duplicates.php`).
+* Older data may still hold chains: the page of a score follows them to their end (a loop is shown as it is;
+  a chain that ends on a soft-deleted score leads to `/scores`).
 * Other values (`0`, other negative numbers) aren't valid; some queries read `0` as `NULL`.
 * Open data: the API leaves out both kinds unless `duplicates=1`; its `duplicate_of` is `N`, or `null` for a
   score or a soft-deleted one. The GABC archives of the nightly export leave them all out; the SQL dump and the

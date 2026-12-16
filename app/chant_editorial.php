@@ -6,6 +6,8 @@
  * gregobase_chants.duplicateof: NULL, not a duplicate; > 0, duplicate of that score (its page leads there,
  * following a chain of duplicates); -1, soft-deleted (its page leads to the list of the scores). Either way the
  * score leaves the lists. See "Duplicates and soft-deleted scores" in README.md.
+ * The scores that led to this one follow it: they become duplicates of the same score, or soft-deleted
+ * (include/duplicates.php), each with its own entry in the history; the page lists them.
  *
  *   /chant/<id>/editorial
  *
@@ -13,6 +15,7 @@
  */
 include('include/db.php');
 require_once('include/readonly.php');
+require_once('include/duplicates.php');
 
 $id = intval($_GET['id'] ?? 0);
 $c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
@@ -36,21 +39,6 @@ function editorial_parse($text) {
 	return false;
 }
 
-// Follows the chain of duplicates from score $start: array(last score, its duplicateof), or null if the
-// chain comes back to $id or to a score already seen (a loop)
-function editorial_chain_end($start, $id) {
-	$seen = array($id => true);
-	$next = (int)$start;
-	while(true) {
-		if(isset($seen[$next]) || count($seen) > 50) return null;
-		$seen[$next] = true;
-		$dup = db_value('SELECT duplicateof FROM '.db('chants').' WHERE id = ?', [$next]);
-		$dup = ($dup === null || $dup === false || (int)$dup === 0) ? null : (int)$dup;
-		if($dup === null || $dup < 0) return array($next, $dup);
-		$next = $dup;
-	}
-}
-
 $errors = array();
 $message = '';
 if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -59,7 +47,7 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	$copyrighted = !empty($_POST['copyrighted']) ? 1 : 0;
 	$comment = trim((string)($_POST['comment'] ?? ''));
 	$end = null;
-	if($dup > 0 && $dup !== $id && db_value('SELECT id FROM '.db('chants').' WHERE id = ?', [$dup])) $end = editorial_chain_end($dup, $id);
+	if($dup > 0 && $dup !== $id && db_value('SELECT id FROM '.db('chants').' WHERE id = ?', [$dup])) $end = gb_duplicate_chain_end($dup, $id);
 	if(!csrf_check($_POST, 'editorial-'.$id)) {
 		$errors[] = 'The form has expired. Please try again.';
 	} elseif(mb_strlen($comment) < 10) {
@@ -90,6 +78,7 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			$message = 'No changes made.'.$notice;
 		} else {
 			$uid = (int)$current_user->ID;
+			$pdo->beginTransaction();
 			$t = time();
 			while(db_value('SELECT 1 FROM '.db('changesets').' WHERE user_id = ? AND chant_id = ? AND time = ?', [$uid, $id, $t])) $t++;
 			db_exec('INSERT INTO '.db('changesets').' (user_id, chant_id, time, comment) VALUES (?, ?, ?, ?)', [$uid, $id, $t, $comment]);
@@ -97,8 +86,22 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 				db_exec('INSERT INTO '.db('changes').' VALUES (?, ?, ?)', [$t.'|'.$id.'|'.$uid, $f, $v]);
 				db_exec('UPDATE '.db('chants').' SET `'.$f.'` = ? WHERE id = ?', [$f === 'duplicateof' ? $dup : $copyrighted, $id]);
 			}
+			// The scores that led to this one follow it
+			$followers = array();
+			if(isset($old['duplicateof']) && $dup !== null) {
+				$why = $dup > 0 ? 'Score '.$id.' became a duplicate of score '.$dup : 'Score '.$id.' was soft-deleted';
+				$followers = gb_duplicate_cascade($id, $dup, $uid, $why.': '.$comment);
+			}
+			$pdo->commit();
 			$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
 			$message = 'Saved, in the <a href="'.h(u('chant/'.$id.'/history/'.$t.'/'.$uid)).'">history of the score</a>.'.$notice;
+			if($followers) {
+				$message .= '<br />'.count($followers).' other score(s) led to this one, and are now '
+					.($dup > 0 ? 'duplicates of score <a href="'.h(u('chant/'.$dup)).'">'.$dup.'</a>' : 'soft-deleted too').' (each in its history): '
+					.implode(', ', array_map(function($f) {
+						return '<a href="'.h(u('chant/'.$f[0].'/editorial')).'">'.$f[0].' '.h($f[1]).'</a> (was '.($f[2] > 0 ? 'a duplicate of '.$f[2] : $f[2]).')';
+					}, $followers)).'.';
+			}
 		}
 	}
 }
