@@ -190,9 +190,10 @@ the same way.
 * The form only takes an empty field, `-1`, or the number (or address) of an existing score; never the score
   itself, nor a score whose duplicates lead back to it (a loop) or to a soft-deleted score. A duplicate of a
   duplicate is stored as a duplicate of the end of the chain, so that a page redirects at once.
-* The scores that led to a score follow it when it changes: if it becomes a duplicate of `N`, they become
-  duplicates of `N`; if it is soft-deleted, they are too. Each of them gets its own entry in its history (with
-  the reason given for the first one), and the form lists them (`include/duplicates.php`).
+* When a score becomes a duplicate of `N`, the scores that led to it become duplicates of `N` too. Each of
+  them gets its own entry in its history (with the reason given for the first one), and the form lists them
+  (`include/duplicates.php`). When a score is soft-deleted, the scores that led to it keep pointing to it: their
+  pages lead to `/scores` too, and to it again if it is restored.
 * Older data may still hold chains: the page of a score follows them to their end (a loop is shown as it is;
   a chain that ends on a soft-deleted score leads to `/scores`).
 * Other values (`0`, other negative numbers) aren't valid; some queries read `0` as `NULL`.

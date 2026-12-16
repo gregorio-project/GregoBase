@@ -6,8 +6,9 @@
  * gregobase_chants.duplicateof: NULL, not a duplicate; > 0, duplicate of that score (its page leads there,
  * following a chain of duplicates); -1, soft-deleted (its page leads to the list of the scores). Either way the
  * score leaves the lists. See "Duplicates and soft-deleted scores" in README.md.
- * The scores that led to this one follow it: they become duplicates of the same score, or soft-deleted
- * (include/duplicates.php), each with its own entry in the history; the page lists them.
+ * When it becomes a duplicate, the scores that led to it follow it: they become duplicates of the same score
+ * (include/duplicates.php), each with its own entry in the history; the page lists them. When it is soft-deleted,
+ * they keep pointing to it: their pages lead to the list of the scores too, and to it again if it is restored.
  *
  *   /chant/<id>/editorial
  *
@@ -86,20 +87,20 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 				db_exec('INSERT INTO '.db('changes').' VALUES (?, ?, ?)', [$t.'|'.$id.'|'.$uid, $f, $v]);
 				db_exec('UPDATE '.db('chants').' SET `'.$f.'` = ? WHERE id = ?', [$f === 'duplicateof' ? $dup : $copyrighted, $id]);
 			}
-			// The scores that led to this one follow it
+			// The scores that led to this one follow it to its new score (not when it is soft-deleted: they
+			// keep pointing to it, so that restoring it restores them)
 			$followers = array();
-			if(isset($old['duplicateof']) && $dup !== null) {
-				$why = $dup > 0 ? 'Score '.$id.' became a duplicate of score '.$dup : 'Score '.$id.' was soft-deleted';
-				$followers = gb_duplicate_cascade($id, $dup, $uid, $why.': '.$comment);
+			if(isset($old['duplicateof']) && $dup > 0) {
+				$followers = gb_duplicate_cascade($id, $dup, $uid, 'Score '.$id.' became a duplicate of score '.$dup.': '.$comment);
 			}
 			$pdo->commit();
 			$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
 			$message = 'Saved, in the <a href="'.h(u('chant/'.$id.'/history/'.$t.'/'.$uid)).'">history of the score</a>.'.$notice;
 			if($followers) {
-				$message .= '<br />'.count($followers).' other score(s) led to this one, and are now '
-					.($dup > 0 ? 'duplicates of score <a href="'.h(u('chant/'.$dup)).'">'.$dup.'</a>' : 'soft-deleted too').' (each in its history): '
+				$message .= '<br />'.count($followers).' other score(s) led to this one, and are now duplicates of score <a href="'
+					.h(u('chant/'.$dup)).'">'.$dup.'</a> (each in its history): '
 					.implode(', ', array_map(function($f) {
-						return '<a href="'.h(u('chant/'.$f[0].'/editorial')).'">'.$f[0].' '.h($f[1]).'</a> (was '.($f[2] > 0 ? 'a duplicate of '.$f[2] : $f[2]).')';
+						return '<a href="'.h(u('chant/'.$f[0].'/editorial')).'">'.$f[0].' '.h($f[1]).'</a> (was a duplicate of '.$f[2].')';
 					}, $followers)).'.';
 			}
 		}

@@ -6,7 +6,7 @@
  *   gb_duplicate_value($v)                   duplicateof as stored => null, -1 or N > 0 (0 reads as null)
  *   gb_duplicate_chain_end($start, $from)    end of the chain of duplicates from score $start
  *   gb_duplicate_target($id, $dup)           where the page of a score leads: null (itself), N, or -1 (the list)
- *   gb_duplicate_cascade($id, $new, ...)     the scores that led to $id follow it
+ *   gb_duplicate_cascade($id, $new, ...)     the scores that led to $id follow it to its new score
  */
 
 function gb_duplicate_value($v) {
@@ -51,10 +51,11 @@ function gb_duplicate_target($id, $dup) {
 }
 
 /*
- * Score $id has just become a duplicate of score $new (the end of its chain), or soft-deleted ($new = -1):
- * every score whose chain led to $id now leads directly to $new, or is soft-deleted too. Each change is in the
- * history of that score (changeset of $user_id, the former value), with $comment.
- * Returns the changed scores: list of array(id, incipit, former value).
+ * Score $id has just become a duplicate of score $new > 0 (the end of its chain): every score whose chain led
+ * to $id now leads directly to $new. Each change is in the history of that score (changeset of $user_id, the
+ * former value), with $comment. Not used when a score is soft-deleted: the scores that led to it keep pointing
+ * to it (their pages lead to the list of the scores while it is soft-deleted), so that restoring it restores them.
+ * Returns the changed scores: list of array(id, incipit, former value, always > 0).
  */
 function gb_duplicate_cascade($id, $new, $user_id, $comment) {
 	$changed = array();
