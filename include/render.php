@@ -336,7 +336,6 @@ function mgabc2tex($c, $firstverse = False) {
 		} else {
 			$tex .= '\grecommentary[1em]{{\small \emph{'.$c['commentary']."}}}\n";
 		}
-		$tex .= '\nolinebreak[4]'."\n";
 	}
 	#
 	# Parsing gabc
