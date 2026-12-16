@@ -103,4 +103,19 @@ final class GabcSpellingTest extends TestCase
 		$this->assertStringStartsWith("% options: none (not applied to a text in Latin and English: j)\n", $f);
 		$this->assertStringEndsWith("John(g)\n", $f);
 	}
+
+	public function testNoNabc(): void
+	{
+		$this->assertSame('(c4) Al(fgh)le(e)lu(hih)ia.(f) (::)', gb_gabc_nonabc('(c4) Al(fg|vi|h|pu)le(e|tsMlsi4pe>hk)lu(hih|//to)ia.(f) (::)'));
+		// Text, comments, <v> and <alt> keep their pipes; a nabc-lines header before %% goes
+		$g = "name: X;\nnabc-lines: 1;\n%%\n(c4) A<v>a|b</v>(f|vi) % (g|pu)\nB<alt>x|y</alt>(g|pu)";
+		$this->assertSame("name: X;\n%%\n(c4) A<v>a|b</v>(f) % (g|pu)\nB<alt>x|y</alt>(g)", gb_gabc_nonabc($g));
+		$this->assertSame('(c4) A(f) B(g', gb_gabc_nonabc('(c4) A(f|vi) B(g|pu'));
+		$c = array('id' => 1, 'incipit' => 'Hello', 'office-part' => '', 'mode' => '', 'mode_var' => '', 'version' => '', 'transcriber' => '', 'commentary' => '', 'copyrighted' => 0, 'gabc_verses' => '', 'language' => 'en');
+		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) Hel(f|vi)lo(g|pu)')), array(), array(), null, false, gb_parse_gabc_options('nonabc'));
+		$this->assertStringStartsWith("% options: nonabc\n", $f);
+		$this->assertStringNotContainsString('nabc-lines', $f);
+		$this->assertStringEndsWith("%%\n(c4) Hel(f)lo(g)\n", $f);
+		$this->assertStringContainsString('nabc-lines: 1;', gb_gabc_file($c + array('gabc' => json_encode('(c4) Hel(f|vi)lo(g|pu)')), array(), array()));
+	}
 }

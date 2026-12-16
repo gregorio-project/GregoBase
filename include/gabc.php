@@ -145,8 +145,36 @@ function gb_header_value($v) {
 // two options of the same 'group' can't be chosen together; 'latin' => true: only applied to the chants in Latin
 // (language 'la' only).
 // The spelling options (I/J, U/V, ligatures, accents) are in include/gabc_spelling.php.
+// 'nabc' => true: only offered on the chant page when the score has neumes.
 // To add one: $GB_GABC_OPTIONS['name'] = array('label' => '...', 'apply' => function($gabc, $c) { return $gabc; });
 $GB_GABC_OPTIONS = gb_spelling_options();
+$GB_GABC_OPTIONS['nonabc'] = array('nabc' => true, 'group' => 'nabc', 'label' => 'Without the neumes (square notes only)', 'apply' => fn($g, $c) => gb_gabc_nonabc($g));
+
+/*
+ * The score without its neumes (NABC): in the notes, the GABC and NABC snippets alternate
+ * after each "|" ("(fg|vi|h|pu)" → "(fgh)", with one NABC line as the site renders them),
+ * and a "nabc-lines" header typed before a %% line of the score goes too.
+ * The text, the comments, <v>…</v> and <alt>…</alt> are kept as they are.
+ */
+function gb_gabc_nonabc($gabc) {
+	$out = '';
+	foreach(gb_spelling_split($gabc) as $n => $p) {
+		$s = $p[1];
+		if($p[0] == 'raw' && $s > '' && $s[0] == '(') {
+			$closed = substr($s, -1) == ')';
+			$snippets = explode('|', substr($s, 1, $closed ? -1 : null));
+			$gabc_snippets = array();
+			foreach($snippets as $i => $sn) {
+				if($i % 2 == 0) $gabc_snippets[] = $sn;
+			}
+			$s = '('.implode('', $gabc_snippets).($closed ? ')' : '');
+		} elseif($n == 0 && $p[0] == 'raw' && preg_match('/^%%[ \t]*\r?$/m', $s)) {
+			$s = preg_replace('/^[ \t]*nabc-lines[ \t]*:[^\r\n]*\r?\n/mi', '', $s);
+		}
+		$out .= $s;
+	}
+	return $out;
+}
 
 /*
  * Parse an "options" parameter: "a,b", or a list of them (options[]=a&options[]=b, from a form;

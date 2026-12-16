@@ -113,21 +113,23 @@ Please log-in or register if you would like to do it.
 <?php if(count($downloads['gabc']) > 1): ?>
 </ul></li>
 <?php endif; ?>
-<?php if($downloads['gabc'] && $downloads['spelling'] && gb_chant_is_latin($c)): ?>
-<li><details class="spelling"><summary>GABC with another spelling</summary>
+<?php if($downloads['gabc'] && $downloads['spelling']): ?>
+<li><details class="spelling"><summary><?= isset($downloads['spelling']['nabc']) && count($downloads['spelling']) == 1 ? 'GABC without the neumes' : (isset($downloads['spelling']['nabc']) ? 'GABC with options' : 'GABC with another spelling') ?></summary>
 <form action="<?= h(u('chant/'.$c['id'].'/gabc')) ?>" method="get">
 <?php if($downloads['elements'] > 1): ?>
 <label>Element <select name="elem"><?php for($i = 1; $i <= $downloads['elements']; $i++): ?><option><?= $i ?></option><?php endfor; ?></select></label><br />
 <?php endif; ?>
 <?php foreach($downloads['spelling'] as $group => $options): ?>
 <select name="options[]" aria-label="<?= h($group) ?>">
-<option value=""><?= h(array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents')[$group] ?? $group) ?>: as is</option>
+<option value=""><?= h(array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents', 'nabc' => 'Neumes')[$group] ?? $group) ?>: as is</option>
 <?php foreach($options as $name => $label): ?>
 <option value="<?= h($name) ?>"><?= h($label) ?></option>
 <?php endforeach; ?>
 </select><br />
 <?php endforeach; ?>
-<small>Only the text of the syllables changes.</small><br />
+<?php if(count($downloads['spelling']) > (isset($downloads['spelling']['nabc']) ? 1 : 0)): ?>
+<small>The spelling options only change the text of the syllables.</small><br />
+<?php endif; ?>
 <button type="submit">Download</button> <button type="submit" name="view" value="1">View</button>
 </form>
 </details></li>
