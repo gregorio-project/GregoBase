@@ -196,8 +196,10 @@ the same way.
 * Older data may still hold chains: the page of a score follows them to their end (a loop is shown as it is;
   a chain that ends on a soft-deleted score leads to `/scores`).
 * Other values (`0`, other negative numbers) aren't valid; some queries read `0` as `NULL`.
-* Open data: the API leaves out both kinds unless `duplicates=1`; its `duplicate_of` is `N`, or `null` for a
-  score or a soft-deleted one. The GABC archives of the nightly export leave them all out; the SQL dump and the
+* Open data: the API follows the same redirections as the site: `/api/chants/<id>` (and its `/gabc`) of a
+  duplicate redirects (301) to the chant at the end of the chain, that of a soft-deleted chant to `/api/chants`.
+  The lists leave out both kinds unless `duplicates=1`, and `/api/changes` keeps their history; there
+  `duplicate_of` is `N`, or `null` for a score or a soft-deleted one. The GABC archives of the nightly export leave them all out; the SQL dump and the
   JSON file keep every row, so that a copy of the site redirects in the same way.
 
 ### Sources
