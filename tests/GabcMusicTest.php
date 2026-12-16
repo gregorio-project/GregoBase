@@ -22,6 +22,17 @@ final class GabcMusicTest extends TestCase
 		$this->assertSame(2, $n['bars']);
 	}
 
+	public function testSoftAccidentals(): void
+	{
+		// gregorio 6.1: soft flat X and natural Y (Dominican books), and a non-breaking cut !/
+		$before = self::counts("(c4) Me(ixhi/hg)mo(g) (::)");
+		$after = self::counts("(c4) Me(iXhi!/hg)mo(g) (::)");
+		$this->assertSame(1, $after['accidentals']);
+		$this->assertSame($before['notes'], $after['notes']);
+		$this->assertSame(array(), gb_music_lost($before, $after));
+		$this->assertSame(array('accidentals' => 1), gb_music_lost($after, self::counts("(c4) Me(ihi!/hg)mo(g) (::)")));
+	}
+
 	public function testTheTextDoesNotCount(): void
 	{
 		$this->assertSame(self::counts('(c4) A(f)ve.(g)'), self::counts("(c4) A, b; c: d.(f)ve.(g)"));

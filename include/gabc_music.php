@@ -21,7 +21,7 @@ const GB_MUSIC_KINDS = array(
 	'virgas' => 'virgas (v, V)',
 	'strophas' => 'strophas (s)',
 	'liquescents' => 'liquescents (~ < >)',
-	'accidentals' => 'accidentals (x y #)',
+	'accidentals' => 'accidentals (x y #, soft X Y)',
 	'bars' => 'bars (, ; : `)',
 	'attributes' => 'attributes ([...])',
 	'nabc' => 'NABC characters',
@@ -67,9 +67,10 @@ function gb_music_counts($gabc_column, $gabc_verses = '') {
 			$n['clefs'] += preg_match_all('/(?<![a-z])[cf]b?[1-5]/', $gabc);
 			$gabc = preg_replace('/(?<![a-z])[cf]b?[1-5]/', ' ', $gabc);
 			$gabc = preg_replace('/z0|[zZ][+-]?/', ' ', $gabc); // custos and line breaks: layout, not counted
-			// An accidental is written after its pitch (gx, gy, g#): that letter isn't a note
-			$n['accidentals'] += preg_match_all('/[a-np][xy#]/', $gabc);
-			$gabc = preg_replace('/[a-np][xy#]/', ' ', $gabc);
+			// An accidental is written after its pitch (gx, gy, g#, soft flat gX and natural gY of gregorio 6.1):
+			// that letter isn't a note
+			$n['accidentals'] += preg_match_all('/[a-np][xyXY#]/', $gabc);
+			$gabc = preg_replace('/[a-np][xyXY#]/', ' ', $gabc);
 			$n['notes'] += preg_match_all('/[a-npA-NP]/', $gabc);
 			$n['episemas'] += preg_match_all('/[_\']/', $gabc);
 			$n['dots'] += substr_count($gabc, '.');
