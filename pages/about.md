@@ -17,7 +17,7 @@ The code of the site is free software ([MIT license](https://github.com/gregorio
 
 GregoBase was started by Olivier Berten, who took part in the development of Gregorio, as a visual counterpart of the GABC files of the [Caecilia project](http://www.caecilia-project.org/) and as a test case for a program creating chant booklets. Thanks to its contributors, it has grown into a collection of about 20,000 chants, used weekly by singers around the world.
 
-For several years, [Matthias Bry](https://github.com/xmarteo) has maintained the database and led its community. In 2026, after many years of dormancy, he was the one who got the development of the site going again; this new work was done with the help of [Claude](https://claude.ai), Anthropic's AI assistant.
+For several years, [Matthias Bry](https://github.com/xmarteo) has maintained the database and led its community. In 2026, after many years of dormancy, the development of the site resumed on his initiative, with the help of [Claude](https://claude.ai), Anthropic's AI assistant.
 
 **Software**
 
