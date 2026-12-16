@@ -20,3 +20,7 @@ GregoBase is made by its users. Every account has one of three roles; each role 
   Each change is recorded, with its reason when one is given.
 
 To become an editor, ask on the [GregoBase forum](https://gregobase.discourse.group): an administrator gives the role.
+
+### Administrators and editors
+
+{{team}}

@@ -19,6 +19,8 @@ GregoBase was started by Olivier Berten, who took part in the development of Gre
 
 For several years, [Matthias Bry](https://github.com/xmarteo) has maintained the database and led its community. In 2026, after many years of dormancy, the development of the site resumed on his initiative, with the help of [Claude](https://claude.ai), Anthropic's AI assistant.
 
+The site is run by its [administrators and editors](roles).
+
 **Software**
 
 {{software}}
