@@ -6,6 +6,7 @@ require_once('include/readonly.php');
 require_once('include/gregorio.php');
 require_once('include/gabc.php');
 require_once('include/render_queue.php');
+require_once('include/duplicates.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -19,34 +20,12 @@ if(!$c) {
 	die('Wrong id');
 }
 
-// Duplicates redirect to the chant they duplicate, following a chain of duplicates to its end.
-// A chant marked as a duplicate of itself, or a loop of duplicates, is shown as it is
-// (it used to redirect endlessly).
-if($c['duplicateof'] > 0) {
-	$target = $id;
-	$next = intval($c['duplicateof']);
-	$seen = array($id => true);
-	while($next > 0 && !isset($seen[$next]) && count($seen) < 20) {
-		$seen[$next] = true;
-		$target = $next;
-		$sql2 = 'SELECT duplicateof FROM '.db('chants').' WHERE id = ?';
-		$req2 = db_query($sql2, [intval($next)]);
-		$d = $req2->fetch();
-		$next = $d ? intval($d['duplicateof']) : 0;
-	}
-	if($next > 0 && isset($seen[$next])) {
-		error_log('GregoBase: loop of duplicates from chant '.$id.' ('.implode(', ', array_keys($seen)).')');
-		$target = $id;
-	}
-	if($target != $id) {
-		header('HTTP/1.1 301 Moved Permanently');
-		header('Location: '.u('chant/'.$target));
-		header('Connection: close');
-		exit;
-	}
-} elseif($c['duplicateof']) {
+// Duplicates redirect to the chant at the end of their chain of duplicates, soft-deleted chants to the list
+// of the scores (include/duplicates.php). A chain that loops is shown as it is (it used to redirect endlessly).
+$target = gb_duplicate_target($id, $c['duplicateof']);
+if($target !== null) {
 	header('HTTP/1.1 301 Moved Permanently');
-	header('Location: '.u('scores'));
+	header('Location: '.u($target > 0 ? 'chant/'.$target : 'scores'));
 	header('Connection: close');
 	exit;
 }
