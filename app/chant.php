@@ -205,11 +205,17 @@ if(!$c['copyrighted']) {
 	} elseif($gabcs) {
 		$downloads['gabc'][] = array('label' => 'GABC', 'url' => u('chant/'.$c['id'].'/gabc'));
 	}
-	// Spelling options of the GABC download (include/gabc_spelling.php), by group
+	// Options of the GABC download (include/gabc.php), by group: the spelling ones for the chants in Latin,
+	// "without the neumes" for the scores with neumes
 	$downloads['spelling'] = array();
 	$downloads['elements'] = count($gabcs);
+	$latin = gb_chant_is_latin($c);
+	$has_nabc = gb_has_nabc(implode("\n", $gabcs).($c['gabc_verses'] ?? ''));
 	foreach($GB_GABC_OPTIONS as $name => $o) {
-		if(isset($o['group'])) $downloads['spelling'][$o['group']][$name] = $o['label'];
+		if(!isset($o['group'])) continue;
+		if(!empty($o['latin']) && !$latin) continue;
+		if(!empty($o['nabc']) && !$has_nabc) continue;
+		$downloads['spelling'][$o['group']][$name] = $o['label'];
 	}
 	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
