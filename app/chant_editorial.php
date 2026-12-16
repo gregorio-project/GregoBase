@@ -5,7 +5,7 @@
  *
  * gregobase_chants.duplicateof: NULL, not a duplicate; > 0, duplicate of that score (its page leads there,
  * following a chain of duplicates); -1, soft-deleted (its page leads to the list of the scores). Either way the
- * score leaves the lists.
+ * score leaves the lists. See "Duplicates and soft-deleted scores" in README.md.
  *
  *   /chant/<id>/editorial
  *
