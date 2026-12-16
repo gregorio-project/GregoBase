@@ -74,7 +74,8 @@ function upload_where($row, $common, $i) {
 
 function upload_common($post) {
 	$tags = array_values(array_filter(array_map('trim', explode(',', (string)($post['tags'] ?? ''))), 'strlen'));
-	return array('source' => intval($post['source'] ?? 0), 'tags' => $tags, 'comment' => trim((string)($post['comment'] ?? '')));
+	return array('source' => intval($post['source'] ?? 0), 'tags' => $tags, 'comment' => trim((string)($post['comment'] ?? '')),
+		'prepared_with' => gb_clean_agent((string)($post['prepared_with'] ?? '')));
 }
 
 $errors = array();
@@ -130,7 +131,8 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 			$errors[] = 'At most '.GB_API_BATCH_MAX.' files at a time.';
 		} else {
 			$ctx = gb_api_site_context(gb_user_by('id', $current_user->ID));
-			$ctx['batch_id'] = gb_api_batch_start($current_user->ID, 0, $common['comment'], count($chosen));
+			$ctx['batch_id'] = gb_api_batch_start($current_user->ID, 0, $common['comment'], count($chosen), $common['prepared_with']);
+			$ctx['prepared_with'] = $common['prepared_with'];
 			$result = array('batch' => $ctx['batch_id'], 'added' => 0, 'failed' => array());
 			foreach($chosen as $c) {
 				$r = gb_api_create($ctx, $c['op'], false);
@@ -185,7 +187,7 @@ if($step === 'check') {
 	echo '<p>'.count($rows).' file(s) read, '.$ok.' can be added. Nothing has been written yet.</p>'."\n";
 	echo '<form action="'.u('upload').'" method="post">'.csrf_field('upload').'<input type="hidden" name="action" value="apply" />'
 		.'<input type="hidden" name="source" value="'.intval($common['source']).'" /><input type="hidden" name="tags" value="'.h(implode(', ', $common['tags'])).'" />'
-		.'<input type="hidden" name="comment" value="'.h($common['comment']).'" />'."\n";
+		.'<input type="hidden" name="comment" value="'.h($common['comment']).'" /><input type="hidden" name="prepared_with" value="'.h($common['prepared_with']).'" />'."\n";
 	$book = count(array_filter($rows, function($r) { return $r['book']; }));
 	$page_column = $common['source'] || $book;
 	if($book) echo '<p>'.$book.' file(s) name their source and page in their <tt>book</tt> header: they are used instead of the source chosen.</p>'."\n";
@@ -213,7 +215,7 @@ if($step === 'check') {
 		echo "</td></tr>\n";
 	}
 	echo "</table>\n";
-	echo '<p>Source: '.($common['source'] ? h($sources[$common['source']]['title']) : 'none').' · Tags: '.h(implode(', ', $common['tags']) ?: 'none').' · Comment: <i>'.h($common['comment']).'</i></p>'."\n";
+	echo '<p>Source: '.($common['source'] ? h($sources[$common['source']]['title']) : 'none').' · Tags: '.h(implode(', ', $common['tags']) ?: 'none').' · Comment: <i>'.h($common['comment']).'</i>'.($common['prepared_with'] > '' ? ' · Prepared with: '.h($common['prepared_with']) : '').'</p>'."\n";
 	echo '<p><input type="submit" value="Add the chosen scores" /> <a href="'.u('upload').'">Start again</a></p></form>'."\n</div>\n";
 	include('include/footer.php');
 	exit;
@@ -227,6 +229,7 @@ Each file is checked first (gregorio, possible duplicates); nothing is written b
 <p><label for="source">Source of the scores</label><br />'.$source_select($common['source']).' <span class="version">(the page of each one is asked at the next step; a <tt>book</tt> header as GregoBase writes it, e.g. <tt>book: The Liber Usualis, 1961, p. 12;</tt>, gives the source and page of its file instead)</span></p>
 <p><label for="tags">Tags for all the scores</label> <span class="version">(separated by commas)</span><br /><input name="tags" id="tags" value="'.h(implode(', ', $common['tags'])).'" style="width:100%" /></p>
 <p><label for="comment">Comment</label> <span class="version">(shown in the history of every score)</span><br /><input name="comment" id="comment" value="'.h($common['comment']).'" required="required" minlength="'.GB_API_MIN_COMMENT.'" style="width:100%" placeholder="Hymns of the Antiphonale monasticum 1934, transcribed by ..." /></p>
+<p><label for="prepared_with">Prepared with an AI</label> <span class="version">(if an AI transcribed or corrected these files, its name, e.g. Claude Opus 4: the history shows it beside yours)</span><br /><input name="prepared_with" id="prepared_with" value="'.h($common['prepared_with']).'" maxlength="100" style="width:100%" /></p>
 <p><input type="submit" value="Check the files" /></p>
 </form>
 </div>

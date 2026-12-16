@@ -163,7 +163,9 @@ page dans la source est le premier nombre du nom de chaque fichier (`0123-ave-ma
 `book` tel que GregoBase l'écrit (`book: The Liber Usualis, 1961, p. 123;`, plusieurs reliés par ` & `) donne les
 sources et pages de son fichier à la place de `--source` ; un livre qui n'est pas une source de GregoBase (même titre
 et année) est seulement signalé.
-`--allow-duplicates` ajoute une partition même si une autre lui ressemble. Détails : `deploy/import-gabc.php`.
+`--allow-duplicates` ajoute une partition même si une autre lui ressemble. Si une IA a transcrit ou corrigé les
+fichiers, `--agent "Claude Opus 4"` la nomme : l'historique affiche alors « LOGIN, prepared with Claude Opus 4 ».
+Détails : `deploy/import-gabc.php`.
 
 ### La base de données
 

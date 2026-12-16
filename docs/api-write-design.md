@@ -172,6 +172,10 @@ the agent (`agent`, empty for a person) and the batch (`batch_id`).
 
 - **History and latest changes** read for example "Olivier Berten via Claude Opus 5.5 (API)", with a link to the
   batch.
+- **Content prepared by an AI, written by a person**: when someone uploads files that an AI transcribed or
+  corrected, they name the AI ("Prepared with an AI" on `/upload`, `--agent` for the import command). The name goes
+  in the same `agent` column, and the history reads "bbloomf, prepared with Claude Opus 4", without "(API)": the
+  AI wrote nothing in the database itself. Like the kind of a token, it is a declaration of the person.
 - **Batch page** (`/batch/<id>`): every score a batch touched, so that a person can review it all at once.
 - **Reverting a batch**: each score gets back its values from before the batch, through a new changeset
   "Revert of API batch N", and the history keeps everything. A score that someone else changed since is not touched,
@@ -205,10 +209,10 @@ makes the queue longer.
 For people who don't write code, there are two ways to add many scores, with the same checks (gregorio,
 duplicates, `book` header):
 
-- the `/upload` page, for editors and administrators: `.gabc` files or a `.zip`, a common source, tags and
-  comment, a check first, then one batch;
+- the `/upload` page, for editors and administrators: `.gabc` files or a `.zip`, a common source, tags,
+  comment and the AI that prepared them if any, a check first, then one batch;
 - the command `deploy/import-gabc.php` (or `gregobase-maint import <site>` for maintainers), which needs no
-  token.
+  token. Its `--agent` option names the AI that prepared the files.
 
 ## Code
 
@@ -220,6 +224,6 @@ duplicates, `book` header):
 - `include/api_write.php`: tokens, scopes, safeguards, proposals, batches, revert. `api/write.php` holds the
   endpoints.
 - Schemas `deploy/schema/006-api-write.sql` (tokens, batches, log, proposals, changeset columns) and
-  `007-api-access.sql` (access for contributors).
+  `007-api-access.sql` (access for contributors) and `009-prepared-with.sql` (AI named for an upload).
 - Tests: `tests/api_write_check.py`, `tests/upload_check.py` and `tests/roles_check.py` run in CI against a
   site with a stand-in for gregorio (`tests/bin/gregorio`).

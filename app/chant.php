@@ -248,7 +248,7 @@ if(!$c['copyrighted']) {
 
 $history = array();
 foreach(db_all('SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC', [intval($c['id'])]) as $m) {
-	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => user_display_name($m['user_id']).(($m['agent'] ?? '') > '' ? ' via '.$m['agent'].' (API)' : ''),
+	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => html_entity_decode(gb_author_html($m['user_id'], $m['agent'] ?? null, $m['token_id'] ?? null), ENT_QUOTES, 'UTF-8'), // escaped by the template
 		'url' => u('chant/'.$id.'/history/'.intval($m['time']).'/'.intval($m['user_id'])));
 }
 

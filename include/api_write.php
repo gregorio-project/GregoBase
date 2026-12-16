@@ -101,9 +101,8 @@ function gb_api_is_agent($t) {
 }
 
 // Name shown in the history: "Olivier Berten via Claude Opus 5.5 (API)"
-function gb_api_author_label($user_id, $agent) {
-	$name = html_entity_decode(user_display_name($user_id), ENT_QUOTES, 'UTF-8');
-	return $agent > '' ? $name.' via '.$agent.' (API)' : $name;
+function gb_api_author_label($user_id, $agent, $token_id = 1) {
+	return html_entity_decode(gb_author_html($user_id, $agent, $token_id), ENT_QUOTES, 'UTF-8');
 }
 
 // Agents may write (directly or as proposals)
@@ -409,8 +408,9 @@ function gb_api_write($ctx, $id, $input, $revision, $comment, $dry, $report) {
 	$agent = gb_api_is_agent($t) ? $t['agent'] : null;
 	if($agent && !empty($report['music_changed'])) $comment .= ' [music changed]';
 	$propose = !$dry && $agent && GB_API_AGENT_MODE === 'proposals';
+	// A person's write keeps the AI that prepared its content, if they named one (/upload: prepared_with)
 	$meta = array('comment' => $comment, 'dry_run' => $dry || $propose, 'revision' => $revision,
-		'token_id' => $t['id'] ? (int)$t['id'] : null, 'agent' => $agent, 'batch_id' => $ctx['batch_id'] ?? null);
+		'token_id' => $t['id'] ? (int)$t['id'] : null, 'agent' => $agent ?? (gb_clean_agent($ctx['prepared_with'] ?? '') ?: null), 'batch_id' => $ctx['batch_id'] ?? null);
 	try {
 		$r = gb_chant_save($id, $input, (int)$ctx['user']['id'], $meta);
 	} catch(GbChantConflict $e) {
@@ -487,9 +487,9 @@ function gb_api_site_context($user) {
 }
 
 // New batch of $user (token 0: from the site); returns its id
-function gb_api_batch_start($user_id, $token_id, $comment, $operations) {
-	db_exec('INSERT INTO '.db('api_batches').' (user_id, token_id, created, comment, operations) VALUES (?, ?, ?, ?, ?)',
-		[(int)$user_id, (int)$token_id, time(), mb_substr(trim((string)$comment), 0, 1000), (int)$operations]);
+function gb_api_batch_start($user_id, $token_id, $comment, $operations, $agent = null) {
+	db_exec('INSERT INTO '.db('api_batches').' (user_id, token_id, created, comment, operations, agent) VALUES (?, ?, ?, ?, ?, ?)',
+		[(int)$user_id, (int)$token_id, time(), mb_substr(trim((string)$comment), 0, 1000), (int)$operations, gb_clean_agent((string)$agent) ?: null]);
 	return db_insert_id();
 }
 

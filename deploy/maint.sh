@@ -232,7 +232,7 @@ cmd_import() {
 		case $1 in
 			--user) [[ ${2:-} =~ ^[A-Za-z0-9._@-]{1,60}$ ]] || die "--user: a login"; args+=("$1" "$2"); shift 2 ;;
 			--source) [[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "--source: the id of a source"; args+=("$1" "$2"); shift 2 ;;
-			--comment|--tags) [ $# -ge 2 ] || die "$1: a text"; args+=("$1" "$2"); shift 2 ;;
+			--comment|--tags|--agent) [ $# -ge 2 ] || die "$1: a text"; args+=("$1" "$2"); shift 2 ;;
 			--page-from-name|--allow-duplicates|--apply) args+=("$1"); shift ;;
 			-*) die "unknown option $1 (see deploy/import-gabc.php)" ;;
 			*) [[ $1 =~ \.(gabc|zip)$ ]] || die "only .gabc and .zip files: $1"; files+=("$1"); shift ;;

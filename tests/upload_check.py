@@ -63,7 +63,7 @@ files = [('a.gabc', ('name: Upload test A ' + RUN + ';\noffice-part: Antiphona;\
          ('dup.gabc', ('name: Upload test A ' + RUN + ';\noffice-part: Antiphona;\nmode: 1;\n%%\n(c4) A(f)ve(gh) (::)').encode()),
          ('hymns.zip', z.getvalue())]
 body, ctype = multipart([('gb_nonce', nonce(h, 'check')), ('action', 'check'), ('source', '3'), ('tags', 'Upload test, Hymni'),
-                         ('comment', 'Batch upload by the test suite')], files)
+                         ('comment', 'Batch upload by the test suite'), ('prepared_with', 'Test AI 1.0')], files)
 req = urllib.request.Request(BASE + '/upload', data=body, headers={'Content-Type': ctype})
 h = web.open(req).read().decode()
 check('5 files read, 3 can be added (a duplicate inside the upload)', '5 file(s) read, 3 can be added' in h and 'Possible duplicate of a.gabc' in h, re.sub(r'\s+', ' ', re.sub('<[^>]+>', ' ', h))[-1500:])
@@ -82,6 +82,9 @@ check('4 scores added as one batch', m and m.group(1) == '4', re.sub('<[^>]+>', 
 if m:
     b = web.open(BASE + '/batch/' + m.group(2)).read().decode()
     check('the batch lists them', b.count('/history/') == 4, b[-800:])
+    check('the batch names the AI that prepared them', ', prepared with Test AI 1.0' in b and '(API)' not in b, b[-800:])
+    u = web.open(BASE + '/updates').read().decode()
+    check('so do the latest changes', ', prepared with Test AI 1.0' in u, u[-800:])
     api = urllib.request.urlopen(BASE + '/api/index.php/chants?source=3&since=%d' % (__import__('time').time() - 3600)).read().decode()
     check('they are in the source', api.count(RUN) == 3, api[-300:])
     api = urllib.request.urlopen(BASE + '/api/index.php/chants?source=7&since=%d' % (__import__('time').time() - 3600)).read().decode()

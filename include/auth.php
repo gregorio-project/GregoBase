@@ -169,6 +169,14 @@ function user_display_name($id) {
 	return h($cache[$id]);
 }
 
+// Author of a changeset, as HTML: "Olivier Berten via Claude Opus 5.5 (API)" when an AI agent wrote it with
+// a token, "bbloomf, prepared with Claude" when a person wrote what an AI prepared (/upload, import --agent)
+function gb_author_html($user_id, $agent = null, $token_id = null) {
+	$name = user_display_name($user_id);
+	if((string)$agent === '') return $name;
+	return (int)$token_id > 0 ? $name.' via '.h($agent).' (API)' : $name.', prepared with '.h($agent);
+}
+
 // ---------------------------------------------------------------- passwords
 
 // Checks a password against a hash of the current format or one imported from WordPress

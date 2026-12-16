@@ -159,7 +159,9 @@ the name of the GregoBase account `--user`, with the comment in their history. W
 in the source is the first number of each file name (`0123-ave-maria.gabc`: page 123). A `book` header as GregoBase
 writes it (`book: The Liber Usualis, 1961, p. 123;`, several joined by ` & `) gives the sources and pages of its
 file instead of `--source`; a book that is no GregoBase source (same title and year) is only reported.
-`--allow-duplicates` adds a score even when one looks the same. Details: `deploy/import-gabc.php`.
+`--allow-duplicates` adds a score even when one looks the same. If an AI transcribed or corrected the files, name it
+with `--agent "Claude Opus 4"`: the history then shows "LOGIN, prepared with Claude Opus 4". Details:
+`deploy/import-gabc.php`.
 
 ### The database
 

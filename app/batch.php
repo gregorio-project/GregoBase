@@ -14,6 +14,7 @@ if(!$b) {
 }
 $token = db_row('SELECT * FROM '.db('api_tokens').' WHERE id = ?', [(int)$b['token_id']]);
 $agent = $token && $token['kind'] === 'agent' ? $token['agent'] : null;
+$prepared_with = !$agent && ($b['agent'] ?? '') > '' ? $b['agent'] : null; // AI named by the person (/upload)
 // A changeset with former values is a change (one without added a chant, which a revert keeps)
 $changes = (int)db_value('SELECT COUNT(*) FROM '.db('changesets').' cs WHERE cs.batch_id = ? AND EXISTS (SELECT 1 FROM '.db('changes').' ch WHERE ch.changeset = CONCAT(cs.time, \'|\', cs.chant_id, \'|\', cs.user_id))', [(int)$b['id']]);
 $can_revert = $changes > 0 && $logged_in && !GB_READONLY && !$b['reverted'] && ((int)$b['user_id'] === (int)$current_user->ID || gb_can($current_user, 'batches'));
@@ -28,7 +29,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && $can_revert && csrf_check($_POST, 'b
 $title = 'API batch '.intval($b['id']);
 include('include/header.php');
 echo '<h2>'.h($title)."</h2>\n";
-echo '<p>Sent on '.date('Y-m-d H:i', $b['created']).' by '.h(gb_api_author_label($b['user_id'], $agent)).', '.intval($b['operations']).' operation(s).'
+echo '<p>Sent on '.date('Y-m-d H:i', $b['created']).' by '.h($agent ? gb_api_author_label($b['user_id'], $agent) : gb_api_author_label($b['user_id'], $prepared_with, 0)).', '.intval($b['operations']).' operation(s).'
 	.($b['comment'] > '' ? '<br /><i>'.h($b['comment']).'</i>' : '')."</p>\n";
 if($b['reverted']) echo '<p><b>Reverted</b> on '.date('Y-m-d H:i', $b['reverted']).' by '.user_display_name($b['reverted_by']).".</p>\n";
 if($result) {
