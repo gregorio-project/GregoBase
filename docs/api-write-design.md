@@ -196,9 +196,9 @@ Limits apply per token and can be changed in the site's configuration (`GB_API_L
 | Limit | `script` token | `agent` token |
 | --- | --- | --- |
 | Writes a minute | 60 | 20 |
-| Changes a day | 2,000 | 300 |
+| Changes a day | 10,000 | 300 |
 | New scores a day | 500 | 50 |
-| Dry runs a day | 5,000 | 2,000 |
+| Dry runs a day | 50,000 | 2,000 |
 | Operations a batch | 100 | 100 |
 
 Scores are rendered through the existing render queue: a batch of 100 scores doesn't block the site, it only

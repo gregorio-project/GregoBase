@@ -29,7 +29,7 @@ if(!defined('GB_API_AGENT_MODE')) define('GB_API_AGENT_MODE', 'humans'); // huma
 if(!defined('GB_API_GREGORIO_CHECK')) define('GB_API_GREGORIO_CHECK', true); // false only where gregorio isn't installed (tests)
 if(!defined('GB_API_LIMITS')) define('GB_API_LIMITS', array(
 	// per token: writes a minute, edits a day, new chants a day, dry runs a day
-	'script' => array('minute' => 60, 'edit' => 2000, 'create' => 500, 'dry' => 5000),
+	'script' => array('minute' => 60, 'edit' => 10000, 'create' => 500, 'dry' => 50000),
 	'agent' => array('minute' => 20, 'edit' => 300, 'create' => 50, 'dry' => 2000),
 ));
 const GB_API_MIN_COMMENT = 10;
