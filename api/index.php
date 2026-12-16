@@ -13,6 +13,9 @@
  *
  * The routes come from api/.htaccess (?route=), or from the path after index.php (/api/index.php/chants/12).
  * Same records as the nightly export (include/data.php). Anyone can call it, from any site (CORS).
+ * As on the site, a duplicate redirects (301) to the chant at the end of its chain of duplicates, and a
+ * soft-deleted chant to the list of the chants (include/duplicates.php); they stay in the lists with
+ * duplicates=1, and in /changes.
  */
 
 define('GB_SUBDIR', 'api');
@@ -20,6 +23,7 @@ chdir(dirname(__DIR__));
 require('include/db.php');
 require('include/sources.php');
 require_once('include/data.php');
+require_once('include/duplicates.php');
 
 const GB_API_VERSION = '1.0';
 
@@ -174,6 +178,15 @@ case 'chants':
 	}
 	$id = (int)$id;
 	$c = api_chant($id);
+	$target = gb_duplicate_target($id, $c['duplicateof']);
+	if($target !== null) {
+		$query = $_GET;
+		unset($query['route']);
+		$to = $target > 0 ? $api.'chants/'.$target.(isset($parts[2]) ? '/'.$parts[2] : '').($query ? '?'.http_build_query($query) : '') : $api.'chants';
+		header('Location: '.$to, true, 301);
+		api_json(array('error' => $target > 0 ? 'Chant '.$id.' is a duplicate of chant '.$target : 'Chant '.$id.' was deleted',
+			'location' => $to), 301);
+	}
 	$cs = gb_chant_sources($id);
 	if(($parts[2] ?? '') === 'gabc') {
 		if(!empty($c['copyrighted'])) api_error(403, 'This tune is still under copyright');

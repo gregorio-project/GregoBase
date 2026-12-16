@@ -49,6 +49,9 @@ paths:
   /chants/{id}:
     get:
       summary: One chant, with its GABC, sources and tags
+      description: |
+        As on the site, a duplicate redirects (301) to the chant at the end of its chain of duplicates,
+        and a soft-deleted chant to the list of the chants.
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -57,6 +60,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Chant" }
+        "301": { $ref: "#/components/responses/Duplicate" }
         "404": { $ref: "#/components/responses/Error" }
   /chants/{id}/gabc:
     get:
@@ -65,6 +69,8 @@ paths:
         The same file as the GABC download of the chant page: headers generated from the metadata
         (name, office-part, mode, mode-differentia, annotation, book, transcriber, commentary, nabc-lines),
         then the score, followed by its verses (gabc_verses). The first line is a comment with the address of the chant.
+        A duplicate redirects (301) to the GABC file of the chant at the end of its chain of duplicates (same query),
+        a soft-deleted chant to the list of the chants.
       parameters:
         - { $ref: "#/components/parameters/Id" }
         - { name: elem, in: query, schema: { type: integer, minimum: 1 }, description: "GABC element, required when the chant has several" }
@@ -90,6 +96,7 @@ paths:
           description: The GABC file
           content:
             text/plain: { schema: { type: string } }
+        "301": { $ref: "#/components/responses/Duplicate" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -237,6 +244,17 @@ components:
       required: true
       schema: { type: integer }
   responses:
+    Duplicate:
+      description: A duplicate, or a soft-deleted chant (Location header)
+      headers:
+        Location: { schema: { type: string, format: uri } }
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              location: { type: string, format: uri }
     Error:
       description: Error
       content:
