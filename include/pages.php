@@ -39,6 +39,7 @@ function gb_render_page($name) {
 		$title = $m[1];
 		$md = substr($md, strlen($m[0]));
 	}
+	if(strpos($md, '{{team}}') !== false) $md = str_replace('{{team}}', gb_team_list(), $md);
 	$md = strtr($md, array(
 		'{{software}}' => gb_software_versions(),
 		'{{contact}}' => defined('GB_CONTACT_EMAIL') && GB_CONTACT_EMAIL > ''
@@ -47,6 +48,30 @@ function gb_render_page($name) {
 	));
 	$parsedown = new Parsedown();
 	return array($title, $parsedown->text($md));
+}
+
+// HTML lists of the active administrators and editors, by their display name
+function gb_team_list() {
+	$rows = db_all('SELECT login, display_name, role FROM '.db('users')
+		." WHERE active = 1 AND role IN ('admin', 'editor') ORDER BY display_name, login");
+	return gb_team_html($rows);
+}
+
+function gb_team_html($rows) {
+	$by_role = array('admin' => array(), 'editor' => array());
+	foreach($rows as $r) {
+		if(!isset($by_role[$r['role']])) continue;
+		$by_role[$r['role']][] = trim($r['display_name']) > '' ? trim($r['display_name']) : $r['login'];
+	}
+	$html = '';
+	foreach(array('admin' => 'Administrators', 'editor' => 'Editors') as $role => $label) {
+		$html .= '<p><strong>'.$label.'</strong></p>'."\n";
+		if(!$by_role[$role]) { $html .= "<p>None for now.</p>\n"; continue; }
+		$html .= "<ul>\n";
+		foreach($by_role[$role] as $name) $html .= '<li>'.h($name)."</li>\n";
+		$html .= "</ul>\n";
+	}
+	return $html;
 }
 
 // Markdown list of the programs used for rendering, refreshed once a day
