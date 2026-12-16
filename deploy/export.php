@@ -14,8 +14,9 @@
  *
  * No personal data: the accounts, the history of the changes (who changed what), the "Please fix"
  * requests (with IP addresses) and the proofreading marks aren't exported, only the structure of their
- * tables. As on the site, the GABC of the chants under copyright isn't exported; duplicates are
- * left out of the GABC archives.
+ * tables. As on the site, the GABC of the chants under copyright isn't exported; duplicates and
+ * soft-deleted chants (duplicateof > 0 or -1, see README.md) are left out of the GABC archives.
+ * The SQL dump and the JSON file keep every chant, so that a copy of the site redirects the same way.
  * The new files are written next to the old ones, then put in place together.
  */
 
@@ -192,7 +193,7 @@ function page_key($p) {
 $gabc_files = array();
 $exported = 0;
 foreach($chants as $id => $c) {
-	if(!empty($c['copyrighted']) || ($c['duplicateof'] ?? 0) > 0) continue;
+	if(!empty($c['copyrighted']) || (int)($c['duplicateof'] ?? 0) !== 0) continue; // duplicates and soft-deleted chants
 	$n = count(gb_chant_gabcs($c));
 	if($n == 0) continue;
 	$exported++;
@@ -206,7 +207,7 @@ say("gabc: $exported chants");
 
 $readme = "GABC files of GregoBase ($base_url), ".gmdate('Y-m-d')."\n"
 	."License of the transcriptions: CC0 1.0 (".GB_DATA_LICENSE_URL.").\n"
-	."Each file starts with the address of its chant. Duplicates and chants under copyright are left out.\n";
+	."Each file starts with the address of its chant. Duplicates, soft-deleted chants and chants under copyright are left out.\n";
 
 function new_zip($path) {
 	global $new;
