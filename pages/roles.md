@@ -10,6 +10,7 @@ GregoBase is made by its users. Every account has one of three roles; each role 
 **Editor**: contributors trusted with the editorial decisions.
 
 * Mark a score as a duplicate of another one (it then leaves the lists, and its page leads to the other one).
+* Soft-delete a score (it then leaves the lists, and its page leads to the list of the scores).
 * Mark a score as under copyright (its GABC and images are then no longer served).
 * Add, edit and delete the sources (title, editor, dates, page labels, links to a facsimile); a source with scores
   can't be deleted.
