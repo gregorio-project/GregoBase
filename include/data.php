@@ -7,6 +7,7 @@
 
 require_once(__DIR__.'/txt.php');
 require_once(__DIR__.'/gabc.php');
+require_once(__DIR__.'/duplicates.php');
 
 const GB_DATA_LICENSE = 'CC0-1.0';
 const GB_DATA_LICENSE_URL = 'https://creativecommons.org/publicdomain/zero/1.0/';
@@ -72,7 +73,7 @@ function gb_chant_record($c, $chant_sources, $tags, $sources, $base_url, $last_c
 		'commentary' => gb_str_or_null($c['commentary']),
 		'remarks' => gb_str_or_null($c['remarks']),
 		'copyrighted' => $copyrighted,
-		'duplicate_of' => ($c['duplicateof'] ?? 0) > 0 ? (int)$c['duplicateof'] : null,
+		'duplicate_of' => gb_duplicate_value($c['duplicateof'] ?? null), // null, N > 0 (duplicate of N) or -1 (soft-deleted)
 		'gregorio_version' => gb_str_or_null($c['gregorio_version'] ?? null),
 		'last_change' => gb_iso_time($last_change),
 		'sources' => array(),
@@ -125,7 +126,7 @@ function gb_chant_summary($c, $base_url) {
 		'mode' => gb_str_or_null($c['mode']),
 		'version' => gb_str_or_null($c['version']),
 		'languages' => gb_chant_languages($c),
-		'duplicate_of' => ($c['duplicateof'] ?? 0) > 0 ? (int)$c['duplicateof'] : null,
+		'duplicate_of' => gb_duplicate_value($c['duplicateof'] ?? null), // null, N > 0 (duplicate of N) or -1 (soft-deleted)
 		'url' => $base_url.'chant/'.(int)$c['id'],
 	);
 }
