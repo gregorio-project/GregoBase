@@ -21,7 +21,7 @@ paths:
   /chants:
     get:
       summary: List the chants
-      description: Chants ordered by id, without the duplicates unless duplicates=1.
+      description: Chants ordered by id, without the duplicates and the soft-deleted chants unless duplicates=1.
       parameters:
         - { name: usage, in: query, schema: { type: string, example: an }, description: "Code of the usage (see /usages)" }
         - { name: mode, in: query, schema: { type: string, example: "3" } }
@@ -29,7 +29,7 @@ paths:
         - { name: source, in: query, schema: { type: integer }, description: "Id of a source" }
         - { name: tag, in: query, schema: { type: integer }, description: "Id of a tag" }
         - { name: since, in: query, schema: { type: string, example: "2026-12-01" }, description: "Only the chants changed since this date (Unix time or ISO 8601)" }
-        - { name: duplicates, in: query, schema: { type: string, enum: ["1"] }, description: "Include the chants marked as duplicates" }
+        - { name: duplicates, in: query, schema: { type: string, enum: ["1"] }, description: "Include the chants marked as duplicates or soft-deleted" }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
       responses:
@@ -255,7 +255,7 @@ components:
         mode: { type: [string, "null"] }
         version: { type: [string, "null"] }
         languages: { type: array, items: { type: string }, description: "ISO 639 codes of the languages of the text, the main one first (la: Latin)", example: ["la"] }
-        duplicate_of: { type: [integer, "null"] }
+        duplicate_of: { type: [integer, "null"], description: "Id of the chant this one duplicates (its page redirects there); null otherwise, also for a soft-deleted chant" }
         url: { type: string, format: uri, description: "Page of the chant on the site" }
         api: { type: string, format: uri }
     Source:
@@ -287,7 +287,7 @@ components:
         commentary: { type: [string, "null"] }
         remarks: { type: [string, "null"] }
         copyrighted: { type: boolean }
-        duplicate_of: { type: [integer, "null"] }
+        duplicate_of: { type: [integer, "null"], description: "Id of the chant this one duplicates (its page redirects there); null otherwise, also for a soft-deleted chant" }
         gregorio_version: { type: [string, "null"], description: "Version of gregorio of the latest rendering" }
         last_change: { type: [string, "null"], format: date-time }
         sources:
