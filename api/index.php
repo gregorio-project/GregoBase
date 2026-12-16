@@ -13,9 +13,9 @@
  *
  * The routes come from api/.htaccess (?route=), or from the path after index.php (/api/index.php/chants/12).
  * Same records as the nightly export (include/data.php). Anyone can call it, from any site (CORS).
- * As on the site, a duplicate redirects (301) to the chant at the end of its chain of duplicates, and a
- * soft-deleted chant to the list of the chants (include/duplicates.php); they stay in the lists with
- * duplicates=1, and in /changes.
+ * As on the site, a duplicate redirects (301) to the chant at the end of its chain of duplicates; a
+ * soft-deleted chant is gone (410) (include/duplicates.php). Both stay in the lists with duplicates=1
+ * (duplicate_of: N or -1), and in /changes.
  */
 
 define('GB_SUBDIR', 'api');
@@ -179,13 +179,13 @@ case 'chants':
 	$id = (int)$id;
 	$c = api_chant($id);
 	$target = gb_duplicate_target($id, $c['duplicateof']);
+	if($target === -1) api_error(410, 'Chant '.$id.' was deleted');
 	if($target !== null) {
 		$query = $_GET;
 		unset($query['route']);
-		$to = $target > 0 ? $api.'chants/'.$target.(isset($parts[2]) ? '/'.$parts[2] : '').($query ? '?'.http_build_query($query) : '') : $api.'chants';
+		$to = $api.'chants/'.$target.(isset($parts[2]) ? '/'.$parts[2] : '').($query ? '?'.http_build_query($query) : '');
 		header('Location: '.$to, true, 301);
-		api_json(array('error' => $target > 0 ? 'Chant '.$id.' is a duplicate of chant '.$target : 'Chant '.$id.' was deleted',
-			'location' => $to), 301);
+		api_json(array('error' => 'Chant '.$id.' is a duplicate of chant '.$target, 'location' => $to), 301);
 	}
 	$cs = gb_chant_sources($id);
 	if(($parts[2] ?? '') === 'gabc') {
