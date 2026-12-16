@@ -13,6 +13,9 @@ $f = array('login' => '', 'email' => '', 'display_name' => '');
 
 // Registrations can be closed with define('GB_REGISTRATION', false); in include/config.php
 $open = !GB_READONLY && (!defined('GB_REGISTRATION') || GB_REGISTRATION);
+// Without e-mail (GB_MAIL_FROM, sendmail) nobody could confirm the registration: say so
+$mail_ok = gb_mail_configured();
+if($open && !$mail_ok && !isset($_GET['key'])) $errors[] = GB_MAIL_UNAVAILABLE;
 
 if($open && isset($_GET['key'])) {
 	// Link of the confirmation e-mail: the account is created now
@@ -33,6 +36,8 @@ if($open && isset($_GET['key'])) {
 	$password = (string)($_POST['password'] ?? '');
 	if(!csrf_check($_POST, 'register')) {
 		$errors[] = 'The form has expired. Please try again.';
+	} elseif(!$mail_ok) {
+		// already in $errors
 	} elseif($e = antibot_check('register', $_POST)) {
 		$errors[] = $e;
 	} else {
@@ -56,7 +61,7 @@ if($open && isset($_GET['key'])) {
 			gb_throttle_hit('mail', $f['email']);
 			// The address isn't confirmed yet: an existing account is told by e-mail, not on the page
 			if($existing = gb_user_by('email', $f['email'])) {
-				gb_mail($f['email'], 'GregoBase: you already have an account',
+				$sent = gb_mail($f['email'], 'GregoBase: you already have an account',
 					"Someone (probably you) tried to register on GregoBase with this e-mail address,\n"
 					."which already has an account (username: ".$existing['login'].").\n\n"
 					."To log in: ".gb_base_url()."login\n"
@@ -64,13 +69,17 @@ if($open && isset($_GET['key'])) {
 			} else {
 				$key = gb_token_create('register', 0, GB_REGISTER_LIFETIME, array('login' => $f['login'], 'email' => $f['email'],
 					'display_name' => $f['display_name'], 'password_hash' => gb_hash_password($password)));
-				gb_mail($f['email'], 'GregoBase: confirm your registration',
+				$sent = gb_mail($f['email'], 'GregoBase: confirm your registration',
 					"Welcome to GregoBase!\n\n"
 					."To activate your account \"".$f['login']."\", open this link within 48 hours:\n"
 					.gb_base_url()."register?key=".$key."\n\n"
 					."If you didn't register on GregoBase, ignore this e-mail: no account will be created.\n");
 			}
-			$message = 'Almost done: we sent an e-mail to <b>'.h($f['email']).'</b>. Open the link it contains within 48 hours to activate your account.';
+			// Both cases send an e-mail: telling a failure reveals nothing about existing accounts
+			if(!$sent) {
+				$errors[] = GB_MAIL_UNAVAILABLE;
+				if(isset($key)) gb_token_use('register', $key);
+			} else $message = 'Almost done: we sent an e-mail to <b>'.h($f['email']).'</b>. Open the link it contains within 48 hours to activate your account.';
 		}
 	}
 }
@@ -83,7 +92,7 @@ if(!$open) {
 	echo "<p>Registration is currently closed.</p>\n";
 } elseif($message) {
 	echo gb_form_message($message);
-} elseif(!isset($_GET['key'])) {
+} elseif(!isset($_GET['key']) && $mail_ok) {
 	echo '<p>With an account, you can add and edit scores, proofread them and report problems. Your display name is shown next to your changes.</p>
 <form action="'.u('register').'" method="post">'.csrf_field('register').'
 <p><label for="login">Username</label><br /><input type="text" name="login" id="login" value="'.h($f['login']).'" autocomplete="username" required="required" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,39}" /></p>

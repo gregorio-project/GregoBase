@@ -72,18 +72,22 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$errors[] = 'Please give a valid e-mail address.';
 		} elseif($email === mb_strtolower($u['email'])) {
 			$errors[] = 'This is already your address.';
+		} elseif(!gb_mail_configured()) {
+			$errors[] = GB_MAIL_UNAVAILABLE;
 		} elseif(gb_throttled('mail', $email, 3, 86400)) {
 			$errors[] = 'Too many e-mails sent to this address. Please try again tomorrow.';
 		} else {
 			gb_throttle_hit('mail', $email);
+			$sent = true;
 			if(!gb_user_by('email', $email)) {
 				$k = gb_token_create('email', (int)$u['id'], GB_EMAIL_CHANGE_LIFETIME, array('email' => $email));
-				gb_mail($email, 'GregoBase: confirm your new e-mail address',
+				$sent = gb_mail($email, 'GregoBase: confirm your new e-mail address',
 					"To use this address for the GregoBase account \"".$u['login']."\", open this link within 48 hours:\n"
 					.gb_base_url()."account?confirm_email=".$k."\n\n"
 					."If you didn't ask for it, ignore this e-mail.\n");
 			}
-			$message = 'An e-mail has been sent to <b>'.h($email).'</b>: open the link it contains to confirm the new address.';
+			if(!$sent) $errors[] = GB_MAIL_UNAVAILABLE;
+			else $message = 'An e-mail has been sent to <b>'.h($email).'</b>: open the link it contains to confirm the new address.';
 		}
 	} elseif($action === 'token-create') {
 		$kind = ($_POST['kind'] ?? '') === 'agent' ? 'agent' : 'script';

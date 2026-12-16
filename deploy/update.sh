@@ -8,7 +8,8 @@
 # and the rendered scores aren't versioned and are kept.
 # After the update, deploy/migrate.php brings the database up to date, and the nightly export of the
 # open data (deploy/export.php, gregobase-export@<site>.timer) is set up if it isn't there yet.
-# So is the rendering worker (deploy/render-worker.php, gregobase-render@<site>), restarted after an update.
+# So is the rendering worker (deploy/render-worker.php, gregobase-render@<site>), restarted after an update,
+# and the PDF worker (deploy/pdf-worker.php, gregobase-pdf@<site>).
 #
 # Root never runs code from the site's checkout, which the site's user (that is, PHP) can change:
 # migrate.php and the installed scripts come from root's own copy of the repository
@@ -92,6 +93,10 @@ if [ ! -f "$STATE_DIR/$SITE.conf" ]; then
 fi
 read_state "$SITE"
 REPO=${REPO:-$DEFAULT_REPO}
+# One at a time, never during a reset of the data (deploy/reset.sh takes the same lock)
+install -d -m 755 /run/lock
+exec 9> "/run/lock/gregobase-$SITE.lock"
+flock -w 1800 9 || { echo "$SITE is busy (update or reset running)" >&2; exit 1; }
 as_site() { sudo -u "$SITE" -H "$@"; }
 git_site() { as_site git -C "$PUBLIC" "$@"; }
 # The WordPress table prefix used to be in wordpress-retired/wordpress.env
@@ -101,13 +106,14 @@ if [ -n "$DB_WP" ] && [ -z "$WP_PREFIX" ] && [ -f "$HOME_DIR/wordpress-retired/w
 fi
 
 # Production only (the branch of a test instance can be changed by the maintainers): install the scripts
-# of the deployed commit, and remove the old settings files once the scripts that read them are replaced
+# of the deployed commit (gregobase-update and gregobase-reset always, the others if already installed),
+# and remove the old settings files once the scripts that read them are replaced
 install_tools() {
 	[ "$TEST" = 1 ] && return 0
 	local f name
-	for f in update backup restore maint; do
-		case $f in update) name=gregobase-update ;; *) name=gregobase-$f ;; esac
-		[ "$f" = update ] || [ -f "/usr/local/sbin/$name" ] || continue
+	for f in update reset backup restore maint; do
+		name=gregobase-$f
+		case $f in update|reset) ;; *) [ -f "/usr/local/sbin/$name" ] || continue ;; esac
 		[ -f "$RUN/deploy/$f.sh" ] || continue
 		cmp -s "$RUN/deploy/$f.sh" "/usr/local/sbin/$name" || install -m 755 "$RUN/deploy/$f.sh" "/usr/local/sbin/$name"
 	done
@@ -141,6 +147,17 @@ ensure_render() {
 	fi
 }
 
+# PDF worker (page images of the sources), set up once with install.sh --pdf-only, restarted after an update
+ensure_pdf() {
+	[ -f "$RUN/deploy/install.sh" ] && grep -q -- --pdf-only "$RUN/deploy/install.sh" && [ -d /run/systemd/system ] || return 0
+	[ -f "$PUBLIC/deploy/pdf-worker.php" ] || return 0
+	if ! systemctl -q is-enabled "gregobase-pdf@$SITE.service" 2>/dev/null; then
+		bash "$RUN/deploy/install.sh" --site "$SITE" --domain "$DOMAIN" --pdf-only
+	elif [ "${1:-}" = restart ]; then
+		systemctl restart "gregobase-pdf@$SITE.service"
+	fi
+}
+
 mirror_fetch
 NEW=$(git --git-dir="$MIRROR" rev-parse --verify --quiet "refs/heads/$BRANCH^{commit}") \
 	|| { echo "No branch $BRANCH in $REPO" >&2; exit 1; }
@@ -154,6 +171,7 @@ if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
 	install_tools
 	ensure_export
 	ensure_render
+	ensure_pdf
 	exit 0
 fi
 
@@ -210,10 +228,15 @@ if [ -f "$RUN/deploy/migrate.php" ]; then
 		[ "$TEST" = 1 ] && ARGS+=(--all-accounts)
 	fi
 	php "$RUN/deploy/migrate.php" "${ARGS[@]}"
-	as_site grep -q "GB_MAIL_FROM" "$PUBLIC/include/config.php" \
-		|| echo "NOTE: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent (deploy/README.md)"
+	# The define() of install.sh's config.php is commented out: only an active one counts
+	as_site grep -Eq "^[[:space:]]*define\([[:space:]]*['\"]GB_MAIL_FROM['\"][[:space:]]*,[[:space:]]*['\"][^'\"]" "$PUBLIC/include/config.php" \
+		|| echo "WARNING: no GB_MAIL_FROM in include/config.php: registration and password e-mails can't be sent, the pages say so (deploy/README.md)"
+	if [ "$(readlink -f /usr/sbin/sendmail 2>/dev/null)" = /usr/bin/msmtp ] && [ ! -f "$HOME_DIR/.msmtprc" ]; then
+		echo "WARNING: no $HOME_DIR/.msmtprc: msmtp can't send the site's e-mails (deploy/README.md)"
+	fi
 fi
 
 install_tools
 ensure_export
 ensure_render restart
+ensure_pdf restart

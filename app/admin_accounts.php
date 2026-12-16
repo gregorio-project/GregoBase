@@ -1,10 +1,12 @@
 <?php
 /*
  * Accounts, for administrators (right "accounts", see /roles): find an account, give it a role or
- * access to the write API (include/api_write.php), suspend it or let it in again. Each change is recorded with its reason (gregobase_account_log).
+ * access to the write API (include/api_write.php), suspend it or let it in again. Each change is recorded,
+ * with its reason when one is given (gregobase_account_log).
  *
- *   /admin/accounts                 editors and administrators, last changes
+ *   /admin/accounts                 all the accounts, 100 a page, and the last changes
  *   /admin/accounts?q=TEXT          accounts whose login, display name or e-mail address contains TEXT
+ *     &role=ROLE &status=active|suspended &sort=login|registered|login-date &page=N
  *   /admin/accounts?user=ID         one account: role, suspension, contributions
  *
  * An administrator can't change their own account here, so that the site always keeps one.
@@ -43,8 +45,6 @@ if($user && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 		$errors[] = 'You can\'t change your own account here: ask another administrator.';
 	} elseif(!isset(GB_ROLES[$role])) {
 		$errors[] = 'Unknown role.';
-	} elseif(mb_strlen($reason) < 5) {
-		$errors[] = 'Give the reason of the change: it is kept with it.';
 	} else {
 		$changes = array();
 		if($role !== $user['role']) $changes['role'] = array($user['role'], $role);
@@ -88,8 +88,21 @@ include('include/header.php');
 echo '<div class="page accounts">'."\n<h2>$title</h2>\n";
 echo gb_form_errors($errors).gb_form_message($message);
 $q = trim((string)($_GET['q'] ?? ''));
-echo '<form action="'.u('admin/accounts').'" method="get"><p><label for="q">Find an account</label> <span class="version">(login, display name or e-mail address)</span><br />'
-	.'<input type="search" name="q" id="q" value="'.h($q).'" /> <input type="submit" value="Find" /></p></form>'."\n";
+$role_filter = isset(GB_ROLES[$_GET['role'] ?? '']) ? $_GET['role'] : '';
+$status = in_array($_GET['status'] ?? '', array('active', 'suspended', 'api'), true) ? $_GET['status'] : '';
+$sorts = array('login' => 'login', 'registered' => 'last registered', 'login-date' => 'last logged in');
+$sort = isset($sorts[$_GET['sort'] ?? '']) ? $_GET['sort'] : 'login';
+$select = function($name, $options, $value) {
+	$html = '<select name="'.$name.'" id="'.$name.'">';
+	foreach($options as $k => $label) $html .= '<option value="'.h($k).'"'.((string)$k === $value ? ' selected="selected"' : '').'>'.h($label).'</option>';
+	return $html.'</select>';
+};
+echo '<form action="'.u('admin/accounts').'" method="get" class="account-filters"><p><label for="q">Find an account</label> <span class="version">(login, display name or e-mail address)</span><br />'
+	.'<input type="search" name="q" id="q" value="'.h($q).'" /> '
+	.($user ? '<input type="submit" value="Find" />' : $select('role', array('' => 'all roles') + GB_ROLES, $role_filter).' '
+		.$select('status', array('' => 'active or suspended', 'active' => 'active', 'suspended' => 'suspended', 'api' => 'with write API access'), $status).' '
+		.'<label for="sort">sorted by</label> '.$select('sort', $sorts, $sort).' '
+		.'<input type="submit" value="Show" />').'</p></form>'."\n";
 
 if($user) {
 	$uid = (int)$user['id'];
@@ -115,31 +128,58 @@ if($user) {
 		echo '</p>
 <p><label><input type="checkbox" name="api_access" value="1"'.($user['api_access'] ? ' checked="checked"' : '').' /> Write API access (tokens), for a contributor who runs scripts; editors and administrators always have it</label></p>
 <p><label><input type="checkbox" name="active" value="1"'.($user['active'] ? ' checked="checked"' : '').' /> Active (untick to suspend the account: it is logged out and can no longer log in)</label></p>
-<p><label for="reason">Reason</label> <span class="version">(kept with the change)</span><br /><input type="text" name="reason" id="reason" size="60" required="required" /></p>
+<p><label for="reason">Reason</label> <span class="version">(optional, kept with the change)</span><br /><input type="text" name="reason" id="reason" size="60" /></p>
 <p><input type="submit" value="Save" /></p>
 </form>
 ';
 	}
 	echo accounts_log(db_all($log_sql.' WHERE l.user_id = ? ORDER BY l.time DESC, l.id DESC', [$uid]));
-} elseif($q !== '') {
-	$like = '%'.str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $q).'%';
-	$found = db_all('SELECT id, login, display_name, email, role, active FROM '.db('users').' WHERE login LIKE ? OR display_name LIKE ? OR email LIKE ? ORDER BY login LIMIT 50', [$like, $like, $like]);
+} else {
+	$where = array();
+	$args = array();
+	if($q !== '') {
+		$like = '%'.str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $q).'%';
+		$where[] = '(login LIKE ? OR display_name LIKE ? OR email LIKE ?)';
+		array_push($args, $like, $like, $like);
+	}
+	if($role_filter !== '') { $where[] = 'role = ?'; $args[] = $role_filter; }
+	if($status === 'api') $where[] = 'api_access = 1';
+	elseif($status !== '') $where[] = 'active = '.($status === 'active' ? 1 : 0);
+	$where = $where ? ' WHERE '.implode(' AND ', $where) : '';
+	$total = (int)db_value('SELECT COUNT(*) FROM '.db('users').$where, $args);
+	$per_page = 100;
+	$pages = max(1, (int)ceil($total / $per_page));
+	$page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
+	$order = array('login' => 'login', 'registered' => 'created DESC, id DESC', 'login-date' => 'last_login IS NULL, last_login DESC, login')[$sort];
+	$found = db_all('SELECT u.id, login, display_name, email, role, active, api_access, created, last_login, '
+		.'(SELECT COUNT(*) FROM '.db('changesets').' c WHERE c.user_id = u.id) AS changes FROM '.db('users').' u'.$where
+		.' ORDER BY '.$order.' LIMIT '.$per_page.' OFFSET '.(($page - 1) * $per_page), $args);
+	$filters = array('q' => $q !== '' ? $q : null, 'role' => $role_filter ?: null, 'status' => $status ?: null, 'sort' => $sort !== 'login' ? $sort : null);
+	$page_link = function($p, $text) use ($filters) {
+		return '<a href="'.h(u('admin/accounts', $filters + array('page' => $p > 1 ? $p : null))).'">'.$text.'</a>';
+	};
+	$nav = '';
+	if($pages > 1) {
+		$nav = '<p class="account-pages">'.($page > 1 ? $page_link($page - 1, '← previous') : '<span>← previous</span>').' · page '.$page.' of '.$pages.' · '
+			.($page < $pages ? $page_link($page + 1, 'next →') : '<span>next →</span>')."</p>\n";
+	}
 	if(!$found) echo '<p>No account found.</p>'."\n";
 	else {
-		echo '<ul>'."\n";
-		foreach($found as $f) echo '<li>'.accounts_link($f).' · '.h(GB_ROLES[$f['role']] ?? $f['role']).($f['active'] ? '' : ' · suspended')."</li>\n";
-		echo "</ul>\n";
+		echo '<p>'.$total.' account'.($total > 1 ? 's' : '').($total > $per_page ? ', '.(($page - 1) * $per_page + 1).' to '.(($page - 1) * $per_page + count($found)) : '')."</p>\n".$nav;
+		echo '<table class="accounts-list"><tr><th>Login</th><th>Display name</th><th>E-mail</th><th>Role</th><th>Registered</th><th>Last login</th><th>Changes</th></tr>'."\n";
+		foreach($found as $f) {
+			echo '<tr'.($f['active'] ? '' : ' class="suspended"').'><td><a href="'.h(u('admin/accounts', array('user' => (int)$f['id']))).'">'.h($f['login']).'</a></td>'
+				.'<td>'.($f['display_name'] !== $f['login'] ? h($f['display_name']) : '').'</td><td>'.h($f['email']).'</td>'
+				.'<td>'.h(GB_ROLES[$f['role']] ?? $f['role']).($f['api_access'] && $f['role'] === 'contributor' ? ', API access' : '').($f['active'] ? '' : ', suspended').'</td>'
+				.'<td>'.($f['created'] ? date('Y-m-d', (int)$f['created']) : '?').'</td><td>'.($f['last_login'] ? date('Y-m-d', (int)$f['last_login']) : 'never').'</td>'
+				.'<td>'.((int)$f['changes'] ? '<a href="'.h(u('updates', array('user' => (int)$f['id'], 'days' => 3650))).'">'.(int)$f['changes'].'</a>' : '0').'</td></tr>'."\n";
+		}
+		echo "</table>\n".$nav;
 	}
-} else {
-	echo '<h3>Editors, administrators and API access</h3>'."\n<ul>\n";
-	foreach(db_all('SELECT id, login, display_name, role, active, api_access FROM '.db('users').' WHERE role <> \'contributor\' OR api_access = 1 ORDER BY role DESC, login') as $f) {
-		echo '<li>'.accounts_link($f).' · '.h(GB_ROLES[$f['role']] ?? $f['role']).($f['role'] === 'contributor' ? ' with API access' : '').($f['active'] ? '' : ' · suspended')."</li>\n";
+	if($q === '' && $role_filter === '' && $status === '' && $page === 1) {
+		$log = db_all($log_sql.' ORDER BY l.time DESC, l.id DESC LIMIT 50');
+		if($log) echo '<h3>Last changes</h3>'."\n".accounts_log($log);
 	}
-	echo "</ul>\n";
-	$suspended = db_all('SELECT id, login, display_name FROM '.db('users').' WHERE active = 0 ORDER BY login LIMIT 100');
-	if($suspended) echo '<h3>Suspended accounts</h3>'."\n<p>".implode(', ', array_map('accounts_link', $suspended))."</p>\n";
-	$log = db_all($log_sql.' ORDER BY l.time DESC, l.id DESC LIMIT 50');
-	if($log) echo '<h3>Last changes</h3>'."\n".accounts_log($log);
 }
 echo '<p>What each role can do: <a href="'.u('roles').'">roles</a>.</p>'."\n</div>\n";
 include('include/footer.php');

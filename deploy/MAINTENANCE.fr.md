@@ -140,6 +140,11 @@ La restauration est refusée sur l'instance de test (les vraies données n'y von
 Seules les branches du dépôt principal sont possibles (pas celles d'un fork). La production reste toujours
 sur `master`.
 
+Pour ramener les données d'une instance de test au dump public de gregobase.net (les comptes sont gardés,
+tout le reste est remplacé ; voir `deploy/README.md`) :
+
+    gregobase-maint reset gregobase-test --yes
+
 ### Diagnostic
 
     gregobase-maint logs gregobase 100       # erreurs Apache, PHP-FPM et des mises à jour et sauvegardes

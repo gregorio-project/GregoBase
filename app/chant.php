@@ -174,7 +174,7 @@ foreach($c_p as $s) {
 		for($i = 0; $i < max(1, $s[3]); $i++) {
 			$images[] = array(
 				'src' => u('sources/'.$s[0].'/'.((int)$s[2]+$i).'.png'),
-				'href' => is_array($urls) ? $urls[0].$urls[1][(int)$s[2]+$i].$urls[2] : null,
+				'href' => gb_source_page_url($urls, (int)$s[2] + $i),
 			);
 		}
 		$source_pages[] = array('label_html' => $source_label, 'anchor' => 'source_'.$cnt,

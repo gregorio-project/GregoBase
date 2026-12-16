@@ -57,6 +57,9 @@
 <li><a href="<?= u('source/none') ?>">No source</a></li>
 <?php endif; ?>
 </ul>
+<?php if(!empty($can_edit_sources)): ?>
+<p><a href="<?= u('source/new') ?>">Add a source</a></p>
+<?php endif; ?>
 </section>
 
 <?php if($tags): ?>

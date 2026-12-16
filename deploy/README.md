@@ -10,9 +10,11 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `install.sh` | root | Packages, gregorio, user, git checkout, database, PHP-FPM, Apache, AppArmor, `include/config.php`, first accounts |
 | `update.sh <site>` | root | `git fetch` + reset to the branch of the site (every 10 minutes on a test instance), then `migrate.php` |
 | `backup.sh <site>` | root | Dumps the databases, then backs up the site and its settings with restic to every configured repository |
+| `reset.sh <site>` (installed as `gregobase-reset`) | root | Test instance only: back to the public dump of gregobase.net, accounts kept (`--enable`: every night) |
 | `restore.sh <site> <repo.env>` | root | Restores a backup into an installation made with `install.sh --data none` |
 | `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
 | `render-worker.php` | site user | Renders the queued scores in the background (`gregobase-render@<site>.service`) |
+| `pdf-worker.php` | site user | Splits the PDFs uploaded into page images of the sources (`gregobase-pdf@<site>.service`, low priority) |
 | `add-maintainer.sh <login> --github <name>` | root | Gives a co-administrator SSH, `gregobase-maint` through sudo and MariaDB, without root (`--remove` takes it back) |
 | `maint.sh` (installed as `gregobase-maint`) | maintainers | Update, rollback, read-only mode, backup, restore, reload, logs |
 
@@ -57,13 +59,34 @@ With `--test`:
   To try a pull request, change `BRANCH=` in `/etc/gregobase/sites/gregobase-test.conf`
   (or run `sudo gregobase-update gregobase-test` to update at once).
 
+### Nightly reset of the data
+
+Updates only change the code: the scores, accounts and tokens of a test instance stay as the testers left them.
+To bring it back every night to the public dump of gregobase.net, add `--reset-daily` to `install.sh`, or on an
+existing test instance:
+
+    sudo gregobase-reset gregobase-testapi --enable     # every night at 04:00, after the export of gregobase.net
+    sudo gregobase-reset gregobase-testapi --disable
+    sudo gregobase-reset gregobase-testapi              # once, now (maintainers: gregobase-maint reset <site> --yes)
+
+The scores, sources and tags are replaced by the dump; the history, "Please fix" requests, proofreading,
+API proposals and batches are emptied. The accounts (passwords, roles, write API access), their API tokens and
+their sessions are kept, and so are `include/config.php`, the branch and the page images of the sources (`sources/`).
+The imports of PDFs are emptied; the rendering and PDF workers are stopped while the tables are replaced. Only the images of the chants that are
+the same, with the same id, in the dump are kept: all the others (changed, created or deleted on the test instance,
+e.g. by a batch upload, whose ids the dump may give to other chants) are deleted and rendered again when shown. The dump is imported and migrated in a separate
+database (`<db>_reset`) that replaces the site's tables only at the end: if the download or a migration fails,
+the site is left as it was. Production (no `TEST=1` in its settings) is refused. Reset and update take the same lock
+(`/run/lock/gregobase-<site>.lock`), so they never run at the same time.
+
 Scores are rendered when they are first displayed.
 
 ## E-mails
 
 Registration, password reset and change of e-mail address send e-mails with PHP's `mail()`, that is the server's
 `sendmail` command, from the address `GB_MAIL_FROM` of `include/config.php`. Without them nobody can register or
-reset a password (logging in still works). The simplest setup is `msmtp-mta`, which relays to an SMTP service
+reset a password (logging in still works): the pages then say that e-mails can't be sent, and `gregobase-update`
+warns about a missing `GB_MAIL_FROM` or `.msmtprc`. The simplest setup is `msmtp-mta`, which relays to an SMTP service
 (a transactional e-mail service, or a mailbox dedicated to the site, never a personal one):
 
     sudo apt install msmtp-mta
@@ -216,6 +239,26 @@ it runs the new code. While the site is read-only (`READONLY`), the worker waits
 
 If the worker is stopped, nothing is lost: after 90 seconds without it, `chant_img.php` renders the scores itself
 again, as before the queue; the queued ones are rendered when the worker is back.
+
+## PDF worker
+
+`install.sh` installs `gregobase-pdf@<site>.service`, which runs `deploy/pdf-worker.php` as the site's user: it
+splits the PDFs uploaded at `/source/<id>/import` into the page images of the sources (see "Sources" in the
+README). It is apart from the rendering worker and has a lower priority (`Nice=15`, `IOSchedulingClass=idle`):
+a PDF of a thousand pages never delays the scores. On an existing installation, `update.sh` sets it up (with
+`install.sh --pdf-only`) and restarts it after each update. The uploads go to the site's `tmp/` (`GB_TEX_TMPDIR`),
+shared by PHP-FPM and the worker. While the site is read-only, the worker waits.
+
+    sudo systemctl status gregobase-pdf@gregobase
+    sudo journalctl -u gregobase-pdf@gregobase -n 50
+
+If it is stopped, the imports wait in the queue (the import page says so) and are split when it is back; an
+interrupted import starts again from the beginning, the source being changed only once every page is rendered.
+
+The former page images of a source (replaced, or renumbered by an insertion, or of a deleted source) are kept in
+`sources/deleted/<id>-<time>/`, from where an administrator can bring them back; this directory isn't emptied
+automatically. `sources/` isn't in the dump, and `gregobase-reset` doesn't touch it: on a test instance, the
+images made by imports stay after a reset, while the labels go back to those of the dump.
 
 ### Checking the scores with gregorio
 

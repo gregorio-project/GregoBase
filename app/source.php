@@ -2,6 +2,7 @@
 include('include/db.php');
 include('include/sources.php');
 require_once('include/readonly.php');
+require_once('include/sources_edit.php');
 
 if(array_key_exists("id", $_GET)) {
 	$s = ($_GET['id'] === 'none') ? 'none' : intval($_GET['id']);
@@ -30,6 +31,9 @@ if(array_key_exists($s, $sources)) {
 include('include/header.php');
 require_once('include/downloads.php');
 echo "<h2>".h($title)."</h2>\n";
+if($s !== 'none' && array_key_exists($s, $sources) && gb_can_edit_sources($current_user)) {
+	echo '<p><a href="'.u('source/'.$s.'/edit').'">Edit this source</a> · <a href="'.u('source/'.$s.'/import').'">Import a PDF of its pages</a></p>'."\n";
+}
 $zip = gb_download_link('gabc/source-'.$s.'.zip', 'Download all the GABC files of this source');
 if($zip) echo '<p>'.$zip."</p>\n";
 if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
@@ -72,9 +76,10 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 			echo "</td>\n";
 			if(is_dir('./sources/'.$s)) {
 				echo '<td>';
-				if(is_array($urls)) echo '<a target="_new" href="'.$urls[0].$urls[1][$i].$urls[2].'">';
+				$url = gb_source_page_url($urls, $i);
+				if($url) echo '<a target="_new" href="'.h($url).'">';
 				echo '<img src="'.u('sources/'.$s.'/'.$i.'.png').'" alt="" />';
-				if(is_array($urls)) echo '</a>';
+				if($url) echo '</a>';
 				echo '</td>';
 			}
 		}

@@ -138,6 +138,11 @@ Restoring is refused on the test instance (real data never goes there).
 
 Only branches of the main repository are possible (not those of a fork). Production always stays on `master`.
 
+To bring the data of a test instance back to the public dump of gregobase.net (accounts kept, everything else
+replaced; see `deploy/README.md`):
+
+    gregobase-maint reset gregobase-test --yes
+
 ### Diagnosis
 
     gregobase-maint logs gregobase 100       # errors of Apache, PHP-FPM, updates and backups

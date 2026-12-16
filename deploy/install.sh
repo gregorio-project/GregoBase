@@ -26,7 +26,9 @@ BACKUP=0
 BACKUP_ONLY=0
 EXPORT_ONLY=0
 RENDER_ONLY=0
+PDF_ONLY=0
 WEB_ONLY=0
+RESET_DAILY=0
 DB=
 DB_WP=
 SKIP_TEX=0
@@ -51,11 +53,14 @@ Options:
                          none: no data, to restore a backup afterwards with deploy/restore.sh
   --dump-url URL         public dump to import (default: $DUMP_URL)
   --test                 test instance: banner, noindex, test accounts, automatic update from the branch
+  --reset-daily          test instance: back to the public dump every night (deploy/reset.sh, keeps the accounts)
   --backup               nightly restic backup (deploy/backup.sh); repositories in /etc/gregobase-backup/repos
   --backup-only          only set up the nightly backup of an existing installation
   --export-only          only set up the nightly export of the open data (deploy/export.php) of an
                          existing installation (deploy/update.sh does it after an update)
   --render-only          only set up the rendering worker (deploy/render-worker.php, queue of the scores)
+                         of an existing installation (deploy/update.sh does it after an update)
+  --pdf-only             only set up the PDF worker (deploy/pdf-worker.php, page images of the sources)
                          of an existing installation (deploy/update.sh does it after an update)
   --web-only             only write the Apache sites (and get the certificate with --tls) of an existing
                          installation: to change its domain or its redirections
@@ -81,11 +86,13 @@ while [ $# -gt 0 ]; do
 		--data) DATA=$2; shift ;;
 		--dump-url) DUMP_URL=$2; shift ;;
 		--test) TEST=1 ;;
+		--reset-daily) RESET_DAILY=1 ;;
 		--tls) TLS=1 ;;
 		--backup) BACKUP=1 ;;
 		--backup-only) BACKUP=1; BACKUP_ONLY=1 ;;
 		--export-only) EXPORT_ONLY=1 ;;
 		--render-only) RENDER_ONLY=1 ;;
+		--pdf-only) PDF_ONLY=1 ;;
 		--web-only) WEB_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
@@ -313,6 +320,38 @@ WantedBy=multi-user.target
 UNIT
 	service_ctl daemon-reload
 	service_ctl enable --now "gregobase-render@$SITE.service"
+}
+
+# The PDFs uploaded for the page images of the sources are split by a worker apart from the rendering
+# of the scores, with a lower priority (CPU and I/O): a long PDF never delays the scores
+setup_pdf() {
+	if ! command -v mutool > /dev/null; then
+		echo "NOTE: mutool (mupdf-tools) isn't installed: no PDF worker (no import of the page images of the sources)"
+		return 0
+	fi
+	log "PDF worker of $SITE"
+	cat > "/etc/systemd/system/gregobase-pdf@.service" <<UNIT
+[Unit]
+Description=Split the PDFs uploaded into page images of the sources of GregoBase %i
+After=mariadb.service
+
+[Service]
+User=%i
+Group=%i
+WorkingDirectory=$WWW_ROOT/%i/public
+Environment=HOME=$WWW_ROOT/%i TMPDIR=$WWW_ROOT/%i/tmp PATH=/usr/local/bin:/usr/bin:/bin
+Nice=15
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+ExecStart=/usr/bin/php $WWW_ROOT/%i/public/deploy/pdf-worker.php --quiet
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-pdf@$SITE.service"
 }
 
 # ---------------------------------------------------------------- Apache sites and certificate
@@ -558,6 +597,12 @@ if [ $RENDER_ONLY = 1 ]; then
 	exit 0
 fi
 
+if [ $PDF_ONLY = 1 ]; then
+	[ -f "$PUBLIC/deploy/pdf-worker.php" ] || { echo "$PUBLIC/deploy/pdf-worker.php is missing: update the code first" >&2; exit 1; }
+	setup_pdf
+	exit 0
+fi
+
 if [ $EXPORT_ONLY = 1 ]; then
 	[ -f "$PUBLIC/deploy/export.php" ] || { echo "$PUBLIC/deploy/export.php is missing: update the code first" >&2; exit 1; }
 	setup_export
@@ -790,6 +835,7 @@ fi
 if [ $TEST = 1 ]; then
 	log "Automatic update of $SITE from $BRANCH"
 	install -m 755 "$RUN/deploy/update.sh" /usr/local/sbin/gregobase-update
+	install -m 755 "$RUN/deploy/reset.sh" /usr/local/sbin/gregobase-reset
 	cat > "/etc/systemd/system/gregobase-update@.service" <<UNIT
 [Unit]
 Description=Update GregoBase %i from its git branch
@@ -815,9 +861,18 @@ fi
 
 write_state
 
+if [ $RESET_DAILY = 1 ]; then
+	if [ $TEST = 1 ]; then
+		log "Nightly reset of $SITE to the public dump"
+		/usr/local/sbin/gregobase-reset "$SITE" --enable
+	else
+		echo "NOTE: --reset-daily is only for a test instance (--test): ignored"
+	fi
+fi
 [ $BACKUP = 1 ] && setup_backup
 setup_export
 [ $SKIP_TEX = 0 ] && setup_render
+[ $SKIP_TEX = 0 ] && setup_pdf
 
 log "Done"
 echo "Site:       http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/"
@@ -826,6 +881,8 @@ echo "Files:      $HOME_DIR (user $SITE)"
 echo "Database:   $DB"
 [ -f "$ACCOUNTS" ] && echo "Accounts:   sudo cat $ACCOUNTS"
 [ $TEST = 1 ] && echo "Updates:    every 10 min from $BRANCH (systemctl list-timers 'gregobase-update@*')"
+[ $TEST = 1 ] && [ $RESET_DAILY = 1 ] && echo "Reset:      every night at 04:00 to the public dump (sudo gregobase-reset $SITE --disable to stop)"
 echo "Open data:  http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/downloads, written every night (systemctl list-timers 'gregobase-export@*')"
 echo "Rendering:  systemctl status gregobase-render@$SITE (queue of the scores to render)"
+echo "PDFs:       systemctl status gregobase-pdf@$SITE (page images of the sources)"
 exit 0

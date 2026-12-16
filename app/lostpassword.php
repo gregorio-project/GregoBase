@@ -40,6 +40,9 @@ if($key !== '') {
 		$errors[] = 'The form has expired. Please try again.';
 	} elseif($e = antibot_check('lostpassword', $_POST)) {
 		$errors[] = $e;
+	} elseif(!gb_mail_configured()) {
+		// shown below. Checked before looking up the account; a failure of sendmail itself is only
+		// logged (include/auth.php): telling it would reveal that the account exists.
 	} elseif($login === '') {
 		$errors[] = 'Please give your username or e-mail address.';
 	} elseif(gb_throttled('reset-ip', gb_client_ip(), 10, 3600)) {
@@ -61,6 +64,8 @@ if($key !== '') {
 	}
 }
 
+if($key === '' && !gb_mail_configured()) $errors[] = GB_MAIL_UNAVAILABLE;
+
 $title = 'Lost password';
 include('include/header.php');
 echo '<div class="page account-form">'."\n<h2>$title</h2>\n";
@@ -76,7 +81,7 @@ if($message) {
 <p><input type="submit" value="Change the password" /></p>
 </form>
 ';
-} else {
+} elseif(gb_mail_configured()) {
 	echo '<p>Give your username or e-mail address: you will receive a link to choose a new password.</p>
 <form action="'.u('lost-password').'" method="post">'.csrf_field('lostpassword').'
 <p><label for="user_login">Username or e-mail address</label><br /><input type="text" name="user_login" id="user_login" autocomplete="username" required="required" autofocus="autofocus" /></p>

@@ -29,6 +29,151 @@
 		}
 	});
 
+	// A submit button with data-confirm="question" asks before sending its form
+	document.addEventListener('click', function (e) {
+		var b = e.target.closest('[data-confirm]');
+		if (b && !window.confirm(b.getAttribute('data-confirm'))) e.preventDefault();
+	});
+
+	// Import of a PDF into the page images of a source: the file is sent in chunks small enough for the
+	// limits of PHP to /source/<id>/import (action start, chunk..., finish), then split by the PDF worker.
+	// fields: the element holding the fields of the import (.pdf-fields); say(text): progress
+	var uploadPdf = function (fields, url, nonce, say) {
+		var file = fields.querySelector('input[type=file]').files[0];
+		var post = function (data) {
+			data.append('gb_nonce', nonce);
+			return fetch(url, { method: 'POST', body: data, credentials: 'same-origin' })
+				.then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; }); });
+		};
+		var start = new FormData();
+		fields.querySelectorAll('input[name]').forEach(function (i) {
+			if (i.type === 'file' || ((i.type === 'radio' || i.type === 'checkbox') && !i.checked)) return;
+			start.append(i.name, i.value);
+		});
+		start.set('action', 'start');
+		start.set('size', file.size);
+		say('Starting the upload of the PDF…');
+		return post(start).then(function (j) {
+			var offset = 0;
+			var next = function () {
+				if (offset >= file.size) {
+					var fin = new FormData();
+					fin.append('action', 'finish');
+					fin.append('import', j.id);
+					return post(fin);
+				}
+				var chunk = new FormData();
+				chunk.append('action', 'chunk');
+				chunk.append('import', j.id);
+				chunk.append('offset', offset);
+				chunk.append('chunk', file.slice(offset, offset + j.chunk), 'chunk');
+				return post(chunk).then(function (r) {
+					offset = r.received;
+					say('PDF uploaded: ' + Math.floor(100 * offset / file.size) + ' %');
+					return next();
+				});
+			};
+			return next();
+		});
+	};
+	var pdfChosen = function (fields, say) {
+		var input = fields && fields.querySelector('input[type=file]');
+		var file = input && input.files[0];
+		if (!file) return false;
+		if (file.size > Number(fields.getAttribute('data-max-bytes'))) { say('This PDF is too large.'); return null; }
+		return true;
+	};
+
+	document.addEventListener('submit', function (e) {
+		var form = e.target;
+		var fields = form.querySelector('.pdf-fields');
+		if (!fields) return;
+		var progress = form.querySelector('.import-progress');
+		var button = form.querySelector('input[type=submit]');
+		var say = function (t) { if (progress) progress.textContent = t; };
+		var chosen = pdfChosen(fields, say);
+		if (form.classList.contains('pdf-import')) {
+			// Page of the import: only the PDF
+			e.preventDefault();
+			if (chosen === false) { say('Choose a PDF file.'); return; }
+			if (!chosen) return;
+			button.disabled = true;
+			uploadPdf(fields, form.action, form.querySelector('input[name=gb_nonce]').value, say).then(function () {
+				say('Uploaded: the PDF is being split.');
+				window.location.reload();
+			}).catch(function (err) {
+				say('Error: ' + err.message);
+				button.disabled = false;
+			});
+			return;
+		}
+		// Form of the source: without a PDF, sent as usual; with one, the source is saved first (JSON),
+		// then the PDF is uploaded to its import, whose page follows the splitting
+		if (chosen === false) return;
+		e.preventDefault();
+		if (!chosen) return;
+		var data = new FormData(form);
+		data.delete('pdf');
+		data.set('ajax', '1');
+		button.disabled = true;
+		say('Saving the source…');
+		var box = form.parentNode.querySelector('.form-errors.ajax');
+		if (box) box.remove();
+		fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(function (j) {
+				if (!j.id) {
+					var div = document.createElement('div');
+					div.className = 'form-errors ajax';
+					div.innerHTML = (j.errors || ['The source couldn\'t be saved.']).map(function (m) { return '<p>' + m + '</p>'; }).join('');
+					form.parentNode.insertBefore(div, form);
+					div.scrollIntoView();
+					say('');
+					button.disabled = false;
+					return;
+				}
+				return uploadPdf(fields, j.import, j.nonce, say).then(function () {
+					window.location.href = j.import;
+				}).catch(function (err) {
+					// The source is saved (sending the form again would make a second one): say so
+					var div = document.createElement('div');
+					div.className = 'form-errors ajax';
+					var p = document.createElement('p');
+					p.textContent = 'The source is saved, but the PDF wasn\'t sent: ' + err.message + ' ';
+					var a = document.createElement('a');
+					a.href = j.import;
+					a.textContent = 'Send it again from the page of the import.';
+					p.appendChild(a);
+					div.appendChild(p);
+					form.parentNode.insertBefore(div, form);
+					div.scrollIntoView();
+					say('');
+				});
+			}).catch(function (err) {
+				say('Error: ' + err.message);
+				button.disabled = false;
+			});
+	});
+
+	// State of an import being split: followed until it ends, then the page is reloaded
+	document.addEventListener('DOMContentLoaded', function () {
+		var box = document.getElementById('import-status');
+		if (!box || box.getAttribute('data-running') !== '1') return;
+		var timer = setInterval(function () {
+			fetch(box.getAttribute('data-status-url'), { credentials: 'same-origin' })
+				.then(function (r) { return r.json(); })
+				.then(function (s) {
+					if (!s) return;
+					var pages = box.querySelector('.import-pages');
+					if (pages && s.pdf_pages) pages.textContent = ' — ' + s.pages_done + ' / ' + s.pdf_pages + ' pages';
+					if (s.status !== 'queued' && s.status !== 'running') {
+						clearInterval(timer);
+						window.location.reload();
+					}
+				}).catch(function () {});
+		}, 3000);
+	});
+
 	// Repeated rows of the edit form: <a class="add" data-clone=".clone1"> adds an empty copy
 	// of the first row after the last one; <a class="remove"> removes its row
 	// Images are next to this script, at the root of the site
