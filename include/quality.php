@@ -29,9 +29,16 @@ require_once(__DIR__.'/language.php');
  *   'details' function giving the HTML of the list of the failing scores, in place of the plain list with their
  *             detail (/data-quality/<name>);
  *   'page'    another page with more details, if any;
- *   'version' of the rule: to increase when it changes, so that the results of the former rule show as outdated.
+ *   'version' of the rule: to increase when it changes, so that the results of the former rule show as outdated;
+ *   'disabled' true to set the rule aside without removing it: it is then left out everywhere, as if it were
+ *             removed (a refresh of all the checks deletes its results).
  */
 function gb_quality_checks() {
+	return array_filter(gb_quality_all_checks(), function($check) { return empty($check['disabled']); });
+}
+
+// All the checks, the disabled ones included
+function gb_quality_all_checks() {
 	return array(
 		'reported' => array(
 			'title' => 'Problems reported',
@@ -77,6 +84,8 @@ function gb_quality_checks() {
 			'description' => 'When the last section between two double bars (::) has EUOUAE for its text (any case, with or without dots or commas), it is between <eu> and </eu>.',
 			'chant' => 'gb_quality_euouae',
 			'version' => 1,
+			// Most of the scores fail it: set aside for now
+			'disabled' => true,
 		),
 	);
 }
@@ -459,9 +468,10 @@ function gb_quality_last_run() {
 // Asks for a refresh of check $name, or of all of them (null). Returns its id, or null if one is already waiting
 // or under way (one at a time).
 function gb_quality_request($name, $user_id) {
-	if(gb_quality_current_run()) return null;
 	if($name !== null && !gb_quality_refreshable(gb_quality_checks()[$name] ?? array())) return null;
-	db_exec('INSERT INTO '.db('quality_runs').' (check_name, requested, requested_by) VALUES (?, ?, ?)', [$name, time(), $user_id ? intval($user_id) : null]);
+	// In one statement, so that two requests at the same time don't both pass the check
+	if(!db_exec('INSERT INTO '.db('quality_runs').' (check_name, requested, requested_by) SELECT ?, ?, ? FROM DUAL
+		WHERE NOT EXISTS (SELECT 1 FROM '.db('quality_runs').' WHERE status != \'done\')', [$name, time(), $user_id ? intval($user_id) : null])) return null;
 	return db_insert_id();
 }
 
