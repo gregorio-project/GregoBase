@@ -662,6 +662,25 @@ ul.inline {
 .source-list .year {
 	color: #555;
 }
+/* Usages: Mass, Office and Other uses side by side, one under the other on a narrow screen */
+.usage-groups {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0 2em;
+}
+.usage-groups h4 {
+	margin: .3em 0;
+}
+#content .usage-groups ul {
+	list-style: none;
+	padding-left: 0;
+	margin: 0;
+}
+@media (max-width: 599.98px) {
+	.usage-groups {
+		grid-template-columns: 1fr;
+	}
+}
 .hub-row {
 	display: flex;
 	flex-wrap: wrap;

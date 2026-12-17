@@ -14,11 +14,18 @@
 
 <section>
 <h3>By usage</h3>
-<ul class="inline">
-<?php foreach($usages as $u => $label): ?>
+<div class="usage-groups">
+<?php foreach($usages as $group => $list): ?>
+<div>
+<h4><?= h($group) ?></h4>
+<ul>
+<?php foreach($list as $u => $label): ?>
 <li class="usage <?= h($u) ?>"><a href="<?= h(u('usage/'.rawurlencode($u))) ?>"><?= h($label) ?></a></li>
 <?php endforeach; ?>
 </ul>
+</div>
+<?php endforeach; ?>
+</div>
 </section>
 
 <div class="hub-row">

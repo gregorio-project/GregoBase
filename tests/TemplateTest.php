@@ -5,7 +5,7 @@ class TemplateTest extends TestCase {
 	public function testTemplatesEscapeValues() {
 		$html = template_html('scores', array(
 			'letters' => array('A', '<'),
-			'usages' => array('an' => 'Antiphona & co'),
+			'usages' => array('Office' => array('an' => 'Antiphona & co')),
 			'languages' => array('fr' => 3),
 			'nabc' => 2,
 			'tags' => array(array('id' => '5', 'tag' => '<script>x</script>', 'n' => '7')),

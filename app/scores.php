@@ -12,9 +12,15 @@ $title = 'Home';
 
 $letters = db_column('SELECT DISTINCT UPPER(SUBSTRING(incipit,1,1)) AS letters FROM '.db('chants')." WHERE UPPER(incipit) REGEXP '^[A-ZÆŒ]' ORDER BY letters ASC");
 
+// Usages with chants, by group (Mass, Office, Other uses); an unknown code goes with the other uses
+$used = db_column('SELECT DISTINCT `office-part` FROM '.db('chants').' WHERE `office-part` != "" ORDER BY `office-part`');
 $usages = array();
-foreach(db_column('SELECT DISTINCT `office-part` FROM '.db('chants').' WHERE `office-part` != "" ORDER BY `office-part`') as $u) {
-	$usages[$u] = $txt['usage'][$u] ?? $u;
+foreach($txt['usage_groups'] as $group => $codes) {
+	$usages[$group] = array();
+	foreach(array_intersect($codes, $used) as $u) $usages[$group][$u] = $txt['usage'][$u];
+}
+foreach(array_diff($used, array_merge(...array_values($txt['usage_groups']))) as $u) {
+	$usages['Other uses'][$u] = $txt['usage'][$u] ?? $u;
 }
 
 // Languages other than Latin, with their number of chants (a bilingual chant counts in both)
