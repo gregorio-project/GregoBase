@@ -59,7 +59,8 @@ waiting for the background worker.
 $score_html = function($s, $waive) use ($can_waive, $check) {
 	return '<h4 id="chant-'.intval($s['id']).'"><a href="'.u('chant/'.intval($s['id'])).'">'.($s['incipit'] > '' ? format_incipit($s['incipit']) : '░░'.intval($s['id']).'░░').'</a>'
 		.' <span class="version">'.intval($s['id']).($s['usage'] ? ' · '.h($s['usage']) : '').'</span></h4>'."\n"
-		.'<p class="quality-detail">'.h($s['detail']).($can_waive ? ' · '.gb_quality_waive_link($check['name'], $s['id'], $waive) : '')."</p>\n";
+		// A div, not a p: a form can't be inside a paragraph
+		.'<div class="quality-detail">'.h($s['detail']).($can_waive ? ' · '.gb_quality_waive_link($check['name'], $s['id'], $waive) : '')."</div>\n";
 };
 ?>
 <?php foreach($scores as $s): ?>
