@@ -36,6 +36,7 @@ const GB_ROUTES = array(
 	'language/([a-z]{2,3})' => array('language', 'code'),
 	'updates' => array('updates'),
 	'feed' => array('feed'),
+	'robots\.txt' => array('robots'),
 	'booklets' => array('booklets'),
 	'feature/(mgabc|nabc|euouae)' => array('feature', 'f'),
 	'missing' => array('missing'),
@@ -121,4 +122,23 @@ function gb_legacy_url($script, $get) {
 			return u($script, $get);
 	}
 	return null;
+}
+
+// Test instance (robots.txt): GB_TEST_INSTANCE in include/config.php, or else TEST=1 in the settings
+// of the site (deploy/install.sh), the site being the name of the directory above public/
+function gb_is_test_instance() {
+	if(is_file(dirname(__DIR__).'/include/config.php')) include_once(dirname(__DIR__).'/include/config.php');
+	if(defined('GB_TEST_INSTANCE')) return (bool)GB_TEST_INSTANCE;
+	$site = basename(dirname(dirname(__DIR__)));
+	foreach(array('/etc/gregobase/sites/'.$site.'.conf', dirname(dirname(__DIR__)).'/.gregobase-install') as $f) {
+		$conf = @file_get_contents($f);
+		if($conf !== false) return (bool)preg_match('/^TEST=1$/m', $conf);
+	}
+	return false;
+}
+
+// Text of robots.txt
+function gb_robots_txt($test) {
+	return $test ? "# Test instance of GregoBase: the real site is https://gregobase.net\nUser-agent: *\nDisallow: /\n"
+		: "User-agent: *\nDisallow:\n";
 }

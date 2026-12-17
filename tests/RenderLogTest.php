@@ -54,5 +54,8 @@ class RenderLogTest extends TestCase {
 
 	public function testRenderStatusRoute() {
 		$this->assertSame(array('chant_render_status', array('id' => '5')), gb_route('chant/5/render-status'));
+		$this->assertSame(array('robots', array()), gb_route('robots.txt'));
+		$this->assertStringContainsString("Disallow: /\n", gb_robots_txt(true));
+		$this->assertStringNotContainsString("Disallow: /", gb_robots_txt(false));
 	}
 }
