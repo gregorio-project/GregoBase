@@ -27,6 +27,13 @@ $txt['usage']['or'] = 'Toni Communes';
 $txt['usage']['pr'] = 'Praefationes';
 $txt['usage']['va'] = 'Varia';
 
+// Usages on the home page, in three columns; Lectio and Toni Communes are in two of them
+$txt['usage_groups'] = array(
+	'Mass' => array('ky','in','gr','al','tr','se','lc','of','pr','co','or'),
+	'Office' => array('hy','an','ps','vs','lc','re','rb','or'),
+	'Other uses' => array('ca','im','pa','rh','su','tp','va'),
+);
+
 $txt['usage_s'] = array();
 $txt['usage_s']['al'] = '';
 $txt['usage_s']['an'] = 'Ant';
