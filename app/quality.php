@@ -7,7 +7,8 @@
  *   /data-quality/<check>   the scores that fail it
  *
  * Editors (right "quality", see /roles) can ask for a refresh of all the checks, or of one, on the whole base:
- * the background worker runs it.
+ * the background worker runs it. They can also acknowledge that a score doesn't follow a rule (POST action=waive,
+ * chant=<id>; unwaive cancels it): the score is no longer listed nor counted until it is changed.
  */
 include('include/db.php');
 include('include/txt.php');
@@ -24,10 +25,17 @@ if($name !== '' && !isset($checks[$name])) {
 $here = $name !== '' ? 'data-quality/'.$name : 'data-quality';
 $can_refresh = $logged_in && !GB_READONLY && gb_can($current_user, 'quality') && ($name === '' || gb_quality_refreshable($checks[$name]));
 
+$can_waive = $logged_in && !GB_READONLY && gb_can($current_user, 'quality') && isset($checks[$name]['chant']);
+
 $errors = array();
-if($can_refresh && $_SERVER['REQUEST_METHOD'] === 'POST') {
+$action = (string)($_POST['action'] ?? 'refresh');
+if($_SERVER['REQUEST_METHOD'] === 'POST' && ($action == 'refresh' ? $can_refresh : $can_waive)) {
+	$chant = intval($_POST['chant'] ?? 0);
 	if(!csrf_check($_POST, 'quality')) {
 		$errors[] = 'The form has expired. Please try again.';
+	} elseif($action == 'waive' || $action == 'unwaive') {
+		if(!gb_quality_waive($name, $chant, $action == 'waive')) $errors[] = 'Score '.$chant.' follows this rule now.';
+		else gb_redirect(u($here).($action == 'waive' ? '' : '#chant-'.$chant));
 	} elseif(gb_quality_request($name !== '' ? $name : null, $current_user->ID) === null) {
 		$errors[] = 'A refresh is already waiting or under way: try again when it is over.';
 	} else {
@@ -58,23 +66,26 @@ if($name === '') {
 	$counts = gb_quality_counts();
 	$rows = array();
 	foreach($checks as $n => $check) {
-		$rows[] = array('name' => $n, 'title' => $check['title'], 'description' => $check['description'], 'count' => $counts[$n],
+		$rows[] = array('name' => $n, 'title' => $check['title'], 'description' => $check['description'], 'count' => $counts[$n][0], 'waived' => $counts[$n][1],
 			'page' => $check['page'] ?? null) + $state($n);
 	}
 	template('quality', array('checks' => $rows, 'check' => null, 'run' => $run, 'can_refresh' => $can_refresh, 'errors' => $errors,
 		'total' => (int)db_value('SELECT COUNT(*) FROM '.db('chants').' WHERE COALESCE(duplicateof, 0) = 0')));
 } else {
-	$failing = gb_quality_failing($name);
-	$scores = array();
-	if($failing) {
+	// The scores failing the check, and those acknowledged: id, incipit, usage, detail
+	$list = function($failing) use ($txt) {
+		if(!$failing) return array();
+		$scores = array();
 		$ids = array_map('intval', array_keys($failing));
 		foreach(db_all('SELECT id, incipit, `office-part` FROM '.db('chants').' WHERE id IN ('.db_placeholders($ids).') ORDER BY incipit, id', $ids) as $r) {
 			$scores[] = array('id' => $r['id'], 'incipit' => $r['incipit'], 'usage' => $txt['usage'][$r['office-part']] ?? '', 'detail' => $failing[$r['id']]);
 		}
-	}
+		return $scores;
+	};
 	$check = $checks[$name];
 	template('quality', array('check' => array('name' => $name, 'title' => $check['title'], 'description' => $check['description'],
-		'page' => $check['page'] ?? null) + $state($name), 'scores' => $scores,
-		'details_html' => isset($check['details']) ? call_user_func($check['details']) : null, 'run' => $run, 'can_refresh' => $can_refresh, 'errors' => $errors));
+		'page' => $check['page'] ?? null) + $state($name), 'scores' => $list(gb_quality_failing($name)), 'waived' => $list(gb_quality_failing($name, true)),
+		'details_html' => isset($check['details']) ? call_user_func($check['details']) : null, 'run' => $run, 'can_refresh' => $can_refresh,
+		'can_waive' => $can_waive, 'errors' => $errors));
 }
 include('include/footer.php');

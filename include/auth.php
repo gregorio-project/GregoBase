@@ -142,7 +142,7 @@ const GB_ROLES = array(
 const GB_RIGHTS = array(
 	'editorial' => 'editor',        // mark a score as a duplicate of another, or as under copyright
 	'sources' => 'editor',          // add, edit and delete the sources (/source/new, /source/<id>/edit)
-	'quality' => 'editor',          // refresh the data quality checks on the whole base (/data-quality)
+	'quality' => 'editor',          // refresh the data quality checks on the whole base, acknowledge a failure (/data-quality)
 	'accounts' => 'admin',          // give a role, suspend an account (/admin/accounts)
 );
 

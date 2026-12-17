@@ -217,6 +217,10 @@ adding, changing or removing one needs no migration. A rule has a check, either:
   in full on `/pleasefix`) and the gregorio errors (`gregobase_renderings`, written by every rendering; their page,
   formerly `/gregorio-errors`, is `/data-quality/gregorio`, with the messages of gregorio).
 
+Editors can acknowledge that a score doesn't follow a rule checked by a function (a button by the score): it is then
+no longer listed nor counted, but shown apart, until the score is changed, which cancels all its acknowledgements
+(`gregobase_quality.waived`). The rules whose state is kept elsewhere can't be acknowledged.
+
 Editors can refresh one check, or all of them, on the whole base (a button of the page). The data quality worker
 (`deploy/quality-worker.php`, service `gregobase-quality@<site>`, with the lowest priority) does it in the background,
 100 scores at a time; it can be stopped and started again, it goes on where it was. For the gregorio check, it runs
@@ -227,7 +231,7 @@ until the next refresh. Each new check is a function and an entry of `gb_quality
 `tests/QualityTest.php`.
 
 The tables are made by `deploy/schema/011-quality.sql`: `gregobase_quality` (the checks each score fails, one row
-per check and score, with what was found), `gregobase_quality_checks` (last refresh of each check on the whole
+per check and score, with what was found and whether it was acknowledged), `gregobase_quality_checks` (last refresh of each check on the whole
 base, and the version of its rule then) and `gregobase_quality_runs` (the refreshes asked, and their progress).
 They hold results only, computed again by a refresh: they aren't in the public dump nor the open data exports, and
 a reset of a test instance asks for a refresh of all the checks.

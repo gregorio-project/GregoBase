@@ -42,4 +42,4 @@ while(gb_quality_work(200)) {
 	if(++$n % 10 == 0 || $r['status'] == 'done') say($r['done'].' of '.$r['total'].' scores checked');
 	if($r['status'] == 'done') break;
 }
-foreach(gb_quality_counts() as $check => $count) say("$check: $count scores fail");
+foreach(gb_quality_counts() as $check => $count) say("$check: {$count[0]} scores fail".($count[1] ? " ({$count[1]} more acknowledged)" : ''));
