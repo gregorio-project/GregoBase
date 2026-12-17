@@ -229,7 +229,7 @@ gregorio on the scores not checked yet with the installed version, as `deploy/ch
 without the service (development): `php deploy/quality.php [--check NAME]`, or `php deploy/quality-worker.php --once`.
 When the rule of a check changes, increase its `version`: the page says that its results are from a former rule
 until the next refresh. Each new check is a function and an entry of `gb_quality_checks()`, with its unit tests in
-`tests/QualityTest.php`.
+`tests/QualityTest.php`. `'disabled' => true` sets a rule aside without removing its code: it is left out everywhere.
 
 The tables are made by `deploy/schema/011-quality.sql`: `gregobase_quality` (the checks each score fails, one row
 per check and score, with what was found and whether it was marked as acceptable), `gregobase_quality_checks` (last refresh of each check on the whole

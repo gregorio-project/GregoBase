@@ -7,8 +7,13 @@ final class QualityTest extends TestCase {
 		return $fields + array('id' => 1, 'incipit' => 'Kyrie', 'office-part' => 'ky', 'language' => 'la', 'gabc' => json_encode($gabc), 'gabc_verses' => '');
 	}
 
+	public function testDisabledChecksAreLeftOut(): void {
+		$this->assertArrayHasKey('euouae', gb_quality_all_checks());
+		$this->assertArrayNotHasKey('euouae', gb_quality_checks());
+	}
+
 	public function testEveryCheckIsComplete(): void {
-		foreach(gb_quality_checks() as $name => $check) {
+		foreach(gb_quality_all_checks() as $name => $check) {
 			$this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $name); // address /data-quality/<name>
 			$this->assertNotEmpty($check['title']);
 			$this->assertNotEmpty($check['description']);
