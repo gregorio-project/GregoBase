@@ -2,7 +2,7 @@
 /*
  * Download of a chant: download.php?id=N&format=gabc|pdf|svg|eps|png
  *   &elem=N     GABC element of a chant stored as a list (default: the only one)
- *   &1verse=1   first verse only (without gabc_verses / tex_verses)
+ *   &1verse=1   first verse only: without gabc_verses; the images have the tex_verses instead, if any (gb_render_verses)
  *   &view=1     show the GABC in the browser instead of downloading it (issue #3)
  *   &sep=-      words of the file name joined by - instead of _
  *   &options=j,lig  spelling of the GABC text: i|j, u|v, lig|nolig, noaccents|accents3 (include/gabc_spelling.php); nonabc: without the neumes; noheights: without the forced heights of the episemata; norhythm: without the rhythmic signs (Vatican edition)

@@ -284,6 +284,19 @@ function gb_main_font_tex($c) {
 		.'\\setmainfont{Libertinus Serif}[RawFeature={fallback=gbfallback}]';
 }
 
+/*
+ * The verses that follow the first one in a rendering: array(gabc_verses, tex_verses), each '' when left out.
+ * The TeX verses are the text of the verses noted in gabc_verses, when a chant has both: the full rendering has
+ * the noted verses, the "1st verse only" one the TeX verses. Without gabc_verses, the TeX verses are only in the
+ * full rendering.
+ */
+function gb_render_verses($c, $firstverse = false) {
+	$gabc_verses = (string)($c['gabc_verses'] ?? '');
+	$tex_verses = (string)($c['tex_verses'] ?? '');
+	if($gabc_verses > '') return $firstverse ? array('', $tex_verses) : array($gabc_verses, '');
+	return $firstverse ? array('', '') : array('', $tex_verses);
+}
+
 function mgabc2tex($c, $firstverse = False) {
 	#
 	#  Document header
@@ -342,28 +355,24 @@ function mgabc2tex($c, $firstverse = False) {
 	#
 	$g = json_decode($c['gabc'] ?? '');
 	if($c['initial'] != 1) $tex .= "\\gresetinitiallines{".$c['initial']."}\n";
+	list($gabc_verses, $tex_verses) = gb_render_verses($c, $firstverse);
 	if(is_array($g)) {
-		# Chant stored as a list: the verses follow the last GABC element (issue #20)
+		# Chant stored as a list: all its elements, the verses after the last GABC element (issue #20)
 		$last = -1;
 		foreach($g as $k => $l) if(is_array($l) && ($l[0] ?? '') == 'gabc') $last = $k;
 		foreach($g as $k => $l) {
 			if(!is_array($l) || !isset($l[1])) continue;
 			if($l[0] == 'gabc') {
-				$tex .= gregorio($l[1].(($k == $last && $c['gabc_verses'] && !$firstverse) ? "\n".$c['gabc_verses'] : ''));
+				$tex .= gregorio($l[1].(($k == $last && $gabc_verses) ? "\n".$gabc_verses : ''));
 			} elseif($l[0] == 'tex') {
 				$tex .= "\\vspace{10pt}\n".$l[1]."\\par\n";
 			}
 		}
-		if($c['tex_verses'] && !$firstverse) {
-			$tex .= "\\vspace{10pt}\n".$c['tex_verses']."\\par\n";
-		}
-	} elseif($c['gabc_verses'] && !$firstverse) {
-		$tex .= gregorio($g."\n".$c['gabc_verses']);
-	} elseif($c['tex_verses'] && !$firstverse) {
-		$tex .= gregorio($g);
-		$tex .= "\\vspace{10pt}\n".$c['tex_verses']."\\par\n";
 	} else {
-		$tex .= gregorio($g);
+		$tex .= gregorio($g.($gabc_verses ? "\n".$gabc_verses : ''));
+	}
+	if($tex_verses) {
+		$tex .= "\\vspace{10pt}\n".$tex_verses."\\par\n";
 	}
 	#
 	#  Document footer
