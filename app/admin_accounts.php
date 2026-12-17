@@ -1,7 +1,8 @@
 <?php
 /*
- * Accounts, for administrators (right "accounts", see /roles): find an account, give it a role,
- * suspend it or let it in again. Each change is recorded, with its reason when one is given (gregobase_account_log).
+ * Accounts, for administrators (right "accounts", see /roles): find an account, give it a role or
+ * access to the write API (include/api_write.php), suspend it or let it in again. Each change is recorded,
+ * with its reason when one is given (gregobase_account_log).
  *
  *   /admin/accounts                 all the accounts, 100 a page, and the last changes
  *   /admin/accounts?q=TEXT          accounts whose login, display name or e-mail address contains TEXT
@@ -12,6 +13,7 @@
  */
 include('include/db.php');
 require_once('include/readonly.php');
+require_once('include/api_write.php');
 
 if(!$logged_in) gb_redirect(u('login', array('redirect_to' => u('admin/accounts'))));
 if(!gb_can($current_user, 'accounts')) {
@@ -35,6 +37,7 @@ $user = isset($_GET['user']) ? gb_user_by('id', (int)$_GET['user']) : null;
 if($user && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	$role = (string)($_POST['role'] ?? $user['role']);
 	$active = !empty($_POST['active']) ? 1 : 0;
+	$api = !empty($_POST['api_access']) ? 1 : 0;
 	$reason = trim((string)($_POST['reason'] ?? ''));
 	if(!csrf_check($_POST, 'accounts-'.$user['id'])) {
 		$errors[] = 'The form has expired. Please try again.';
@@ -46,15 +49,18 @@ if($user && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 		$changes = array();
 		if($role !== $user['role']) $changes['role'] = array($user['role'], $role);
 		if($active !== (int)$user['active']) $changes['active'] = array((string)(int)$user['active'], (string)$active);
+		if($api !== (int)$user['api_access']) $changes['api_access'] = array((string)(int)$user['api_access'], (string)$api);
 		if(!$changes) {
 			$message = 'No changes made.';
 		} else {
 			foreach($changes as $f => list($old, $new)) {
-				db_exec('UPDATE '.db('users').' SET `'.$f.'` = ? WHERE id = ?', [$f === 'active' ? (int)$new : $new, (int)$user['id']]);
+				db_exec('UPDATE '.db('users').' SET `'.$f.'` = ? WHERE id = ?', [$f === 'role' ? $new : (int)$new, (int)$user['id']]);
 				db_exec('INSERT INTO '.db('account_log').' (time, admin_id, user_id, field, old_value, new_value, reason) VALUES (?, ?, ?, ?, ?, ?, ?)',
 					[time(), (int)$current_user->ID, (int)$user['id'], $f, $old, $new, mb_substr($reason, 0, 500)]);
 			}
 			$user = gb_user_by('id', (int)$user['id']);
+			// Tokens of an account that lost its access to the write API (they would be refused anyway)
+			if(!gb_api_can_have_tokens($user)) db_exec('UPDATE '.db('api_tokens').' SET revoked = ? WHERE user_id = ? AND revoked IS NULL', [time(), (int)$user['id']]);
 			$message = 'Saved.'.(isset($changes['active']) && !$active ? ' The account is logged out, and can no longer log in.' : '');
 		}
 	}
@@ -63,6 +69,7 @@ if($user && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // Text of a change of the log
 function accounts_change($l) {
 	if($l['field'] === 'active') return $l['new_value'] ? 'let in again' : 'suspended';
+	if($l['field'] === 'api_access') return $l['new_value'] ? 'API access given' : 'API access taken back';
 	return h(GB_ROLES[$l['old_value']] ?? $l['old_value']).' → '.h(GB_ROLES[$l['new_value']] ?? $l['new_value']);
 }
 function accounts_log($rows) {
@@ -82,7 +89,7 @@ echo '<div class="page accounts">'."\n<h2>$title</h2>\n";
 echo gb_form_errors($errors).gb_form_message($message);
 $q = trim((string)($_GET['q'] ?? ''));
 $role_filter = isset(GB_ROLES[$_GET['role'] ?? '']) ? $_GET['role'] : '';
-$status = in_array($_GET['status'] ?? '', array('active', 'suspended'), true) ? $_GET['status'] : '';
+$status = in_array($_GET['status'] ?? '', array('active', 'suspended', 'api'), true) ? $_GET['status'] : '';
 $sorts = array('login' => 'login', 'registered' => 'last registered', 'login-date' => 'last logged in');
 $sort = isset($sorts[$_GET['sort'] ?? '']) ? $_GET['sort'] : 'login';
 $select = function($name, $options, $value) {
@@ -93,7 +100,7 @@ $select = function($name, $options, $value) {
 echo '<form action="'.u('admin/accounts').'" method="get" class="account-filters"><p><label for="q">Find an account</label> <span class="version">(login, display name or e-mail address)</span><br />'
 	.'<input type="search" name="q" id="q" value="'.h($q).'" /> '
 	.($user ? '<input type="submit" value="Find" />' : $select('role', array('' => 'all roles') + GB_ROLES, $role_filter).' '
-		.$select('status', array('' => 'active or suspended', 'active' => 'active', 'suspended' => 'suspended'), $status).' '
+		.$select('status', array('' => 'active or suspended', 'active' => 'active', 'suspended' => 'suspended', 'api' => 'with write API access'), $status).' '
 		.'<label for="sort">sorted by</label> '.$select('sort', $sorts, $sort).' '
 		.'<input type="submit" value="Show" />').'</p></form>'."\n";
 
@@ -119,6 +126,7 @@ if($user) {
 			echo '<label><input type="radio" name="role" value="'.h($k).'"'.($k === $user['role'] ? ' checked="checked"' : '').' /> '.h($label).'</label> ';
 		}
 		echo '</p>
+<p><label><input type="checkbox" name="api_access" value="1"'.($user['api_access'] ? ' checked="checked"' : '').' /> Write API access (tokens), for a contributor who runs scripts; editors and administrators always have it</label></p>
 <p><label><input type="checkbox" name="active" value="1"'.($user['active'] ? ' checked="checked"' : '').' /> Active (untick to suspend the account: it is logged out and can no longer log in)</label></p>
 <p><label for="reason">Reason</label> <span class="version">(optional, kept with the change)</span><br /><input type="text" name="reason" id="reason" size="60" /></p>
 <p><input type="submit" value="Save" /></p>
@@ -135,14 +143,15 @@ if($user) {
 		array_push($args, $like, $like, $like);
 	}
 	if($role_filter !== '') { $where[] = 'role = ?'; $args[] = $role_filter; }
-	if($status !== '') $where[] = 'active = '.($status === 'active' ? 1 : 0);
+	if($status === 'api') $where[] = 'api_access = 1';
+	elseif($status !== '') $where[] = 'active = '.($status === 'active' ? 1 : 0);
 	$where = $where ? ' WHERE '.implode(' AND ', $where) : '';
 	$total = (int)db_value('SELECT COUNT(*) FROM '.db('users').$where, $args);
 	$per_page = 100;
 	$pages = max(1, (int)ceil($total / $per_page));
 	$page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
 	$order = array('login' => 'login', 'registered' => 'created DESC, id DESC', 'login-date' => 'last_login IS NULL, last_login DESC, login')[$sort];
-	$found = db_all('SELECT u.id, login, display_name, email, role, active, created, last_login, '
+	$found = db_all('SELECT u.id, login, display_name, email, role, active, api_access, created, last_login, '
 		.'(SELECT COUNT(*) FROM '.db('changesets').' c WHERE c.user_id = u.id) AS changes FROM '.db('users').' u'.$where
 		.' ORDER BY '.$order.' LIMIT '.$per_page.' OFFSET '.(($page - 1) * $per_page), $args);
 	$filters = array('q' => $q !== '' ? $q : null, 'role' => $role_filter ?: null, 'status' => $status ?: null, 'sort' => $sort !== 'login' ? $sort : null);
@@ -161,7 +170,7 @@ if($user) {
 		foreach($found as $f) {
 			echo '<tr'.($f['active'] ? '' : ' class="suspended"').'><td><a href="'.h(u('admin/accounts', array('user' => (int)$f['id']))).'">'.h($f['login']).'</a></td>'
 				.'<td>'.($f['display_name'] !== $f['login'] ? h($f['display_name']) : '').'</td><td>'.h($f['email']).'</td>'
-				.'<td>'.h(GB_ROLES[$f['role']] ?? $f['role']).($f['active'] ? '' : ', suspended').'</td>'
+				.'<td>'.h(GB_ROLES[$f['role']] ?? $f['role']).($f['api_access'] && $f['role'] === 'contributor' ? ', API access' : '').($f['active'] ? '' : ', suspended').'</td>'
 				.'<td>'.($f['created'] ? date('Y-m-d', (int)$f['created']) : '?').'</td><td>'.($f['last_login'] ? date('Y-m-d', (int)$f['last_login']) : 'never').'</td>'
 				.'<td>'.((int)$f['changes'] ? '<a href="'.h(u('updates', array('user' => (int)$f['id'], 'days' => 3650))).'">'.(int)$f['changes'].'</a>' : '0').'</td></tr>'."\n";
 		}

@@ -17,6 +17,7 @@ require_once __DIR__.'/../include/render_queue.php';
 require_once __DIR__.'/../include/render.php';
 require_once __DIR__.'/../include/router.php';
 require_once __DIR__.'/../include/tags.php';
+require_once __DIR__.'/../include/gabc_music.php';
 require_once __DIR__.'/../include/sources_edit.php';
 require_once __DIR__.'/../include/pages.php';
 require_once __DIR__.'/../include/source_pdf.php';

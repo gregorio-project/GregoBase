@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS `gregobase_account_log` (
   `time` int(11) NOT NULL,
   `admin_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
-  `field` varchar(20) NOT NULL,      -- role, active
+  `field` varchar(20) NOT NULL,      -- role, active, api_access
   `old_value` varchar(20) NOT NULL,
   `new_value` varchar(20) NOT NULL,
   `reason` varchar(500) NOT NULL DEFAULT '',

@@ -2,11 +2,19 @@ openapi: 3.1.0
 info:
   title: GregoBase API
   version: "1.0"
-  summary: Read-only access to the Gregorian chant scores of GregoBase
+  summary: Access to the Gregorian chant scores of GregoBase
   description: |
-    Read-only JSON API of [GregoBase](https://gregobase.net/), a database of Gregorian chant scores in GABC.
-    No key is needed and it can be called from any web page (CORS). The whole database is also exported every
+    JSON API of [GregoBase](https://gregobase.net/), a database of Gregorian chant scores in GABC.
+    Reading needs no key and can be done from any web page (CORS). The whole database is also exported every
     night (SQL, JSON with the same records as this API, and ZIP archives of GABC files): see /downloads.
+
+    Writing (batch uploads, scripts, AI agents) needs a personal token, made on the account page of a
+    contributor: `Authorization: Bearer gb_...`. Every write leaves a changeset in the history of the chant,
+    with the account, and the name of the agent for an AI. Every write can be tried first with `?dry_run=1`.
+    A change gives the `revision` of the chant it starts from and is refused (409) if the chant has changed since.
+    No write through the API can remove music (notes, signs, bars): report the problem instead (pleasefix).
+    Depending on the site, AI agents may not write at all, write proposals that people review, or write directly
+    (see `agent_mode` in /me). Rules for agents: docs/api-agents.md in the repository.
 
     The transcriptions are in the public domain (CC0). The GABC of the chants still under copyright is not given.
     No personal data is served: the history of the changes gives their date and comment, not who made them.
@@ -46,6 +54,36 @@ paths:
                   next: { type: [string, "null"], format: uri, description: "Address of the next page" }
                   items: { type: array, items: { $ref: "#/components/schemas/ChantSummary" } }
         "400": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Add a chant
+      description: |
+        Give its fields, or the text of a .gabc file (its headers name, office-part, mode, mode-differentia, transcriber
+        and commentary fill the fields). Refused (409) when a chant with the same incipit, usage and mode exists,
+        unless allow_duplicate is true. gregorio must not report errors.
+      security: [{ token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/DryRun" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: { type: string }
+                fields: { $ref: "#/components/schemas/ChantFields" }
+                gabc_file:
+                  type: string
+                  description: "Text of a .gabc file: its headers name, office-part, mode, mode-differentia, transcriber, commentary and book (as GregoBase writes it: Title, Year, p. Page, joined by ' & ') fill the fields; fields given beside it win. A book that is no GregoBase source is reported in notes."
+                  example: "name: Ave Maria;\noffice-part: Antiphona;\nmode: 1;\nbook: The Liber Usualis, 1961, p. 12;\n%%\n(c4) A(f)ve(g) (::)"
+                allow_duplicate: { type: boolean }
+      responses:
+        "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/WriteResult" } } } }
+        "200": { description: Dry run, content: { application/json: { schema: { $ref: "#/components/schemas/WriteResult" } } } }
+        "202": { description: Kept as a proposal for people to review, content: { application/json: { schema: { $ref: "#/components/schemas/WriteResult" } } } }
+        "400": { $ref: "#/components/responses/WriteError" }
+        "409": { $ref: "#/components/responses/WriteError" }
+        "422": { $ref: "#/components/responses/WriteError" }
   /chants/{id}:
     get:
       summary: One chant, with its GABC, sources and tags
@@ -63,6 +101,56 @@ paths:
         "301": { $ref: "#/components/responses/Duplicate" }
         "404": { $ref: "#/components/responses/Error" }
         "410": { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Change a chant
+      description: |
+        Only the fields given change. revision is the one of GET /chants/{id}: the change is refused (409) if the chant
+        has changed since. The comment is shown in the history. Refused (422) when gregorio reports new errors, and,
+        for an AI agent, when music would be removed.
+      security: [{ token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/DryRun" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, comment, fields]
+              properties:
+                revision: { type: string }
+                comment: { type: string, minLength: 10 }
+                fields: { $ref: "#/components/schemas/ChantFields" }
+      responses:
+        "200": { description: Changed (or dry run), content: { application/json: { schema: { $ref: "#/components/schemas/WriteResult" } } } }
+        "202": { description: Kept as a proposal for people to review, content: { application/json: { schema: { $ref: "#/components/schemas/WriteResult" } } } }
+        "400": { $ref: "#/components/responses/WriteError" }
+        "401": { $ref: "#/components/responses/WriteError" }
+        "403": { $ref: "#/components/responses/WriteError" }
+        "409": { $ref: "#/components/responses/WriteError" }
+        "422": { $ref: "#/components/responses/WriteError" }
+        "429": { $ref: "#/components/responses/WriteError" }
+        "503": { $ref: "#/components/responses/WriteError" }
+  /chants/{id}/pleasefix:
+    post:
+      summary: Report a problem on a chant, for a person to fix
+      security: [{ token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/DryRun" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 10 }
+      responses:
+        "201": { description: Reported, content: { application/json: { schema: { type: object } } } }
+        "404": { $ref: "#/components/responses/WriteError" }
   /chants/{id}/gabc:
     get:
       summary: GABC file of a chant
@@ -240,6 +328,122 @@ paths:
                         comment: { type: [string, "null"] }
                         api: { type: string, format: uri }
         "400": { $ref: "#/components/responses/Error" }
+  /me:
+    get:
+      summary: The token used, its account, permissions and remaining quota
+      security: [{ token: [] }]
+      responses:
+        "200":
+          description: The token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  account: { type: object }
+                  token: { type: object }
+                  writes: { type: boolean, description: "false: writing is closed for now" }
+                  agent_mode: { type: string, enum: [humans, proposals, direct] }
+                  quota: { type: object, additionalProperties: { type: integer } }
+                  rules: { type: object }
+        "401": { $ref: "#/components/responses/WriteError" }
+  /batch:
+    post:
+      summary: Up to 100 operations at once (a dry run unless apply is true)
+      security: [{ token: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operations]
+              properties:
+                operations:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [op]
+                    description: "edit (id, revision, comment, fields), create (comment, fields or gabc_file, allow_duplicate) or pleasefix (id, text)"
+                    properties:
+                      op: { type: string, enum: [edit, create, pleasefix] }
+                      id: { type: integer }
+                      revision: { type: string }
+                      comment: { type: string }
+                      fields: { $ref: "#/components/schemas/ChantFields" }
+                      gabc_file: { type: string }
+                      allow_duplicate: { type: boolean }
+                      text: { type: string }
+                apply: { type: boolean, default: false, description: "false: dry run, nothing is written" }
+                atomic: { type: boolean, default: false, description: "true: nothing is written if one operation would fail" }
+                comment: { type: string, description: "Comment of the batch" }
+      responses:
+        "200":
+          description: One result per operation, in order; batch is the batch written (to review or revert it)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dry_run: { type: boolean }
+                  applied: { type: boolean }
+                  failed: { type: integer }
+                  batch: { type: [object, "null"] }
+                  results: { type: array, items: { $ref: "#/components/schemas/WriteResult" } }
+        "400": { $ref: "#/components/responses/WriteError" }
+        "429": { $ref: "#/components/responses/WriteError" }
+  /batches/{id}:
+    get:
+      summary: A batch and the changesets it made
+      security: [{ token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200": { description: The batch, content: { application/json: { schema: { type: object } } } }
+        "404": { $ref: "#/components/responses/WriteError" }
+  /batches/{id}/revert:
+    post:
+      summary: Put back the values the chants had before the batch (its author or an admin)
+      description: |
+        Each chant gets its former values by a new changeset (the history keeps everything). A chant changed since
+        by someone else is left as it is and listed in skipped; a chant the batch added is kept (nothing is deleted).
+      security: [{ token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/DryRun" }
+      responses:
+        "200":
+          description: What was reverted, and what was left
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dry_run: { type: boolean }
+                  reverted: { type: array, items: { type: object } }
+                  skipped: { type: array, items: { type: object } }
+        "403": { $ref: "#/components/responses/WriteError" }
+        "409": { $ref: "#/components/responses/WriteError" }
+  /proposals/{id}:
+    get:
+      summary: A proposal of an agent (when the site reviews agents' writes)
+      security: [{ token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: The proposal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  status: { type: string, enum: [pending, accepted, rejected, stale] }
+                  chant_id: { type: [integer, "null"] }
+                  changeset: { type: [string, "null"] }
+        "404": { $ref: "#/components/responses/WriteError" }
 components:
   parameters:
     Id:
@@ -247,6 +451,16 @@ components:
       in: path
       required: true
       schema: { type: integer }
+    DryRun:
+      name: dry_run
+      in: query
+      schema: { type: string, enum: ["1"] }
+      description: "Nothing is written: the answer says what would be"
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: "Personal token (gb_...), made on the account page"
   responses:
     Duplicate:
       description: A duplicate (Location header)
@@ -267,7 +481,51 @@ components:
             type: object
             properties:
               error: { type: string }
+    WriteError:
+      description: Refused write
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string, description: "Short code: conflict, music_removed, gregorio_errors, possible_duplicate, rate_limit..." }
+              message: { type: string }
+              details: { type: object }
   schemas:
+    ChantFields:
+      type: object
+      description: "Fields of a chant, named as in Chant; the read-only ones (id, url, downloads...) are ignored"
+      properties:
+        incipit: { type: string }
+        usage: { type: string }
+        mode: { type: string }
+        mode_var: { type: string }
+        version: { type: string }
+        languages: { type: array, items: { type: string } }
+        cantus_id: { type: string }
+        initial: { type: string, enum: ["0", "1", "2"] }
+        transcriber: { type: string }
+        commentary: { type: string }
+        remarks: { type: string }
+        gabc: { description: "A GABC string, or {storage, elements} as in Chant" }
+        gabc_verses: { type: string }
+        tex_verses: { type: string }
+        tags: { type: array, items: { type: string } }
+        sources: { type: array, items: { type: object, properties: { id: { type: integer }, page: { type: string }, sequence: { type: integer }, extent: { type: integer } } } }
+    WriteResult:
+      type: object
+      properties:
+        dry_run: { type: boolean }
+        changed: { type: boolean }
+        chant_id: { type: [integer, "null"] }
+        changes: { type: object, description: "field => {old, new}" }
+        music_changed: { type: boolean }
+        gregorio: { type: object, description: "errors_before, errors_after, log" }
+        revision: { type: string, description: "Revision of the chant after the change" }
+        changeset: { type: string }
+        url: { type: string, format: uri }
+        history: { type: string, format: uri }
+        proposal: { type: object, description: "When the change is kept for people to review" }
     ChantSummary:
       type: object
       properties:
@@ -311,6 +569,7 @@ components:
         copyrighted: { type: boolean }
         duplicate_of: { type: [integer, "null"], description: "Id of the chant this one duplicates (its page redirects there), -1 for a soft-deleted chant, null otherwise" }
         gregorio_version: { type: [string, "null"], description: "Version of gregorio of the latest rendering" }
+        revision: { type: string, description: "Fingerprint of the chant as it is now, to give back with a change" }
         last_change: { type: [string, "null"], format: date-time }
         sources:
           type: array

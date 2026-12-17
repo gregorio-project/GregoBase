@@ -28,7 +28,8 @@ $sql1 = 'SELECT * FROM '.db('changesets').' WHERE `user_id` = ? AND `chant_id` =
 $req1 = db_query($sql1, [intval($chgset[2]), intval($chgset[1]), intval($chgset[0])]);
 $m = $req1->fetch();
 if($m) {
-	echo "<h4>".date("M d, Y",$m['time'])." (".user_display_name($m['user_id']).")</h4>\n";
+	echo "<h4>".date("M d, Y",$m['time'])." (".gb_author_html($m['user_id'], $m['agent'] ?? null, $m['token_id'] ?? null).")</h4>\n";
+	if(($m['batch_id'] ?? null) > 0) echo '<p class="version">Part of <a href="'.u('batch/'.intval($m['batch_id'])).'">API batch '.intval($m['batch_id'])."</a></p>\n";
 	echo "<p>".h($m['comment'])."</p>\n";
 }
 // A list of tags as JSON, sorted like chant_edit.php does. Older changesets stored it as an object

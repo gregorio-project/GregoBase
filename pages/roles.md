@@ -14,10 +14,12 @@ GregoBase is made by its users. Every account has one of three roles; each role 
 * Mark a score as under copyright (its GABC and images are then no longer served).
 * Add, edit and delete the sources (title, editor, dates, page labels, links to a facsimile); a source with scores
   can't be deleted.
+* Add many scores at once ([batch upload](upload)), and use the write API (tokens on the account page).
 
 **Administrator**: the people who run the site.
 
-* Give or take back the editor and administrator roles, and suspend an account (for vandalism or spam).
+* Give or take back the editor and administrator roles, give a contributor access to the write API
+  (for someone who runs scripts on the scores), and suspend an account (for vandalism or spam).
   Each change is recorded, with its reason when one is given.
 
 To become an editor, ask on the [GregoBase forum](https://gregobase.discourse.group): an administrator gives the role.

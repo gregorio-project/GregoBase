@@ -33,3 +33,7 @@ define('DATABASE', '');      // The database name.
 // define('GB_BASE_URL', 'https://gregobase.example.org/'); // for the links in e-mails (default: from the request)
 // define('GB_SESSION_PATH', '/path/to/sessions');   // default: $HOME/sessions if it exists
 // define('GB_DEBUG', true);                         // show SQL errors on the page
+
+// Write API (include/api_write.php, docs/api-agents.md)
+// define('GB_API_WRITE', false);           // close the writes through the API (tokens can still read)
+// define('GB_API_AGENT_MODE', 'humans');   // AI agents: 'humans' (they can't write), 'proposals' (reviewed by people), 'direct'

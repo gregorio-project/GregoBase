@@ -1,11 +1,14 @@
 <?php
 include('include/db.php');
+require_once('include/readonly.php');
+require_once('include/api_write.php');
 require_once('include/gabc.php');
 
 const GB_EMAIL_CHANGE_LIFETIME = 48 * 3600;
 
 $errors = array();
 $message = '';
+$new_token = null;
 
 // Link of the e-mail sent to a new address (works even when logged out)
 if(isset($_GET['confirm_email'])) {
@@ -49,6 +52,8 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$u['display_name'] = $current_user->display_name = $name;
 			$message = 'Your display name has been changed.';
 		}
+	} elseif($action === 'token-revoke') {
+		if(gb_api_token_revoke((int)($_POST['token'] ?? 0), (int)$u['id'])) $message = 'The token has been revoked: it can no longer be used.';
 	} elseif($action === 'downloads') {
 		$options = gb_parse_gabc_options($_POST['options'] ?? array());
 		if($options === false) {
@@ -94,6 +99,27 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 			if(!$sent) $errors[] = GB_MAIL_UNAVAILABLE;
 			else $message = 'An e-mail has been sent to <b>'.h($email).'</b>: open the link it contains to confirm the new address.';
 		}
+	} elseif($action === 'token-create') {
+		$kind = ($_POST['kind'] ?? '') === 'agent' ? 'agent' : 'script';
+		$label = trim((string)($_POST['label'] ?? ''));
+		$agent = trim((string)($_POST['agent'] ?? ''));
+		$scopes = array_values(array_intersect(array_keys(GB_API_SCOPES), (array)($_POST['scopes'] ?? array())));
+		if(!gb_api_can_have_tokens($current_user)) {
+			$errors[] = 'API tokens are for editors, admins and the accounts given access by an admin.';
+		} elseif($label === '') {
+			$errors[] = 'Give the token a name, to recognise it.';
+		} elseif($kind === 'agent' && !gb_api_agents_allowed()) {
+			$errors[] = 'On this site, AI agents can\'t write.';
+		} elseif($kind === 'agent' && mb_strlen($agent) < 3) {
+			$errors[] = 'Name the AI agent that will use the token (e.g. "Claude Opus 5.5"): it is shown in the history next to your name.';
+		} elseif(!$scopes) {
+			$errors[] = 'Choose what the token can do.';
+		} elseif(count(gb_api_tokens_of($u['id'])) >= 20) {
+			$errors[] = 'You have too many tokens: revoke the ones you no longer use.';
+		} else {
+			$new_token = gb_api_token_create((int)$u['id'], $label, $kind, $agent, $scopes, intval($_POST['days'] ?? GB_API_TOKEN_DAYS));
+			$message = 'Your new token is below. Copy it now: it won\'t be shown again.';
+		}
 	}
 }
 
@@ -103,7 +129,7 @@ echo '<div class="page account-form">'."\n<h2>$title</h2>\n";
 echo gb_form_errors($errors).gb_form_message($message);
 echo '<p>Username: <b>'.h($u['login']).'</b> · Registered: '.($u['created'] ? date('F j, Y', $u['created']) : '?')
 	.' · <a href="'.h(u('updates', array('user' => (int)$u['id'], 'days' => 365))).'">My changes this year</a></p>
-<p>Role: <a href="'.u('roles').'">'.h(GB_ROLES[$u['role']] ?? $u['role']).'</a>'.(gb_can($current_user, 'accounts') ? ' · <a href="'.u('admin/accounts').'">Accounts</a>' : '').'</p>
+<p>Role: <a href="'.u('roles').'">'.h(GB_ROLES[$u['role']] ?? $u['role']).'</a>'.(gb_can($current_user, 'upload') ? ' · <a href="'.u('upload').'">Batch upload</a>' : '').(gb_can($current_user, 'accounts') ? ' · <a href="'.u('admin/accounts').'">Accounts</a>' : '').'</p>
 
 <h3>Display name</h3>
 <form action="'.u('account').'" method="post">'.csrf_field('account-profile').'<input type="hidden" name="action" value="profile" />
@@ -133,7 +159,44 @@ echo '<p>Username: <b>'.h($u['login']).'</b> · Registered: '.($u['created'] ? d
 <p><label for="password2">New password again</label><br /><input type="password" name="password2" id="password2" required="required" autocomplete="new-password" /></p>
 <p><input type="submit" value="Change the password" /></p>
 </form>
-<p>To delete your account, see the <a href="'.u('privacy').'">privacy policy</a>.</p>
+';
+if(gb_api_can_have_tokens($current_user)) {
+	echo '<h3 id="api">API access</h3>
+<p>A token lets a script or an AI agent read and write GregoBase in your name through the <a href="'.h(gb_base_url().'api/').'">API</a>
+(<a href="'.h(gb_base_url().'api/openapi.yaml').'">documentation</a>). You answer for what is written with it: every change shows your name, and the name of the agent.</p>
+';
+	if($new_token) echo '<p class="api-token"><code>'.h($new_token).'</code></p>'."\n";
+	$tokens = gb_api_tokens_of($u['id']);
+	if($tokens) {
+		echo '<table class="api-tokens"><tr><th>Name</th><th>Kind</th><th>Can</th><th>Last used</th><th>Expires</th><th></th></tr>'."\n";
+		foreach($tokens as $t) {
+			$state = $t['revoked'] ? 'revoked' : ($t['expires'] < time() ? 'expired' : '');
+			echo '<tr><td>'.h($t['label']).'</td><td>'.($t['kind'] === 'agent' ? 'AI agent: '.h($t['agent']) : 'script').'</td><td>'.h(str_replace(',', ', ', $t['scopes'])).'</td>'
+				.'<td>'.($t['last_used'] ? date('Y-m-d', $t['last_used']) : 'never').'</td><td>'.($state ?: date('Y-m-d', $t['expires'])).'</td><td>';
+			if(!$state) echo '<form action="'.u('account').'#api" method="post">'.csrf_field('account-token-revoke').'<input type="hidden" name="action" value="token-revoke" /><input type="hidden" name="token" value="'.intval($t['id']).'" /><input type="submit" value="Revoke" /></form>';
+			echo "</td></tr>\n";
+		}
+		echo "</table>\n";
+	}
+	if(!GB_API_WRITE) echo '<p class="version">Writing through the API is closed on this site for now: tokens can only read.</p>';
+	echo '<form action="'.u('account').'#api" method="post">'.csrf_field('account-token-create').'<input type="hidden" name="action" value="token-create" />
+<p><label for="token_label">Name of the new token</label><br /><input type="text" name="label" id="token_label" maxlength="100" required="required" placeholder="Import of the Liber Usualis" /></p>
+<p>Used by<br /><label><input type="radio" name="kind" value="script" checked="checked" /> a script or program I wrote or run myself</label><br />'
+	.(gb_api_agents_allowed() ? '<label><input type="radio" name="kind" value="agent" /> an AI agent, named</label> <input type="text" name="agent" maxlength="100" placeholder="Claude Opus 5.5" aria-label="Name of the agent" />'
+		.(GB_API_AGENT_MODE === 'proposals' ? ' <span class="version">(its changes are reviewed by other contributors before they are written)</span>' : '')
+		: '<span class="version">AI agents can\'t write on this site.</span>').'</p>
+<p>It can';
+	foreach(GB_API_SCOPES as $k => $label) {
+		echo '<br /><label><input type="checkbox" name="scopes[]" value="'.h($k).'" checked="checked" /> '.h($label).'</label>';
+	}
+	echo '</p>
+<p><label for="token_days">Valid for</label> <select name="days" id="token_days"><option value="30">30 days</option><option value="90" selected="selected">90 days</option><option value="366">1 year</option></select></p>
+<p><label for="pw_token">Current password</label><br /><input type="password" name="current_password" id="pw_token" required="required" autocomplete="current-password" /></p>
+<p><input type="submit" value="Make a token" /></p>
+</form>
+';
+}
+echo '<p>To delete your account, see the <a href="'.u('privacy').'">privacy policy</a>.</p>
 </div>
 ';
 include('include/footer.php');

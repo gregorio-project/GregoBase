@@ -160,6 +160,38 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/?page_id=5")" = "301 $B/participate" ]
           rm include/config.php
           ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php.log
+      - name: Write API (tests/api_write_check.py, with a stand-in for gregorio)
+        run: |
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\ndefine('GB_API_AGENT_MODE', 'direct');\n" > include/config.php
+          PATH="$PWD/tests/bin:$PATH" php -S 127.0.0.1:8081 index.php > /tmp/php-api.log 2>&1 &
+          sleep 1
+          php deploy/adduser.php --login apitest --email apitest@example.org --role contributor
+          php deploy/api-access.php --login apitest on
+          TOKENS=$(php -r 'require "include/db.php"; require "include/api_write.php"; $u = gb_user_by("login", "apitest");
+            echo gb_api_token_create($u["id"], "agent", "agent", "Test agent", array_keys(GB_API_SCOPES)), " ", gb_api_token_create($u["id"], "script", "script", null, array_keys(GB_API_SCOPES));')
+          python3 tests/api_write_check.py http://127.0.0.1:8081/api/index.php $TOKENS
+          # Pages of the write API
+          for p in proposals batch/1 account upload chant/132 updates; do
+            curl -fsS -o /tmp/out "http://127.0.0.1:8081/$p" || [ "$p" = account ] || [ "$p" = upload ] || { echo "FAILED: $p"; exit 1; }
+            ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }
+          done
+          grep -q "via Test agent (API)" /tmp/out || { echo "The agent isn't named in the updates"; exit 1; }
+          # Batch upload page, for editors
+          PW=$(php deploy/adduser.php --login uploader --email uploader@example.org --role editor | awk '{print $3}')
+          python3 tests/upload_check.py http://127.0.0.1:8081 uploader "$PW"
+          # With the default mode (humans), an agent can't write
+          printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
+          sleep 3 # the opcache of the PHP server may keep the former config.php for a moment
+          A=${TOKENS%% *}
+          code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST -H "Authorization: Bearer $A" -d '{}' http://127.0.0.1:8081/api/index.php/chants)
+          [ "$code" = 403 ] || { echo "An agent could write in the default mode: $code"; cat /tmp/out; exit 1; }
+          # Without API access (neither editor nor admin), the tokens of an account stop working
+          php deploy/api-access.php --list | grep -q "^apitest "
+          php deploy/api-access.php --login apitest off
+          code=$(curl -s -o /tmp/out -w '%{http_code}' -H "Authorization: Bearer $A" http://127.0.0.1:8081/api/index.php/me)
+          [ "$code" = 401 ] || { echo "A token without API access still works: $code"; cat /tmp/out; exit 1; }
+          rm include/config.php
+          ! grep -E "PHP (Fatal|Parse|Warning)" /tmp/php-api.log
       - name: Roles (tests/roles_check.py)
         run: |
           printf "<?php\ndefine('HOST', '127.0.0.1');\ndefine('USER', 'root');\ndefine('PASSWORD', 'root');\ndefine('DATABASE', 'online');\n" > include/config.php
@@ -206,9 +238,11 @@ jobs:
           php deploy/import-gabc.php --user admin --comment "Import test in CI" "$D/0012-a.gabc" | grep "possible duplicate"
           # Source and page from the "book" header, as GregoBase writes it; it wins over --source
           printf 'name: Import test B;\nmode: 3;\nbook: The Liber Usualis, 1961, p. 123 & Antiphonale Monasticum, 1934, p. 7 & No such book, 1900, p. 1;\n%%%%\n(c4) B(f) (::)\n' > "$D/0099-b.gabc"
-          php deploy/import-gabc.php --user admin --comment "Import test in CI" --source 5 --page-from-name --apply "$D/0099-b.gabc" | tee /tmp/import.txt
+          php deploy/import-gabc.php --user admin --comment "Import test in CI" --source 5 --page-from-name --agent "Test AI 2.0" --apply "$D/0099-b.gabc" | tee /tmp/import.txt
           grep -q 'book "No such book, 1900, p. 1" is no GregoBase source' /tmp/import.txt
           [ "$($M -e "SELECT GROUP_CONCAT(CONCAT(cs.source, ':', cs.page) ORDER BY cs.source) FROM gregobase_chant_sources cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit = 'Import test B'")" = "3:123,7:7" ]
+          # --agent: the AI that prepared the file, in the changeset (write API schema)
+          [ "$($M -e "SELECT cs.agent FROM gregobase_changesets cs JOIN gregobase_chants c ON c.id = cs.chant_id WHERE c.incipit = 'Import test B'")" = "Test AI 2.0" ]
           rm include/config.php
       - name: Rendering queue (no TeX here, so the rendering fails and is recorded as such)
         run: |
