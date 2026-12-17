@@ -297,4 +297,21 @@
 		el.textContent = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
 			+ ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 	});
+	// Score waiting to be rendered (<p data-render-status="url" data-wait="seconds">): its state is asked
+	// again, more rarely when the wait is long, and the page reloads only once the rendering is over
+	document.querySelectorAll('[data-render-status]').forEach(function (el) {
+		var url = el.getAttribute('data-render-status');
+		var delay = function (wait) { return Math.min(60, Math.max(5, Math.round(wait / 3))) * 1000; };
+		var ask = function () {
+			fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (state) {
+				if (state.status !== 'queued' && state.status !== 'running') {
+					location.reload();
+					return;
+				}
+				if (state.text) el.textContent = state.text;
+				setTimeout(ask, delay(state.wait));
+			}).catch(function () { setTimeout(ask, 60000); });
+		};
+		setTimeout(ask, delay(parseInt(el.getAttribute('data-wait'), 10) || 0));
+	});
 })();

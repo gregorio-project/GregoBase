@@ -106,6 +106,51 @@ function gb_render_record($id, $user_id, $result) {
 	gb_render_store($id, $result);
 }
 
+// Average time of a rendering, in seconds, from the last ones (10 s before any rendering)
+function gb_render_average_seconds() {
+	$avg = db_value('SELECT AVG(finished - started) FROM (SELECT finished, started FROM '.db('renderings').'
+		WHERE started IS NOT NULL AND finished >= started ORDER BY finished DESC LIMIT 50) t');
+	return $avg === null ? 10 : max(1, (float)$avg);
+}
+
+// State of a request for the chant page and chant/N/render-status: status, position in the queue,
+// estimated wait in seconds, and the text shown
+function gb_render_state($job) {
+	if(!$job) return array('status' => null, 'position' => 0, 'wait' => 0, 'text' => '');
+	$status = $job['status'];
+	$position = 0;
+	$wait = 0;
+	if($status == 'queued' || $status == 'running') {
+		$avg = gb_render_average_seconds();
+		if($status == 'queued') {
+			$position = gb_render_position($job);
+			$wait = (int)ceil(($position + 1) * $avg);
+		} else {
+			$wait = (int)max(5, ceil($avg - (time() - (int)$job['started'])));
+		}
+	}
+	return array('status' => $status, 'position' => $position, 'wait' => $wait, 'text' => gb_render_wait_text($status, $position, $wait));
+}
+
+// Text of a score waiting or being rendered, e.g. "Waiting to be rendered (12 scores before it, about 3 minutes)…"
+function gb_render_wait_text($status, $position, $wait) {
+	if($status == 'running') return 'Rendering in progress… This page will reload by itself.';
+	if($status != 'queued') return '';
+	$parts = array();
+	if($position) $parts[] = $position.' score'.($position > 1 ? 's' : '').' before it';
+	if($position) $parts[] = gb_duration_text($wait);
+	return 'Waiting to be rendered'.($parts ? ' ('.implode(', ', $parts).')' : '').'… This page will reload by itself once it is done.';
+}
+
+// Rough duration: "less than a minute", "about 3 minutes", "about 2 hours"
+function gb_duration_text($s) {
+	if($s < 60) return 'less than a minute';
+	if($s < 5400) { $m = (int)round($s / 60); return 'about '.$m.' minute'.($m > 1 ? 's' : ''); }
+	if($s < 129600) { $h = (int)round($s / 3600); return 'about '.$h.' hours'; }
+	$d = (int)round($s / 86400);
+	return 'about '.$d.' days';
+}
+
 // A time for the page: in UTC, turned into the reader's local time by gregobase.js
 function gb_time_html($t) {
 	return '<time class="local-time" datetime="'.gmdate('Y-m-d\\TH:i:s\\Z', $t).'">'.gmdate('Y-m-d H:i', $t).' UTC</time>';
@@ -118,16 +163,18 @@ function gb_render_status_html($id, $logged_in) {
 	if(!$job) return '';
 	$out = '';
 	if(in_array($job['status'], array('queued', 'running'), true)) {
-		$n = $job['status'] == 'queued' ? gb_render_position($job) : 0;
-		$out .= '<p class="render-status">'.($job['status'] == 'running' ? 'Rendering in progress…'
-			: 'Waiting to be rendered'.($n ? ' ('.$n.' score'.($n > 1 ? 's' : '').' before it)' : '').'…')
-			.' This page will reload by itself.</p>'
-			.'<script>setTimeout(function () { location.reload(); }, 5000);</script>';
+		// gregobase.js asks for the state again (chant/N/render-status) and reloads the page once it is done
+		$state = gb_render_state($job);
+		$out .= '<p class="render-status" data-render-status="'.h(u('chant/'.intval($id).'/render-status')).'" data-wait="'.intval($state['wait']).'">'
+			.h($state['text']).'</p>';
 	} elseif($job['status'] == 'warning') {
 		$out .= '<p class="render-status render-error">gregorio reported errors in this score: it may not be rendered as intended.</p>';
 	} elseif($job['status'] == 'error') {
 		$out .= '<p class="render-status render-error">The last rendering failed'
-			.(is_file(dirname(__DIR__).'/scores/svg/'.intval($id).'.svg') ? ': the score shown is the previous one.' : '.').'</p>';
+			.(is_file(dirname(__DIR__).'/scores/svg/'.intval($id).'.svg') ? ': the score shown is the previous one.' : '.')
+			// Not put back in the queue by a visit (chant_img.php): a logged-in user can try again
+			.($logged_in && !GB_READONLY ? ' <a href="'.h(u('chant/'.intval($id).'/image', array('force' => 1, 'back' => 1))).'">Try again</a>' : '')
+			.'</p>';
 	}
 	// Checked by gregorio since the last rendering (deploy/check-gabc.php), with errors
 	$checked_after = !empty($job['check_errors']) && (int)$job['checked'] > (int)$job['finished'];

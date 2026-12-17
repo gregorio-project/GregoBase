@@ -218,6 +218,9 @@ jobs:
           M="mariadb -h 127.0.0.1 -uroot -proot -N online"
           $M -e "SELECT chant_id, status, log FROM gregobase_renderings"
           [ "$($M -e "SELECT status FROM gregobase_renderings WHERE chant_id = 132")" = error ]
+          # State for the chant page (chant/N/render-status), and the estimate of a queued score
+          php -r "require 'include/db.php'; require 'include/render_queue.php'; \$s = gb_render_state(gb_render_job(132)); exit(\$s['status'] === 'error' ? 0 : 1);"
+          php -r "require 'include/db.php'; require 'include/render_queue.php'; gb_render_request(133); \$s = gb_render_state(gb_render_job(133)); echo json_encode(\$s), PHP_EOL; exit(\$s['status'] === 'queued' && \$s['wait'] > 0 ? 0 : 1);"
           # gregobase_chants.gregorio_version moved to gregobase_renderings (deploy/schema/003-renderings.php)
           [ -z "$($M -e "SHOW COLUMNS FROM gregobase_chants LIKE 'gregorio_version'")" ]
           [ "$($M -e "SELECT COUNT(*) FROM gregobase_renderings WHERE gregorio_version IS NOT NULL")" -gt 1000 ]
