@@ -289,6 +289,10 @@ ul.incipit li {
     color: #085abd;
 }
 
+.lc:before, .lc:after {
+    color: #3949ab;
+}
+
 .al:before, .al:after {
     color: #84c6ff;
 }
@@ -342,11 +346,11 @@ ul.incipit li {
 }
 
 .re:before, .re:after {
-    color: #736342;
+    color: #2e8b57;
 }
 
 .rb:before, .rb:after {
-    color: #736342;
+    color: #8fbc8f;
 }
 
 .rh:before, .rh:after {
@@ -371,6 +375,10 @@ ul.incipit li {
 
 .va:before, .va:after {
     color: #cccccc;
+}
+
+.vs:before, .vs:after {
+    color: #c13fb0;
 }
 
 .todo {
