@@ -377,12 +377,34 @@ function gb_quality_run_checks($run) {
 	return $run['check_name'] === null ? $checks : array_intersect_key($checks, array($run['check_name'] => 1));
 }
 
+// Name of the lock of the database (GET_LOCK) held while a slice of a refresh is checked: one process at a time
+// (the worker, deploy/quality.php), not two on the same scores
+function gb_quality_lock_name() {
+	return 'gregobase-quality-'.db_value('SELECT DATABASE()');
+}
+
+// Another process is checking a slice of a refresh
+function gb_quality_busy() {
+	return !db_value('SELECT IS_FREE_LOCK(?)', [gb_quality_lock_name()]);
+}
+
 /*
  * Goes on with the refresh waiting or under way: checks the next $limit scores. Returns false when there is none
- * to go on with. The scores are checked by increasing id, from the last one done: the worker can be stopped and
- * started again. A score saved meanwhile is checked when it is saved, whether it was done already or not.
+ * to go on with, or when another process is at it. The scores are checked by increasing id, from the last one done:
+ * the worker can be stopped and started again. A score saved meanwhile is checked when it is saved, whether it was
+ * done already or not.
  */
 function gb_quality_work($limit = 100) {
+	$lock = gb_quality_lock_name();
+	if(!db_value('SELECT GET_LOCK(?, 0)', [$lock])) return false;
+	try {
+		return gb_quality_work_slice($limit);
+	} finally {
+		db_value('SELECT RELEASE_LOCK(?)', [$lock]);
+	}
+}
+
+function gb_quality_work_slice($limit) {
 	$run = gb_quality_current_run();
 	if(!$run) return false;
 	$id = (int)$run['id'];
