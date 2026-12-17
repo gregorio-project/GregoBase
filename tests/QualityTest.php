@@ -67,7 +67,14 @@ final class QualityTest extends TestCase {
 		$this->assertSame(array('unknown usage "xx"'), gb_quality_usage($this->chant('', array('office-part' => 'xx'))));
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('')));
 		$this->assertSame(array('characters æ é'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Cæli é æ'))));
-		$this->assertSame(array('characters . ,'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Justi... Parasti, 2'))));
+		$this->assertSame(array('characters ,'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Justi... Parasti, 2'))));
+		// Dots: "..." and abbreviations, not the end of a sentence
+		foreach(array('Amen a. d. vobis', 'Justi... Parasti', 'Alleluia T.P.', 'In sermonibus... Ps. Cantate', 'Kyrie IV.', 'Ecce sacerdos V. Non est', 'Ant. 5. x') as $ok) {
+			$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => $ok))), $ok);
+		}
+		$this->assertSame(array('dot after "Adoremus"'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Venite Adoremus.'))));
+		$this->assertSame(array('dot after "Alleluia"'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Alleluia. (Dixit Dominus)'))));
+		$this->assertSame(array('characters ,', 'dot after "ergo"'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Tantum ergo. II, Mozarab'))));
 		// Anything inside parentheses; only Latin
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Ave Maria (Dvořák, op. 19)'))));
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Lạy Chúa', 'language' => 'vi'))));

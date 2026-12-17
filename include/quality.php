@@ -11,8 +11,8 @@
  * gregobase_quality has a row for each check a score fails; gregobase_quality_checks the time of the last
  * refresh of each check, and the version of its rule then (deploy/schema/011-quality.sql).
  *
- * An editor can acknowledge that a score doesn't follow a rule ('chant' checks only): it is no longer listed nor
- * counted, until the score is changed, which cancels all its acknowledgements (gb_chant_save).
+ * An editor can mark the failure of a rule by a score as acceptable ('chant' checks only): it is no longer listed
+ * nor counted, until the score is changed, which cancels all these marks (gb_chant_save).
  */
 
 require_once(__DIR__.'/gabc.php');
@@ -68,7 +68,7 @@ function gb_quality_checks() {
 		),
 		'incipit-ascii' => array(
 			'title' => 'Incipit in ASCII',
-			'description' => 'The incipit of a score in Latin has only ASCII letters, digits and spaces: no accents, ligatures (æ, œ), nor punctuation (... , - !). Anything is allowed inside parentheses (an author, a book).',
+			'description' => 'The incipit of a score in Latin has only ASCII letters, digits, spaces and dots: no accents, ligatures (æ, œ), nor other punctuation (, - !). A dot is for "..." or an abbreviation ("Amen a. d. vobis", "Ps.", "T.P."), not for the end of a sentence ("Venite adoremus."). Anything is allowed inside parentheses (an author, a book).',
 			'chant' => 'gb_quality_incipit_ascii',
 			'version' => 1,
 		),
@@ -170,11 +170,24 @@ function gb_quality_usage($c) {
 	return isset($txt['usage'][$u]) ? array() : array('unknown usage "'.$u.'"');
 }
 
+// Abbreviations of the incipits, whose dot doesn't end a sentence (besides single letters and Roman numerals)
+const GB_INCIPIT_ABBREVIATIONS = array('all', 'allel', 'ant', 'ben', 'cant', 'cl', 'com', 'comm', 'compl', 'dom', 'ev', 'fer',
+	'grad', 'hymn', 'intr', 'inv', 'off', 'offert', 'prim', 'ps', 'resp', 'sabb', 'seq', 'simpl', 'ss', 'tract', 'virg');
+
 function gb_quality_incipit_ascii($c) {
 	if(gb_chant_languages($c)[0] !== 'la') return array();
-	$incipit = preg_replace('/\([^()]*\)/u', '', (string)$c['incipit']);
-	if(!preg_match_all('/[^A-Za-z0-9 ]/u', $incipit, $m)) return array();
-	return array('characters '.implode(' ', array_unique($m[0])));
+	$incipit = preg_replace('/\([^()]*\)/u', ' ', (string)$c['incipit']);
+	$problems = array();
+	if(preg_match_all('/[^A-Za-z0-9 .]/u', $incipit, $m)) $problems[] = 'characters '.implode(' ', array_unique($m[0]));
+	// A dot ends a sentence, unless it is part of "..." or ends an abbreviation: "Amen a. d. vobis", "T.P.", "Ps."
+	preg_match_all('/([A-Za-z0-9]*)\.(?!\.)/', preg_replace('/\.{3,}/', ' ', $incipit), $m);
+	$words = array();
+	foreach($m[1] as $w) {
+		if(strlen($w) == 1 || preg_match('/^([IVXLC]+|[0-9]+)$/', $w) || in_array(strtolower($w), GB_INCIPIT_ABBREVIATIONS, true)) continue;
+		$words[$w] = true;
+	}
+	if($words) $problems[] = 'dot after '.implode(', ', array_map(function($w) { return $w === '' ? 'nothing' : '"'.$w.'"'; }, array_keys($words)));
+	return $problems;
 }
 
 // The GABC of a score cut at its double bars, (::) or a group of notes that ends with :: such as (f.::)
@@ -321,7 +334,7 @@ function gb_quality_store($id, $results) {
 }
 
 // Runs the checks of score $id and keeps their results; returns the checks it fails and that weren't
-// acknowledged: name => problems
+// marked as acceptable: name => problems
 function gb_quality_check_chant($id) {
 	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [intval($id)]);
 	if(!$c) return array();
@@ -331,14 +344,14 @@ function gb_quality_check_chant($id) {
 	return array_diff_key(array_filter($results), array_flip($waived));
 }
 
-// Acknowledges (or not) that score $id fails check $name. Returns false if it doesn't fail it.
+// Marks (or not) the failure of check $name by score $id as acceptable. Returns false if it doesn't fail it.
 function gb_quality_waive($name, $id, $waived = true) {
 	if(!db_value('SELECT 1 FROM '.db('quality').' WHERE check_name = ? AND chant_id = ?', [$name, intval($id)])) return false;
 	db_exec('UPDATE '.db('quality').' SET waived = ? WHERE check_name = ? AND chant_id = ?', [$waived ? 1 : 0, $name, intval($id)]);
 	return true;
 }
 
-// Score $id has changed: its acknowledgements are cancelled
+// Score $id has changed: its failures marked as acceptable are listed again
 function gb_quality_unwaive_chant($id) {
 	db_exec('UPDATE '.db('quality').' SET waived = 0 WHERE chant_id = ? AND waived = 1', [intval($id)]);
 }
@@ -354,21 +367,32 @@ function gb_quality_of_chant($id) {
 	return $failing;
 }
 
+// Link of an editor to mark the failure of check $name by score $id as acceptable ($waive), or to cancel that:
+// a form, posted to /data-quality/<name>, which then goes back to the page of the check or of the score ($back)
+function gb_quality_waive_link($name, $id, $waive, $back = false) {
+	return '<form class="quality-waive" action="'.u('data-quality/'.$name).'" method="post">'.csrf_field('quality')
+		.'<input type="hidden" name="action" value="'.($waive ? 'waive' : 'unwaive').'" /><input type="hidden" name="chant" value="'.intval($id).'" />'
+		.($back ? '<input type="hidden" name="back" value="chant" />' : '')
+		.'<button type="submit" class="link" title="'.($waive ? 'The score is right as it is: no longer list it for this rule, until it is changed' : 'List the score again for this rule').'">'
+		.($waive ? 'mark as acceptable' : 'no longer acceptable').'</button></form>';
+}
+
 // HTML list of the checks failed by a score (name => problems or detail): for the contributor who saved it
-// ($saved), or on the page of the score
-function gb_quality_html($failing, $saved = true) {
+// ($saved), or on the page of the score, where an editor can mark them as acceptable ($id)
+function gb_quality_html($failing, $saved = true, $id = null) {
 	if(!$failing) return '';
 	$checks = gb_quality_checks();
 	$out = '<div class="form-warnings quality"><p>This score doesn\'t follow '.(count($failing) > 1 ? 'some rules' : 'a rule').' of <a href="'.u('data-quality').'">data quality</a>'
 		.($saved ? ' (it is saved all the same)' : '').':</p><ul>';
 	foreach($failing as $name => $problems) {
-		$out .= '<li><a href="'.u('data-quality/'.$name).'">'.h($checks[$name]['title'] ?? $name).'</a>: '.h(is_array($problems) ? implode('; ', $problems) : $problems).'</li>';
+		$out .= '<li><a href="'.u('data-quality/'.$name).'">'.h($checks[$name]['title'] ?? $name).'</a>: '.h(is_array($problems) ? implode('; ', $problems) : $problems)
+			.($id && isset($checks[$name]['chant']) ? ' · '.gb_quality_waive_link($name, $id, true, true) : '').'</li>';
 	}
 	return $out."</ul></div>\n";
 }
 
 // The scores that fail check $name, not duplicates nor soft-deleted: chant id => detail.
-// $waived: those whose failure was acknowledged instead.
+// $waived: those whose failure was marked as acceptable instead.
 function gb_quality_failing($name, $waived = false) {
 	$check = gb_quality_checks()[$name] ?? null;
 	if(!$check) return array();
@@ -381,8 +405,8 @@ function gb_quality_failing($name, $waived = false) {
 	return $failing;
 }
 
-// Number of scores failing each check, and of those whose failure was acknowledged:
-// name => array(failing, acknowledged)
+// Number of scores failing each check, and of those whose failure was marked as acceptable:
+// name => array(failing, marked as acceptable)
 function gb_quality_counts() {
 	$counts = array();
 	$stored = array();
