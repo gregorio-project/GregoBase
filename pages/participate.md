@@ -11,7 +11,7 @@ In order to participate, you need to [register](register) or [log in](login).
 **Description of the fields**
 
 * **Score**: the gabc code for the chant. If necessary you can add GABC or TeX sections (for some more complex chants – see [examples](mgabc)).
-* **Hymn verses**: for hymns where the music is exactly the same along the verses, only the first verse should be in the “Score” field. Following verses are to be put in this field (either GABC for music or TeX for textual version).
+* **Hymn verses**: for hymns where the music is exactly the same along the verses, only the first verse should be in the “Score” field. Following verses are to be put in this field (either GABC for music or TeX for textual version). When both are given, the score shows the verses in GABC, and its “1st verse only” version (PDF, SVG, PNG) the verses in TeX.
 * **Incipit**: speaks by itself.
 * **Version**: sometimes a chant exists in different versions. The versions currently used are “Vatican” and “Solesmes” according to the presence of rhythmic signs.
 * **Usage**: also called “office part”.
