@@ -145,10 +145,113 @@ function gb_header_value($v) {
 // two options of the same 'group' can't be chosen together; 'latin' => true: only applied to the chants in Latin
 // (language 'la' only).
 // The spelling options (I/J, U/V, ligatures, accents) are in include/gabc_spelling.php.
-// 'nabc' => true: only offered on the chant page when the score has neumes.
+// 'present' => function($gabc): only offered on the chant page when it returns true for the score
+// (the neumes for nonabc, the forced heights for noheights).
 // To add one: $GB_GABC_OPTIONS['name'] = array('label' => '...', 'apply' => function($gabc, $c) { return $gabc; });
 $GB_GABC_OPTIONS = gb_spelling_options();
-$GB_GABC_OPTIONS['nonabc'] = array('nabc' => true, 'group' => 'nabc', 'label' => 'Without the neumes (square notes only)', 'apply' => fn($g, $c) => gb_gabc_nonabc($g));
+$GB_GABC_OPTIONS['nonabc'] = array('present' => 'gb_has_nabc', 'group' => 'nabc', 'label' => 'Without the neumes (square notes only)', 'apply' => fn($g, $c) => gb_gabc_nonabc($g));
+$GB_GABC_OPTIONS['noheights'] = array('present' => 'gb_has_forced_heights', 'group' => 'rhythm', 'label' => 'Let gregorio place the episemata (without [oh:h], [uh:l], [ll:1]…)', 'apply' => fn($g, $c) => gb_gabc_noheights($g));
+$GB_GABC_OPTIONS['norhythm'] = array('present' => 'gb_has_rhythmic_signs', 'group' => 'rhythm', 'label' => 'Without the rhythmic signs (Vatican edition: no dots or episemata)', 'apply' => fn($g, $c) => gb_gabc_norhythm($g));
+
+// Groups of options, in the order of the forms, with the name of their "as is" choice
+const GB_GABC_OPTION_GROUPS = array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents', 'nabc' => 'Neumes', 'rhythm' => 'Rhythmic signs');
+const GB_GABC_SPELLING_GROUPS = array('ij', 'uv', 'lig', 'accents');
+
+/*
+ * The options saved by a user on /account (gregobase_users.gabc_options), as gb_parse_gabc_options returns them;
+ * an option that no longer exists is left out.
+ */
+function gb_user_gabc_options($u) {
+	global $GB_GABC_OPTIONS;
+	$names = array_filter(explode(',', (string)($u['gabc_options'] ?? '')), fn($n) => isset($GB_GABC_OPTIONS[$n]));
+	return gb_parse_gabc_options(implode(',', $names)) ?: array();
+}
+
+/*
+ * The score without the rhythmic signs of Solesmes, as in the Vatican edition: in the GABC notes
+ * (not in their NABC snippets, after "|"), the punctum mora (. .0 .1), the vertical episema (' '0 '1),
+ * the horizontal episema (_ and its suffixes _0 to _5) and the forced heights of gb_gabc_noheights go.
+ * What is between [ ] ([alt:…], [nv:…], /[0.5], [ob:1;6.0mm]…) is kept, except the forced heights.
+ */
+function gb_gabc_norhythm($gabc) {
+	$out = '';
+	foreach(gb_spelling_split(gb_gabc_noheights($gabc)) as $p) {
+		$s = $p[1];
+		if($p[0] == 'raw' && $s > '' && $s[0] == '(') {
+			$closed = substr($s, -1) == ')';
+			$snippets = explode('|', substr($s, 1, $closed ? -1 : null));
+			foreach($snippets as $i => $sn) {
+				if($i % 2 == 0) $snippets[$i] = gb_gabc_strip_outside_brackets($sn, "/_[0-5]*|'[01]?|\\.[01]?/");
+			}
+			$s = '('.implode('|', $snippets).($closed ? ')' : '');
+		}
+		$out .= $s;
+	}
+	return $out;
+}
+
+function gb_has_rhythmic_signs($gabc) {
+	return gb_gabc_norhythm($gabc) !== $gabc;
+}
+
+// Removes the matches of $regex in $notes, but not between [ and ]
+function gb_gabc_strip_outside_brackets($notes, $regex) {
+	$out = '';
+	foreach(preg_split('/(\[[^\]]*\]?)/', $notes, -1, PREG_SPLIT_DELIM_CAPTURE) as $i => $part) {
+		$out .= $i % 2 ? $part : preg_replace($regex, '', $part);
+	}
+	return $out;
+}
+
+/*
+ * The <select> of each group of options, for a form: all the options, or only those of $offered
+ * (group => array(name => label), the options a chant page offers); $selected: names of the preselected options.
+ */
+function gb_gabc_options_selects($selected = array(), $offered = null) {
+	global $GB_GABC_OPTIONS;
+	if($offered === null) {
+		$offered = array();
+		foreach($GB_GABC_OPTIONS as $name => $o) {
+			if(isset($o['group'])) $offered[$o['group']][$name] = $o['label'];
+		}
+	}
+	$out = '';
+	foreach($offered as $group => $options) {
+		$out .= '<select name="options[]" aria-label="'.h(GB_GABC_OPTION_GROUPS[$group] ?? $group).'">'."\n"
+			.'<option value="">'.h(GB_GABC_OPTION_GROUPS[$group] ?? $group).': as is</option>'."\n";
+		foreach($options as $name => $label) {
+			$out .= '<option value="'.h($name).'"'.(in_array($name, $selected, true) ? ' selected="selected"' : '').'>'.h($label).'</option>'."\n";
+		}
+		$out .= "</select><br />\n";
+	}
+	return $out;
+}
+
+/*
+ * The forced heights that gregorio would otherwise choose itself (discussed on
+ * https://gregobase.discourse.group/t/overriding-default-positioning/27), in the notes only:
+ *   [oh:h] [uh:l] [oh:m] [oh:h+2mm] [oh:{] … [oh:}] [oh}] …  height of the horizontal episema, alone or over a range
+ *   [hl:0] [hl:1] [ll:0] [ll:1]  space kept for a ledger line between a note and its episema
+ * The episema itself (_), the side of the signs (_0, '1, .0…) and the ledger lines drawn ([oll:…], [ull:…]) are kept.
+ */
+const GB_FORCED_HEIGHTS = '/\[[ou]h(?::[^\]]*|[{}])?\]|\[[hl]l:[01]\]/';
+
+function gb_has_forced_heights($gabc) {
+	foreach(gb_spelling_split($gabc) as $p) {
+		if($p[0] == 'raw' && $p[1] > '' && $p[1][0] == '(' && preg_match(GB_FORCED_HEIGHTS, $p[1])) return true;
+	}
+	return false;
+}
+
+function gb_gabc_noheights($gabc) {
+	$out = '';
+	foreach(gb_spelling_split($gabc) as $p) {
+		$s = $p[1];
+		if($p[0] == 'raw' && $s > '' && $s[0] == '(') $s = preg_replace(GB_FORCED_HEIGHTS, '', $s);
+		$out .= $s;
+	}
+	return $out;
+}
 
 /*
  * The score without its neumes (NABC): in the notes, the GABC and NABC snippets alternate

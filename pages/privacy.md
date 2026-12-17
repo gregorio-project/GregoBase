@@ -3,7 +3,7 @@ GregoBase is a database of Gregorian chant scores, edited by its community. This
 
 ### Data we keep
 
-* **Accounts:** if you register, your username, e-mail address, display name and a hash of your password (never the password itself). Your display name is shown next to your changes, your proofreading and your “Please fix” reports.
+* **Accounts:** if you register, your username, e-mail address, display name and a hash of your password (never the password itself), and the GABC download options you save on your account page. Your display name is shown next to your changes, your proofreading and your “Please fix” reports.
 * **Your contributions:** the scores you add or change, with the date and your account, so that every change can be reviewed and undone.
 * **“Please fix” reports:** if you send one without being logged in, your IP address is kept with it.
 * **Server logs:** the web server records the IP address, browser and pages requested of each visit, for security and troubleshooting. They are deleted after a few weeks.

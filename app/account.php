@@ -1,5 +1,6 @@
 <?php
 include('include/db.php');
+require_once('include/gabc.php');
 
 const GB_EMAIL_CHANGE_LIFETIME = 48 * 3600;
 
@@ -47,6 +48,15 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 			db_exec('UPDATE '.db('users').' SET display_name = ? WHERE id = ?', [$name, (int)$u['id']]);
 			$u['display_name'] = $current_user->display_name = $name;
 			$message = 'Your display name has been changed.';
+		}
+	} elseif($action === 'downloads') {
+		$options = gb_parse_gabc_options($_POST['options'] ?? array());
+		if($options === false) {
+			$errors[] = 'Unknown or incompatible options.';
+		} else {
+			$u['gabc_options'] = implode(',', $options);
+			db_exec('UPDATE '.db('users').' SET gabc_options = ? WHERE id = ?', [$u['gabc_options'], (int)$u['id']]);
+			$message = $options ? 'Your GABC download options have been saved.' : 'The GABC download options are back to “as is”.';
 		}
 	} elseif(!gb_check_password((string)($_POST['current_password'] ?? ''), $u['password_hash'])) {
 		$errors[] = 'Your current password is wrong.';
@@ -98,6 +108,13 @@ echo '<p>Username: <b>'.h($u['login']).'</b> · Registered: '.($u['created'] ? d
 <h3>Display name</h3>
 <form action="'.u('account').'" method="post">'.csrf_field('account-profile').'<input type="hidden" name="action" value="profile" />
 <p><label for="display_name">Shown next to your changes</label><br /><input type="text" name="display_name" id="display_name" value="'.h($u['display_name']).'" maxlength="100" /> <input type="submit" value="Save" /></p>
+</form>
+
+<h3 id="gabc-options">GABC download options</h3>
+<form action="'.u('account').'" method="post">'.csrf_field('account-downloads').'<input type="hidden" name="action" value="downloads" />
+<p>Preselected in the “GABC with options” form of the chant pages. The spelling options only apply to the chants in Latin.</p>
+<p>'.gb_gabc_options_selects(gb_user_gabc_options($u)).'</p>
+<p><input type="submit" value="Save" /></p>
 </form>
 
 <h3>E-mail address</h3>

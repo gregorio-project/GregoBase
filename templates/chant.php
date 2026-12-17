@@ -113,22 +113,22 @@ Please log-in or register if you would like to do it.
 <?php if(count($downloads['gabc']) > 1): ?>
 </ul></li>
 <?php endif; ?>
-<?php if($downloads['gabc'] && $downloads['spelling']): ?>
-<li><details class="spelling"><summary><?= isset($downloads['spelling']['nabc']) && count($downloads['spelling']) == 1 ? 'GABC without the neumes' : (isset($downloads['spelling']['nabc']) ? 'GABC with options' : 'GABC with another spelling') ?></summary>
+<?php if($downloads['gabc'] && $downloads['spelling']):
+	$spelling_only = !array_diff(array_keys($downloads['spelling']), GB_GABC_SPELLING_GROUPS);
+	$has_spelling = (bool)array_intersect(array_keys($downloads['spelling']), GB_GABC_SPELLING_GROUPS);
+	$only = count($downloads['spelling']) == 1 ? array_key_first($downloads['spelling']) : null;
+	$summary = $spelling_only ? 'GABC with another spelling' : (array('nabc' => 'GABC without the neumes')[$only] ?? 'GABC with options'); ?>
+<li><details class="spelling"<?= $downloads['selected'] ? ' open="open"' : '' ?>><summary><?= h($summary) ?></summary>
 <form action="<?= h(u('chant/'.$c['id'].'/gabc')) ?>" method="get">
 <?php if($downloads['elements'] > 1): ?>
 <label>Element <select name="elem"><?php for($i = 1; $i <= $downloads['elements']; $i++): ?><option><?= $i ?></option><?php endfor; ?></select></label><br />
 <?php endif; ?>
-<?php foreach($downloads['spelling'] as $group => $options): ?>
-<select name="options[]" aria-label="<?= h($group) ?>">
-<option value=""><?= h(array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents', 'nabc' => 'Neumes')[$group] ?? $group) ?>: as is</option>
-<?php foreach($options as $name => $label): ?>
-<option value="<?= h($name) ?>"><?= h($label) ?></option>
-<?php endforeach; ?>
-</select><br />
-<?php endforeach; ?>
-<?php if(count($downloads['spelling']) > (isset($downloads['spelling']['nabc']) ? 1 : 0)): ?>
+<?= gb_gabc_options_selects($downloads['selected'], $downloads['spelling']) ?>
+<?php if($has_spelling): ?>
 <small>The spelling options only change the text of the syllables.</small><br />
+<?php endif; ?>
+<?php if($logged_in): ?>
+<small><a href="<?= u('account') ?>#gabc-options"><?= $downloads['selected'] ? 'Your saved choices' : 'Save your usual choices' ?></a></small><br />
 <?php endif; ?>
 <button type="submit">Download</button> <button type="submit" name="view" value="1">View</button>
 </form>
