@@ -47,7 +47,7 @@ Please log-in or register if you would like to do it.
 <p class="popup-buttons"><button type="button" data-close>Close</button></p>
 </dialog>
 <?php endif; ?>
-<?= gb_quality_html($quality, false) ?>
+<?= gb_quality_html($quality, false, $can_waive_quality ? $id : null) ?>
 <?php if($c['cantusid'] > ''): ?>
 <h4>Cantus ID</h4>
 <ul><li><a target="_blank" href="http://cantusindex.org/id/<?= h(rawurlencode($c['cantusid'])) ?>"><?= h($c['cantusid']) ?></a></li></ul>

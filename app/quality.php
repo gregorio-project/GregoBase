@@ -7,8 +7,9 @@
  *   /data-quality/<check>   the scores that fail it
  *
  * Editors (right "quality", see /roles) can ask for a refresh of all the checks, or of one, on the whole base:
- * the background worker runs it. They can also acknowledge that a score doesn't follow a rule (POST action=waive,
- * chant=<id>; unwaive cancels it): the score is no longer listed nor counted until it is changed.
+ * the background worker runs it. They can also mark the failure of a rule by a score as acceptable (POST action=waive,
+ * chant=<id>, back=chant to go back to the page of the score; unwaive cancels it): the score is no longer listed nor
+ * counted until it is changed.
  */
 include('include/db.php');
 include('include/txt.php');
@@ -35,7 +36,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && ($action == 'refresh' ? $can_refresh
 		$errors[] = 'The form has expired. Please try again.';
 	} elseif($action == 'waive' || $action == 'unwaive') {
 		if(!gb_quality_waive($name, $chant, $action == 'waive')) $errors[] = 'Score '.$chant.' follows this rule now.';
-		else gb_redirect(u($here).($action == 'waive' ? '' : '#chant-'.$chant));
+		else gb_redirect(($_POST['back'] ?? '') === 'chant' ? u('chant/'.$chant) : u($here).($action == 'waive' ? '' : '#chant-'.$chant));
 	} elseif(gb_quality_request($name !== '' ? $name : null, $current_user->ID) === null) {
 		$errors[] = 'A refresh is already waiting or under way: try again when it is over.';
 	} else {
@@ -72,7 +73,7 @@ if($name === '') {
 	template('quality', array('checks' => $rows, 'check' => null, 'run' => $run, 'can_refresh' => $can_refresh, 'errors' => $errors,
 		'total' => (int)db_value('SELECT COUNT(*) FROM '.db('chants').' WHERE COALESCE(duplicateof, 0) = 0')));
 } else {
-	// The scores failing the check, and those acknowledged: id, incipit, usage, detail
+	// The scores failing the check, and those marked as acceptable: id, incipit, usage, detail
 	$list = function($failing) use ($txt) {
 		if(!$failing) return array();
 		$scores = array();

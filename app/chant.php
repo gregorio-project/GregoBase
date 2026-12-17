@@ -252,6 +252,7 @@ template('chant', array(
 	'fixes' => $fixes,
 	// The data quality checks it fails, for the contributors
 	'quality' => $logged_in ? gb_quality_of_chant($id) : array(),
+	'can_waive_quality' => $logged_in && !GB_READONLY && gb_can($current_user, 'quality'),
 	'usage' => $c['office-part'] > '' ? ($txt['usage'][$c['office-part']] ?? $c['office-part']) : '',
 	'tags' => $tags,
 	'source_list' => $source_list,
