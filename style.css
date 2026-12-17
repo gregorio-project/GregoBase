@@ -242,11 +242,11 @@ textarea.gabc {
 		padding-top: 0;
 		padding-left: 20px;
 	}
-	#updates {
+	#updates { /* with its padding and border, 278px from the right edge: under the 280px kept by .scores-hub */
 		position: absolute;
 		top: 15px;
 		right:15px;
-		width: 240px;
+		width: 231px;
 		margin-top: 0;
 	}
 }
