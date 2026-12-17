@@ -15,6 +15,7 @@
 require_once(__DIR__.'/gabc.php');
 require_once(__DIR__.'/txt.php');
 require_once(__DIR__.'/template.php');
+require_once(__DIR__.'/language.php');
 
 /*
  * The checks, by name (in the address /data-quality/<name>). Each has a title and a description of its rule, and:
@@ -64,7 +65,7 @@ function gb_quality_checks() {
 		),
 		'incipit-ascii' => array(
 			'title' => 'Incipit in ASCII',
-			'description' => 'The incipit has only ASCII characters: no accents, ligatures (æ, œ) or other letters.',
+			'description' => 'The incipit of a score in Latin has only ASCII letters, digits and spaces: no accents, ligatures (æ, œ), nor punctuation (... , - !). Anything is allowed inside parentheses (an author, a book).',
 			'chant' => 'gb_quality_incipit_ascii',
 			'version' => 1,
 		),
@@ -157,7 +158,9 @@ function gb_quality_usage($c) {
 }
 
 function gb_quality_incipit_ascii($c) {
-	if(!preg_match_all('/[^\x00-\x7F]/u', (string)$c['incipit'], $m)) return array();
+	if(gb_chant_languages($c)[0] !== 'la') return array();
+	$incipit = preg_replace('/\([^()]*\)/u', '', (string)$c['incipit']);
+	if(!preg_match_all('/[^A-Za-z0-9 ]/u', $incipit, $m)) return array();
 	return array('characters '.implode(' ', array_unique($m[0])));
 }
 

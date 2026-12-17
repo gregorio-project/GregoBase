@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 // Rules of data quality checked on a score (include/quality.php)
 final class QualityTest extends TestCase {
 	private function chant($gabc, $fields = array()) {
-		return $fields + array('id' => 1, 'incipit' => 'Kyrie', 'office-part' => 'ky', 'gabc' => json_encode($gabc), 'gabc_verses' => '');
+		return $fields + array('id' => 1, 'incipit' => 'Kyrie', 'office-part' => 'ky', 'language' => 'la', 'gabc' => json_encode($gabc), 'gabc_verses' => '');
 	}
 
 	public function testEveryCheckIsComplete(): void {
@@ -62,6 +62,12 @@ final class QualityTest extends TestCase {
 		$this->assertSame(array('unknown usage "xx"'), gb_quality_usage($this->chant('', array('office-part' => 'xx'))));
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('')));
 		$this->assertSame(array('characters æ é'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Cæli é æ'))));
+		$this->assertSame(array('characters . ,'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Justi... Parasti, 2'))));
+		// Anything inside parentheses; only Latin
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Ave Maria (Dvořák, op. 19)'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Lạy Chúa', 'language' => 'vi'))));
+		$this->assertSame(array('characters ý'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kýrie', 'language' => 'la,en'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kýrie', 'language' => 'en,la'))));
 	}
 
 	public function testRunGivesEveryChantCheck(): void {
