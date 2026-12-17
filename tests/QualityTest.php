@@ -40,6 +40,11 @@ final class QualityTest extends TestCase {
 		$this->assertSame(array('c3: ix (D♭) ×2'), gb_quality_alterations($this->chant('(c3) Ky(ixhi)ri(ixi)e(g)')));
 		// The clef changes; the brackets, the neumes and <v> are left out
 		$this->assertSame(array('c4: gx (G♭)'), gb_quality_alterations($this->chant('(c3) a(gx) (z0::c4) b(gxg[alt:hx]) c(f|hx) <v>(hx)</v>(f)')));
+		// A natural on a C or an F after a sharp on that note, at any octave, even in a former element
+		$this->assertSame(array(), gb_quality_alterations($this->chant('(c4) a(f#f) b(g) c(fyf) d(j#j) e(cyc)')));
+		$this->assertSame(array('c4: fy (F♮)', 'c4: jx (C♭)'), gb_quality_alterations($this->chant('(c4) a(fyf) b(f#f) c(fy) d(jxj)')));
+		$this->assertSame(array('c4: cy (C♮)'), gb_quality_alterations($this->chant('(c4) a(f#f) b(cyc)')));
+		$this->assertSame(array(), gb_quality_alterations($this->chant(array(array('gabc', '(c3) a(h#h)', array()), array('gabc', '(c4) b(cyc)', array())))));
 		// The verses go on with the clef of the last element
 		$this->assertSame(array('c3: iy (D♮)'), gb_quality_alterations($this->chant('(c3) a(g)', array('gabc_verses' => 'b(iyi)'))));
 		$mgabc = array(array('tex', '\gresetinitiallines{0}', array()), array('gabc', '(c4) a(hx)', array()));
