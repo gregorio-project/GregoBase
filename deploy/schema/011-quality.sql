@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS `gregobase_quality` (
   `chant_id` int(11) NOT NULL,
   `detail` text DEFAULT NULL,        -- what was found, e.g. "c3: ix (D♭) ×2"
   `checked` int(11) NOT NULL,        -- time of the check
-  `waived` tinyint(1) NOT NULL DEFAULT 0, -- acknowledged by an editor: not listed until the score is changed
+  `waived` tinyint(1) NOT NULL DEFAULT 0, -- marked as acceptable by an editor: not listed until the score is changed
   PRIMARY KEY (`check_name`, `chant_id`),
   KEY `chant_id` (`chant_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

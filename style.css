@@ -606,7 +606,8 @@ table.quality td { vertical-align: top; padding: 0.3em 1em 0.3em 0; }
 table.quality td.number { text-align: right; }
 .quality-detail { margin-top: 0; }
 form.quality-waive { display: inline; }
-form.quality-waive button { font-size: small; }
+button.link { background: none; border: none; padding: 0; font: inherit; color: #004b91; text-decoration: underline; cursor: pointer; }
+button.link:hover { color: #ff4b33; }
 ul.gregorio-errors code { display: inline; background: none; white-space: pre-wrap; }
 
 /* Entry points to the chants (/scores) and list of the tags (/tags) */
