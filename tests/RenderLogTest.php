@@ -38,4 +38,21 @@ class RenderLogTest extends TestCase {
 		$this->assertSame(array('天 (U+5929) in LibertinusSerif', '- (U+002D) in greciliae, LibertinusSerif-Italic'), tex_log_missing_chars($log));
 		unlink($log);
 	}
+
+	public function testWaitText() {
+		$this->assertSame('less than a minute', gb_duration_text(30));
+		$this->assertSame('about 1 minute', gb_duration_text(70));
+		$this->assertSame('about 3 minutes', gb_duration_text(170));
+		$this->assertSame('about 2 hours', gb_duration_text(7000));
+		$this->assertSame('about 3 days', gb_duration_text(260000));
+		$this->assertSame('Waiting to be rendered (12 scores before it, about 2 minutes)… This page will reload by itself once it is done.',
+			gb_render_wait_text('queued', 12, 130));
+		$this->assertStringStartsWith('Waiting to be rendered…', gb_render_wait_text('queued', 0, 10));
+		$this->assertStringStartsWith('Rendering in progress', gb_render_wait_text('running', 0, 5));
+		$this->assertSame('', gb_render_wait_text('done', 0, 0));
+	}
+
+	public function testRenderStatusRoute() {
+		$this->assertSame(array('chant_render_status', array('id' => '5')), gb_route('chant/5/render-status'));
+	}
 }

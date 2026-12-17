@@ -21,6 +21,7 @@ const GB_ROUTES = array(
 	'chant/(\d+)/edit' => array('chant_edit', 'id'),
 	'chant/(\d+)/editorial' => array('chant_editorial', 'id'),
 	'chant/(\d+)/image' => array('chant_img', 'id'),
+	'chant/(\d+)/render-status' => array('chant_render_status', 'id'),
 	'chant/(\d+)/(gabc|pdf|svg|eps|png)' => array('download', 'id', 'format'),
 	'chant/(\d+)/history/(\d+)/(\d+)' => array('history', 'id', 'time', 'user'),
 	'incipit(?:/([^/]+))?' => array('incipit', 'letter'),
