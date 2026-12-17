@@ -70,6 +70,23 @@ final class QualityTest extends TestCase {
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kýrie', 'language' => 'en,la'))));
 	}
 
+	public function testEuouae(): void {
+		$ant = '(c4) Al(g)le(h)lú(g){ia}.(f.) (::) ';
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'<eu>E(h) u(h) o(g) u(f) a(gh) e.</eu>(g.) (::)')));
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'<eu>E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)</eu>()')));
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'<eu>(::) E(h) u(h) o(g) u(f) a(gh) e.(g.) </eu>(::)')));
+		$this->assertSame(array('EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant.'E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)')));
+		$this->assertSame(array('EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant.'e(h) U(h) o,(g) u(f) A(gh) e(g.) (::)')));
+		$this->assertSame(array('EUOUAE without <eu> before it'), gb_quality_euouae($this->chant($ant.'E(h) u(h) o(g) u(f) a(gh) e</eu>(g.) (::)')));
+		$this->assertSame(array('EUOUAE without </eu> after it'), gb_quality_euouae($this->chant($ant.'<eu>E(h) u(h) o(g) u(f) a(gh) e(g.) (::)')));
+		// A double bar inside a group of notes
+		$this->assertSame(array('EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant('(c4) a(f.::) E(h) u(h) o(g) u(f) a(gh) e.(g.::)')));
+		// Not the last section, or other words
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'E(h) u(h) o(g) u(f) a(gh) e.(g.) (::) <i>T. P.</i> Al(g)le(h)lú(g){ia}.(f.) (::)')));
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'Sæ(h)cu(h)ló(g)rum(f) A(gh)men.(g.) (::)')));
+		$this->assertSame(array('verses: EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant, array('gabc_verses' => '(::) E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)'))));
+	}
+
 	public function testRunGivesEveryChantCheck(): void {
 		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
 		$this->assertSame(array_keys(array_filter(gb_quality_checks(), function($c) { return isset($c['chant']); })), array_keys($r));

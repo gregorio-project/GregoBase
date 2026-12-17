@@ -69,6 +69,12 @@ function gb_quality_checks() {
 			'chant' => 'gb_quality_incipit_ascii',
 			'version' => 1,
 		),
+		'euouae' => array(
+			'title' => 'EUOUAE',
+			'description' => 'When the last section between two double bars (::) has EUOUAE for its text (any case, with or without dots or commas), it is between <eu> and </eu>.',
+			'chant' => 'gb_quality_euouae',
+			'version' => 1,
+		),
 	);
 }
 
@@ -162,6 +168,43 @@ function gb_quality_incipit_ascii($c) {
 	$incipit = preg_replace('/\([^()]*\)/u', '', (string)$c['incipit']);
 	if(!preg_match_all('/[^A-Za-z0-9 ]/u', $incipit, $m)) return array();
 	return array('characters '.implode(' ', array_unique($m[0])));
+}
+
+// The GABC of a score cut at its double bars, (::) or a group of notes that ends with :: such as (f.::)
+function gb_gabc_double_bar_sections($gabc) {
+	return preg_split('/\([^()]*::\s*\)/', $gabc);
+}
+
+// $text with everything but the text of the syllables blanked out (same length, so that positions are kept):
+// the notes, the tags and their verbatim TeX, <sp>…</sp>, translations […] and braces
+function gb_gabc_lyrics_blanked($text) {
+	return preg_replace_callback('#<v>.*?</v>|<sp>.*?</sp>|\([^()]*\)|\[[^\]]*\]|<[^>]*>|[{}]#s', function($m) { return str_repeat(' ', strlen($m[0])); }, $text);
+}
+
+function gb_quality_euouae($c) {
+	$texts = gb_quality_gabcs($c);
+	if(($c['gabc_verses'] ?? '') > '') $texts['verses'] = $c['gabc_verses'];
+	$problems = array();
+	foreach($texts as $k => $gabc) {
+		$sections = gb_gabc_double_bar_sections($gabc);
+		$n = count($sections);
+		if($n < 3) continue;
+		$section = $sections[$n - 2];
+		$lyrics = gb_gabc_lyrics_blanked($section);
+		if(strtolower(preg_replace('/[\s.,]/', '', $lyrics)) !== 'euouae') continue;
+		// From the first to the last letter of EUOUAE
+		preg_match('/[A-Za-z]/', $lyrics, $first, PREG_OFFSET_CAPTURE);
+		preg_match('/[A-Za-z][^A-Za-z]*$/', $lyrics, $last, PREG_OFFSET_CAPTURE);
+		// <eu> may be just before the double bar that opens the section, </eu> just after the one that closes it
+		$open = strpos($section, '<eu>');
+		$opened = ($open !== false && $open < $first[0][1]) || preg_match('/<eu>\s*$/', $sections[$n - 3]);
+		$close = strrpos($section, '</eu>');
+		$closed = ($close !== false && $close > $last[0][1]) || preg_match('/^\s*<\/eu>/', $sections[$n - 1]);
+		if($opened && $closed) continue;
+		$where = $k === 'verses' ? 'verses: ' : gb_quality_element($k, $c);
+		$problems[] = $where.(!$opened && !$closed ? 'EUOUAE without <eu> </eu>' : (!$opened ? 'EUOUAE without <eu> before it' : 'EUOUAE without </eu> after it'));
+	}
+	return $problems;
 }
 
 // Problems reported on the scores and not fixed yet: the first one of each score
