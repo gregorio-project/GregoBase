@@ -16,6 +16,7 @@
  */
 
 require_once(__DIR__.'/render_queue.php');
+require_once(__DIR__.'/quality.php');
 
 // Fields of gregobase_chants a contributor can change (id, copyrighted and duplicateof aside)
 const GB_CHANT_FIELDS = array('incipit','cantusid','version','language','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
@@ -130,7 +131,9 @@ function gb_changeset_insert($user_id, $chant_id, $comment, $meta = array()) {
  *   'id' => chant id (0 for a new chant in a dry run), 'created' => bool, 'changed' => bool,
  *   'changeset' => 'time|chant|user' or null, 'changes' => field => array('old' => ..., 'new' => ...),
  *   'render' => bool (a new rendering is needed), 'dry_run' => bool)
- *   'revision' => revision of the chant after the write)
+ *   'revision' => revision of the chant after the write,
+ *   'quality' => the data quality checks the chant fails, name => problems (include/quality.php): the write is
+ *     made all the same)
  * Throws InvalidArgumentException when chant $id doesn't exist.
  */
 function gb_chant_save($id, $input, $user_id, $meta = array()) {
@@ -158,6 +161,7 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 		$result = $current ? gb_chant_update($current, $input, $user_id, $meta) : gb_chant_insert($input, $user_id, $meta);
 		$result['revision'] = gb_chant_revision(gb_chant_load($result['id']));
 		if($dry) {
+			$result['quality'] = array_filter(gb_quality_run(db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$result['id']])));
 			$pdo->rollBack();
 			if(!$current) {
 				$result['id'] = 0;
@@ -173,6 +177,8 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 		throw $e;
 	}
 	$result['dry_run'] = $dry;
+	// Once the chant is saved: a check that fails never stops a write
+	if(!$dry) $result['quality'] = gb_quality_check_chant($result['id']);
 	if(!$dry && $result['render'] && gb_render_worker_alive()) gb_render_request($result['id'], $user_id);
 	return $result;
 }

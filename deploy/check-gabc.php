@@ -2,8 +2,10 @@
 /*
  * Checks the scores with gregorio, without TeX and without touching their images: the messages
  * of gregorio are stored in gregobase_renderings (check_*) and the scores with errors are listed
- * by gregorio-errors.php. Every rendering stores the same verdict, so this is only needed for
+ * on /data-quality/gregorio. Every rendering stores the same verdict, so this is only needed for
  * the scores rendered before (e.g. with gregorio 5.2.1) or after an upgrade of gregorio.
+ * Without --all nor --id, it does what a refresh of the check "gregorio" asked on /data-quality does
+ * in the background (include/quality.php), in the foreground.
  *
  *   php deploy/check-gabc.php [--all] [--id N] [--quiet]
  *
@@ -24,11 +26,10 @@ chdir($root);
 require($root.'/include/db.php');
 require_once($root.'/include/render.php');
 require_once($root.'/include/render_queue.php');
+require_once($root.'/include/quality.php');
 
 // Version of gregorio installed: the scores already checked with it are skipped
-$out = array();
-exec('gregorio --version 2>&1', $out);
-$version = preg_match('/gregorio (\d+(?:\.\d+)*)/i', implode("\n", $out), $m) ? $m[1] : null;
+$version = gb_quality_gregorio_version();
 if(!$version) {
 	fwrite(STDERR, "gregorio not found\n");
 	exit(1);
@@ -51,12 +52,9 @@ $n = $errors = 0;
 foreach($ids as $id) {
 	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [intval($id)]);
 	if(!$c) continue;
-	$check = gb_check_chant($c);
-	if(!$check['gregorio_version']) {
-		// gregorio wrote nothing (the score is entirely TeX, or gregorio failed): recorded without version
-		$check['gregorio_version'] = $version;
-	}
-	gb_check_store($id, $check);
+	// The same check as a refresh of the check "gregorio" on /data-quality
+	$check = gb_quality_refresh_gregorio($c, true);
+	if(!$check) continue;
 	$n++;
 	if($check['errors']) $errors++;
 	if($n % 500 == 0) say("$n checked, $errors with errors");

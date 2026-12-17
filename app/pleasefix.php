@@ -4,7 +4,7 @@ include('include/db.php');
 $title = 'Reported problems';
 include('include/header.php');
 echo "<h2>$title</h2>\n";
-echo '<p class="version">See also the <a href="'.u('gregorio-errors').'">scores where gregorio reports errors</a>.</p>'."\n";
+echo '<p class="version">See also the <a href="'.u('data-quality/gregorio').'">scores where gregorio reports errors</a>, and the other rules of <a href="'.u('data-quality').'">data quality</a>.</p>'."\n";
 $sql = 'SELECT * FROM '.db('pleasefix').' WHERE fixed = 0 ORDER BY `time`';
 $req = db_query($sql);
 if($req->rowCount() > 0) {

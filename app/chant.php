@@ -7,6 +7,7 @@ require_once('include/gregorio.php');
 require_once('include/gabc.php');
 require_once('include/render_queue.php');
 require_once('include/duplicates.php');
+require_once('include/quality.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -249,6 +250,8 @@ template('chant', array(
 	'can_editorial' => $logged_in && !GB_READONLY && gb_can($current_user, 'editorial'),
 	'score' => $score,
 	'fixes' => $fixes,
+	// The data quality checks it fails, for the contributors
+	'quality' => $logged_in ? gb_quality_of_chant($id) : array(),
 	'usage' => $c['office-part'] > '' ? ($txt['usage'][$c['office-part']] ?? $c['office-part']) : '',
 	'tags' => $tags,
 	'source_list' => $source_list,

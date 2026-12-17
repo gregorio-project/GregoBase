@@ -1,0 +1,72 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+// Rules of data quality checked on a score (include/quality.php)
+final class QualityTest extends TestCase {
+	private function chant($gabc, $fields = array()) {
+		return $fields + array('id' => 1, 'incipit' => 'Kyrie', 'office-part' => 'ky', 'gabc' => json_encode($gabc), 'gabc_verses' => '');
+	}
+
+	public function testEveryCheckIsComplete(): void {
+		foreach(gb_quality_checks() as $name => $check) {
+			$this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $name); // address /data-quality/<name>
+			$this->assertNotEmpty($check['title']);
+			$this->assertNotEmpty($check['description']);
+			$this->assertIsInt($check['version']);
+			$this->assertTrue(isset($check['chant']) xor isset($check['failing']), $name);
+			foreach(array('chant', 'failing', 'refresh') as $f) {
+				if(isset($check[$f])) $this->assertTrue(is_callable($check[$f]), $name.' '.$f);
+			}
+		}
+	}
+
+	public function testPitchNames(): void {
+		$this->assertSame('B', gb_gabc_pitch_name('c4', 'i'));
+		$this->assertSame('B', gb_gabc_pitch_name('c4', 'b'));
+		$this->assertSame('E', gb_gabc_pitch_name('c4', 'e'));
+		$this->assertSame('B', gb_gabc_pitch_name('c3', 'g'));
+		$this->assertSame('E', gb_gabc_pitch_name('c3', 'c'));
+		$this->assertSame('B', gb_gabc_pitch_name('c2', 'e'));
+		$this->assertSame('E', gb_gabc_pitch_name('c2', 'h'));
+		$this->assertSame('B', gb_gabc_pitch_name('f3', 'd'));
+		$this->assertSame('B', gb_gabc_pitch_name('f3', 'k'));
+		$this->assertSame('E', gb_gabc_pitch_name('f3', 'g'));
+		$this->assertSame('F', gb_gabc_pitch_name('f3', 'h'));
+		$this->assertSame('B', gb_gabc_pitch_name('f2', 'i'));
+	}
+
+	public function testAlterations(): void {
+		$this->assertSame(array(), gb_quality_alterations($this->chant('(c4) Ky(ixhi)ri(g)e(eyf) (::) (c3) e(gxg)')));
+		$this->assertSame(array('c3: ix (D♭) ×2'), gb_quality_alterations($this->chant('(c3) Ky(ixhi)ri(ixi)e(g)')));
+		// The clef changes; the brackets, the neumes and <v> are left out
+		$this->assertSame(array('c4: gx (G♭)'), gb_quality_alterations($this->chant('(c3) a(gx) (z0::c4) b(gxg[alt:hx]) c(f|hx) <v>(hx)</v>(f)')));
+		// The verses go on with the clef of the last element
+		$this->assertSame(array('c3: iy (D♮)'), gb_quality_alterations($this->chant('(c3) a(g)', array('gabc_verses' => 'b(iyi)'))));
+		$mgabc = array(array('tex', '\gresetinitiallines{0}', array()), array('gabc', '(c4) a(hx)', array()));
+		$this->assertSame(array('element 2: c4: hx (A♭)'), gb_quality_alterations($this->chant($mgabc)));
+	}
+
+	public function testClef(): void {
+		$this->assertSame(array(), gb_quality_clef($this->chant("name: x;\n%%\n% comment f(g)\n(c4) Ky(f)")));
+		$this->assertSame(array(), gb_quality_clef($this->chant('<c>T.P.</c>() (cb3) a(g)')));
+		$this->assertSame(array('no clef before the first note'), gb_quality_clef($this->chant('Ky(f)ri(g)e (c4)')));
+		$this->assertSame(array('the clef c4 is outside the parentheses: c4()'), gb_quality_clef($this->chant('c4() Ky(f)')));
+		$this->assertSame(array(), gb_quality_clef($this->chant('')));
+		$mgabc = array(array('gabc', '(c4) a(f)', array()), array('tex', 'x', array()), array('gabc', 'b(g)', array()));
+		$this->assertSame(array('element 3: no clef before the first note'), gb_quality_clef($this->chant($mgabc)));
+	}
+
+	public function testUsageAndIncipit(): void {
+		$this->assertSame(array(), gb_quality_usage($this->chant('')));
+		$this->assertSame(array('no usage'), gb_quality_usage($this->chant('', array('office-part' => null))));
+		$this->assertSame(array('unknown usage "xx"'), gb_quality_usage($this->chant('', array('office-part' => 'xx'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('')));
+		$this->assertSame(array('characters æ é'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Cæli é æ'))));
+	}
+
+	public function testRunGivesEveryChantCheck(): void {
+		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
+		$this->assertSame(array_keys(array_filter(gb_quality_checks(), function($c) { return isset($c['chant']); })), array_keys($r));
+		$this->assertSame(array('clef', 'incipit-ascii'), array_keys(array_filter($r)));
+	}
+}

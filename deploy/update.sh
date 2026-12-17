@@ -9,7 +9,8 @@
 # After the update, deploy/migrate.php brings the database up to date, and the nightly export of the
 # open data (deploy/export.php, gregobase-export@<site>.timer) is set up if it isn't there yet.
 # So is the rendering worker (deploy/render-worker.php, gregobase-render@<site>), restarted after an update,
-# and the PDF worker (deploy/pdf-worker.php, gregobase-pdf@<site>).
+# and the PDF worker (deploy/pdf-worker.php, gregobase-pdf@<site>), and the data quality worker
+# (deploy/quality-worker.php, gregobase-quality@<site>).
 #
 # Root never runs code from the site's checkout, which the site's user (that is, PHP) can change:
 # migrate.php and the installed scripts come from root's own copy of the repository
@@ -158,6 +159,17 @@ ensure_pdf() {
 	fi
 }
 
+# Data quality worker (refreshes of /data-quality), set up once with install.sh --quality-only, restarted after an update
+ensure_quality() {
+	[ -f "$RUN/deploy/install.sh" ] && grep -q -- --quality-only "$RUN/deploy/install.sh" && [ -d /run/systemd/system ] || return 0
+	[ -f "$PUBLIC/deploy/quality-worker.php" ] || return 0
+	if ! systemctl -q is-enabled "gregobase-quality@$SITE.service" 2>/dev/null; then
+		bash "$RUN/deploy/install.sh" --site "$SITE" --domain "$DOMAIN" --quality-only
+	elif [ "${1:-}" = restart ]; then
+		systemctl restart "gregobase-quality@$SITE.service"
+	fi
+}
+
 mirror_fetch
 NEW=$(git --git-dir="$MIRROR" rev-parse --verify --quiet "refs/heads/$BRANCH^{commit}") \
 	|| { echo "No branch $BRANCH in $REPO" >&2; exit 1; }
@@ -172,6 +184,7 @@ if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
 	ensure_export
 	ensure_render
 	ensure_pdf
+	ensure_quality
 	exit 0
 fi
 
@@ -240,3 +253,4 @@ install_tools
 ensure_export
 ensure_render restart
 ensure_pdf restart
+ensure_quality restart

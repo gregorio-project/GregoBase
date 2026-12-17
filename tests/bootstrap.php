@@ -20,3 +20,4 @@ require_once __DIR__.'/../include/tags.php';
 require_once __DIR__.'/../include/sources_edit.php';
 require_once __DIR__.'/../include/pages.php';
 require_once __DIR__.'/../include/source_pdf.php';
+require_once __DIR__.'/../include/quality.php';

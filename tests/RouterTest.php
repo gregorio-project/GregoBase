@@ -17,6 +17,8 @@ class RouterTest extends TestCase {
 		$this->assertSame(array('incipit', array('letter' => 'Æ')), gb_route('incipit/%C3%86'));
 		$this->assertSame(array('source', array('id' => 'none')), gb_route('source/none'));
 		$this->assertSame(array('source_edit', array()), gb_route('source/new'));
+		$this->assertSame(array('quality', array('check' => '')), gb_route('data-quality'));
+		$this->assertSame(array('quality', array('check' => 'incipit-ascii')), gb_route('data-quality/incipit-ascii'));
 		$this->assertSame(array('source_edit', array('id' => '12')), gb_route('source/12/edit'));
 		$this->assertSame(array('source_import', array('id' => '12')), gb_route('source/12/import'));
 		$this->assertSame(array('tag_suggestions', array()), gb_route('tags/suggestions'));
@@ -62,6 +64,8 @@ class RouterTest extends TestCase {
 		$this->assertSame('/register', gb_legacy_url('wp-login', array('action' => 'register')));
 		$this->assertSame('/login?redirect_to=%2Fchant%2F1', gb_legacy_url('wp-login', array('redirect_to' => '/chant/1')));
 		$this->assertSame('/updates?days=30', gb_legacy_url('updates', array('days' => '30')));
+		$this->assertSame('/pleasefix', gb_legacy_url('pleasefix', array()));
+		$this->assertSame('/data-quality/gregorio', gb_legacy_url('gregorio-errors', array()));
 		$this->assertNull(gb_legacy_url('nothing', array()));
 	}
 }
