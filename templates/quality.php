@@ -1,5 +1,5 @@
 <?php /* Data quality (app/quality.php): the checks ($checks), or the scores failing one ($check, $scores, or the HTML
-   of their list given by the check, $details_html), and those marked as acceptable ($waived) */ ?>
+   of their list given by the check, $details_html): $count, $page of $pages; and those marked as acceptable ($waived) */ ?>
 <div class="page">
 <?php
 // When a check was last run on the whole base
@@ -27,7 +27,7 @@ Click on a number to see the scores.</p>
 <?php else: ?>
 <h2>Data quality: <?= h($check['title']) ?></h2>
 <p><?= h($check['description']) ?></p>
-<p class="version"><?= count($scores) ?> scores don't follow this rule<?= $waived ? ', and '.count($waived).' marked as acceptable' : '' ?>. <?= $state_html($check) ?>.
+<p class="version"><?= $count ?> scores don't follow this rule<?= $waived ? ', and '.count($waived).' marked as acceptable' : '' ?>. <?= $state_html($check) ?>.
 <?php if($check['page']): ?>Details on the page <a href="<?= u($check['page']) ?>"><?= h($check['page']) ?></a>.<?php endif; ?>
 <a href="<?= u('data-quality') ?>">All the rules</a>.</p>
 <?php endif; ?>
@@ -63,9 +63,19 @@ $score_html = function($s, $waive) use ($can_waive, $check) {
 		.'<div class="quality-detail">'.h($s['detail']).($can_waive ? ' · '.gb_quality_waive_link($check['name'], $s['id'], $waive) : '')."</div>\n";
 };
 ?>
+<?php
+$nav = '';
+if($pages > 1) {
+	$page_link = function($p, $text) use ($check) { return '<a href="'.h(u('data-quality/'.$check['name'], array('page' => $p > 1 ? $p : null))).'">'.$text.'</a>'; };
+	$nav = '<p class="account-pages">'.($page > 1 ? $page_link($page - 1, '← previous') : '<span>← previous</span>').' · page '.$page.' of '.$pages.' · '
+		.($page < $pages ? $page_link($page + 1, 'next →') : '<span>next →</span>')."</p>\n";
+}
+?>
+<?= $nav ?>
 <?php foreach($scores as $s): ?>
 <?= $score_html($s, true) ?>
 <?php endforeach; ?>
+<?= $nav ?>
 <?php if($waived): ?>
 <details class="quality-waived"><summary>Marked as acceptable: <?= count($waived) ?></summary>
 <p class="version">These scores don't follow the rule, but an editor marked them as right as they are.

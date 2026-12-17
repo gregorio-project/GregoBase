@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS `gregobase_quality_checks` (
   `version` int(11) NOT NULL,
   `refreshed` int(11) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
--- Refreshes asked by the editors, run by the background worker (deploy/pdf-worker.php) a slice at a time
+-- Refreshes asked by the editors, run by the background worker (deploy/quality-worker.php) a slice at a time
 CREATE TABLE IF NOT EXISTS `gregobase_quality_runs` (
   `id` int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `check_name` varchar(64) DEFAULT NULL,  -- NULL: all the checks

@@ -4,7 +4,7 @@
  * and the scores failing one of them.
  *
  *   /data-quality           the checks
- *   /data-quality/<check>   the scores that fail it
+ *   /data-quality/<check>   the scores that fail it, 100 a page (&page=N)
  *
  * Editors (right "quality", see /roles) can ask for a refresh of all the checks, or of one, on the whole base:
  * the background worker runs it. They can also mark the failure of a rule by a score as acceptable (POST action=waive,
@@ -30,11 +30,12 @@ $can_waive = $logged_in && !GB_READONLY && gb_can($current_user, 'quality') && i
 
 $errors = array();
 $action = (string)($_POST['action'] ?? 'refresh');
-if($_SERVER['REQUEST_METHOD'] === 'POST' && ($action == 'refresh' ? $can_refresh : $can_waive)) {
+$waiving = $action == 'waive' || $action == 'unwaive';
+if($_SERVER['REQUEST_METHOD'] === 'POST' && ($action == 'refresh' ? $can_refresh : $waiving && $can_waive)) {
 	$chant = intval($_POST['chant'] ?? 0);
 	if(!csrf_check($_POST, 'quality')) {
 		$errors[] = 'The form has expired. Please try again.';
-	} elseif($action == 'waive' || $action == 'unwaive') {
+	} elseif($waiving) {
 		if(!gb_quality_waive($name, $chant, $action == 'waive')) $errors[] = 'Score '.$chant.' follows this rule now.';
 		else gb_redirect(($_POST['back'] ?? '') === 'chant' ? u('chant/'.$chant) : u($here).($action == 'waive' ? '' : '#chant-'.$chant));
 	} elseif(gb_quality_request($name !== '' ? $name : null, $current_user->ID) === null) {
@@ -84,8 +85,15 @@ if($name === '') {
 		return $scores;
 	};
 	$check = $checks[$name];
+	// A check with its own list (details) doesn't need these; the others, 100 scores a page
+	$failing = gb_quality_failing($name);
+	$scores = isset($check['details']) ? array() : $list($failing);
+	$per_page = 100;
+	$pages = max(1, (int)ceil(count($scores) / $per_page));
+	$page = min($pages, max(1, (int)($_GET['page'] ?? 1)));
 	template('quality', array('check' => array('name' => $name, 'title' => $check['title'], 'description' => $check['description'],
-		'page' => $check['page'] ?? null) + $state($name), 'scores' => $list(gb_quality_failing($name)), 'waived' => $list(gb_quality_failing($name, true)),
+		'page' => $check['page'] ?? null) + $state($name), 'count' => isset($check['details']) ? count($failing) : count($scores), 'scores' => array_slice($scores, ($page - 1) * $per_page, $per_page),
+		'page' => $page, 'pages' => $pages, 'waived' => isset($check['details']) ? array() : $list(gb_quality_failing($name, true)),
 		'details_html' => isset($check['details']) ? call_user_func($check['details']) : null, 'run' => $run, 'can_refresh' => $can_refresh,
 		'can_waive' => $can_waive, 'errors' => $errors));
 }
