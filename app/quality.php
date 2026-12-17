@@ -1,0 +1,80 @@
+<?php
+/*
+ * Data quality (include/quality.php): the rules the scores should follow, with the number of scores failing each,
+ * and the scores failing one of them.
+ *
+ *   /data-quality           the checks
+ *   /data-quality/<check>   the scores that fail it
+ *
+ * Editors (right "quality", see /roles) can ask for a refresh of all the checks, or of one, on the whole base:
+ * the background worker runs it.
+ */
+include('include/db.php');
+include('include/txt.php');
+require_once('include/readonly.php');
+require_once('include/template.php');
+require_once('include/quality.php');
+
+$checks = gb_quality_checks();
+$name = (string)($_GET['check'] ?? '');
+if($name !== '' && !isset($checks[$name])) {
+	http_response_code(404);
+	die('No such check');
+}
+$here = $name !== '' ? 'data-quality/'.$name : 'data-quality';
+$can_refresh = $logged_in && !GB_READONLY && gb_can($current_user, 'quality') && ($name === '' || gb_quality_refreshable($checks[$name]));
+
+$errors = array();
+if($can_refresh && $_SERVER['REQUEST_METHOD'] === 'POST') {
+	if(!csrf_check($_POST, 'quality')) {
+		$errors[] = 'The form has expired. Please try again.';
+	} elseif(gb_quality_request($name !== '' ? $name : null, $current_user->ID) === null) {
+		$errors[] = 'A refresh is already waiting or under way: try again when it is over.';
+	} else {
+		gb_redirect(u($here));
+	}
+}
+
+// The refresh waiting or under way
+$run = gb_quality_current_run();
+if($run) {
+	$run['label'] = $run['check_name'] === null ? 'all the checks' : 'the check "'.($checks[$run['check_name']]['title'] ?? $run['check_name']).'"';
+	$run['by'] = $run['requested_by'] ? user_display_name($run['requested_by']) : '';
+	$run['worker'] = gb_quality_worker_alive();
+}
+
+// State of a check: when it was last refreshed on the whole base, and whether its rule changed since
+$states = gb_quality_states();
+$state = function($n) use ($checks, $states) {
+	$check = $checks[$n];
+	if(isset($check['failing'])) return array('live' => true, 'refreshed' => $states[$n]['refreshed'] ?? null, 'outdated' => false);
+	$s = $states[$n] ?? null;
+	return array('live' => false, 'refreshed' => $s ? (int)$s['refreshed'] : null, 'outdated' => $s && (int)$s['version'] !== (int)$check['version']);
+};
+
+$title = $name !== '' ? 'Data quality - '.$checks[$name]['title'] : 'Data quality';
+include('include/header.php');
+if($name === '') {
+	$counts = gb_quality_counts();
+	$rows = array();
+	foreach($checks as $n => $check) {
+		$rows[] = array('name' => $n, 'title' => $check['title'], 'description' => $check['description'], 'count' => $counts[$n],
+			'page' => $check['page'] ?? null) + $state($n);
+	}
+	template('quality', array('checks' => $rows, 'check' => null, 'run' => $run, 'can_refresh' => $can_refresh, 'errors' => $errors,
+		'total' => (int)db_value('SELECT COUNT(*) FROM '.db('chants').' WHERE COALESCE(duplicateof, 0) = 0')));
+} else {
+	$failing = gb_quality_failing($name);
+	$scores = array();
+	if($failing) {
+		$ids = array_map('intval', array_keys($failing));
+		foreach(db_all('SELECT id, incipit, `office-part` FROM '.db('chants').' WHERE id IN ('.db_placeholders($ids).') ORDER BY incipit, id', $ids) as $r) {
+			$scores[] = array('id' => $r['id'], 'incipit' => $r['incipit'], 'usage' => $txt['usage'][$r['office-part']] ?? '', 'detail' => $failing[$r['id']]);
+		}
+	}
+	$check = $checks[$name];
+	template('quality', array('check' => array('name' => $name, 'title' => $check['title'], 'description' => $check['description'],
+		'page' => $check['page'] ?? null) + $state($name), 'scores' => $scores,
+		'details_html' => isset($check['details']) ? call_user_func($check['details']) : null, 'run' => $run, 'can_refresh' => $can_refresh, 'errors' => $errors));
+}
+include('include/footer.php');

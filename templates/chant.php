@@ -1,6 +1,6 @@
 <?php
 /* Page of a chant (chant.php): the score on the left, its information on the right.
- * $c: row of gregobase_chants; $score, $fixes, $tags, $source_list, $source_pages, $proof, $downloads, $history: see chant.php */
+ * $c: row of gregobase_chants; $score, $fixes, $quality, $tags, $source_list, $source_pages, $proof, $downloads, $history: see chant.php */
 ?>
 <div class="chant">
 <div id="score">
@@ -47,6 +47,7 @@ Please log-in or register if you would like to do it.
 <p class="popup-buttons"><button type="button" data-close>Close</button></p>
 </dialog>
 <?php endif; ?>
+<?= gb_quality_html($quality, false) ?>
 <?php if($c['cantusid'] > ''): ?>
 <h4>Cantus ID</h4>
 <ul><li><a target="_blank" href="http://cantusindex.org/id/<?= h(rawurlencode($c['cantusid'])) ?>"><?= h($c['cantusid']) ?></a></li></ul>

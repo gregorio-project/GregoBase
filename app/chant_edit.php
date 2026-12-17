@@ -94,6 +94,7 @@ if(GB_READONLY) {
 	$r = gb_chant_save($id, chant_form_input($mypost, $c), intval($current_user->ID));
 	if($r['changed']) {
 		$chgset = $r['changeset'];
+		echo gb_quality_html($r['quality']);
 		echo '<form action="'.u('chant/'.$id.'/edit').'" method="post">'.csrf_field('edit-'.$id).'<input type="hidden" name="changeset" value="'.h($chgset).'" />';
 		echo "<h4>Please describe your changes</h4>\n".'<input name="comment" style="width:640px" />'."<br />\n";
 		$sql = 'SELECT * FROM '.db('pleasefix').' WHERE chant_id = ? AND fixed = 0';
@@ -113,6 +114,7 @@ if(GB_READONLY) {
 		}
 	} else {
 		echo "<p>No changes made</p>";
+		echo gb_quality_html($r['quality']);
 	}
 } else {
 	$gabc = json_decode($c['gabc'] ?? '');

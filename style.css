@@ -601,6 +601,10 @@ dialog.popup::backdrop {
 .render-error { color: #b00; }
 .render-log { font-size: small; color: #555; max-width: 640px; }
 .render-log pre { white-space: pre-wrap; max-height: 20em; overflow: auto; background: #f6f6f6; padding: 6px; }
+/* Data quality (templates/quality.php) */
+table.quality td { vertical-align: top; padding: 0.3em 1em 0.3em 0; }
+table.quality td.number { text-align: right; }
+.quality-detail { margin-top: 0; }
 ul.gregorio-errors code { display: inline; background: none; white-space: pre-wrap; }
 
 /* Entry points to the chants (/scores) and list of the tags (/tags) */

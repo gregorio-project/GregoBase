@@ -1,0 +1,428 @@
+<?php
+/*
+ * Data quality: the rules the scores should follow, each with its check (/data-quality).
+ *
+ * The rules are defined here, by name (gb_quality_checks()): adding, changing or removing one needs no migration.
+ * Saving a score runs the checks of the score (gb_chant_save): a score that fails some is saved all the same, and
+ * the contributor is told. An editor can also refresh a check, or all of them, on the whole base: the worker
+ * deploy/quality-worker.php (service gregobase-quality@<site>, with the lowest priority) then checks the scores
+ * a slice at a time. In the foreground: php deploy/quality.php.
+ *
+ * gregobase_quality has a row for each check a score fails; gregobase_quality_checks the time of the last
+ * refresh of each check, and the version of its rule then (deploy/schema/011-quality.sql).
+ */
+
+require_once(__DIR__.'/gabc.php');
+require_once(__DIR__.'/txt.php');
+require_once(__DIR__.'/template.php');
+
+/*
+ * The checks, by name (in the address /data-quality/<name>). Each has a title and a description of its rule, and:
+ *   'chant'   function of a row of gregobase_chants giving the problems found (short texts, none when the score
+ *             passes): run when a score is saved and by a refresh, its results are kept in gregobase_quality;
+ *   or 'failing' function giving the failing scores, chant id => detail, for a check whose state is kept
+ *             elsewhere, with optionally 'refresh', function of a row run on each score by a refresh;
+ *   'details' function giving the HTML of the list of the failing scores, in place of the plain list with their
+ *             detail (/data-quality/<name>);
+ *   'page'    another page with more details, if any;
+ *   'version' of the rule: to increase when it changes, so that the results of the former rule show as outdated.
+ */
+function gb_quality_checks() {
+	return array(
+		'reported' => array(
+			'title' => 'Problems reported',
+			'description' => 'No problem reported by a user on the page of the score is waiting to be fixed.',
+			'failing' => 'gb_quality_reported',
+			'page' => 'pleasefix',
+			'version' => 1,
+		),
+		'gregorio' => array(
+			'title' => 'gregorio errors',
+			'description' => 'gregorio reads the GABC without errors, and the last rendering didn\'t fail. Checked by each rendering; a refresh checks the scores not checked yet with the installed version of gregorio (after an upgrade: long).',
+			'failing' => 'gb_quality_gregorio',
+			'refresh' => 'gb_quality_refresh_gregorio',
+			'details' => 'gb_quality_gregorio_details',
+			'version' => 1,
+		),
+		'clef' => array(
+			'title' => 'Clef',
+			'description' => 'Each GABC element starts with a clef, inside the parentheses: (c4), not c4().',
+			'chant' => 'gb_quality_clef',
+			'version' => 1,
+		),
+		'alterations' => array(
+			'title' => 'Flats and naturals',
+			'description' => 'Flats (x) and naturals (y) are only on a B or an E, at any octave: with the c4 or f2 clef, on b, e, i or l; c3: c, g, j or n; c2: e, h or l; f3: d, g or k.',
+			'chant' => 'gb_quality_alterations',
+			'version' => 1,
+		),
+		'usage' => array(
+			'title' => 'Usage',
+			'description' => 'Every score has a usage (office part: antiphon, introit…), one of the list.',
+			'chant' => 'gb_quality_usage',
+			'version' => 1,
+		),
+		'incipit-ascii' => array(
+			'title' => 'Incipit in ASCII',
+			'description' => 'The incipit has only ASCII characters: no accents, ligatures (æ, œ) or other letters.',
+			'chant' => 'gb_quality_incipit_ascii',
+			'version' => 1,
+		),
+	);
+}
+
+// ---------------------------------------------------------------- the rules
+
+// Tokens of the notes of a GABC, in order: array('clef', 'c4') or array('note', pitch, alteration),
+// the alteration being '' or x (flat), y (natural) or # (sharp). Only what is inside the parentheses, without
+// the headers, the comments, <v> and <alt>, the brackets ([alt:…], [ob:…]…) and the neumes (NABC, after |).
+function gb_gabc_note_tokens($gabc) {
+	if(preg_match('/(?:^|\n)%%[ \t\r]*(?:\n|$)/', $gabc, $m, PREG_OFFSET_CAPTURE)) $gabc = substr($gabc, $m[0][1] + strlen($m[0][0]));
+	$gabc = preg_replace('/(?:^|(?<=\n))%[^\n]*/', '', $gabc);
+	$tokens = array();
+	preg_match_all('#<v>.*?</v>|<alt>.*?</alt>|\(([^()]*)\)#s', $gabc, $groups, PREG_SET_ORDER);
+	foreach($groups as $g) {
+		if(!isset($g[1])) continue;
+		$notes = preg_replace('/\[[^\]]*\]/', '', $g[1]);
+		$parts = explode('|', $notes);
+		$notes = implode('', array_filter($parts, function($i) { return $i % 2 == 0; }, ARRAY_FILTER_USE_KEY));
+		preg_match_all('/(?<![a-zA-Z])([cf])b?([1-5])|([a-np])([xy#]?)|([A-NP])/', $notes, $ts, PREG_SET_ORDER);
+		foreach($ts as $t) {
+			if(($t[1] ?? '') !== '') $tokens[] = array('clef', $t[1].$t[2]);
+			elseif(($t[3] ?? '') !== '') $tokens[] = array('note', $t[3], $t[4] ?? '');
+			else $tokens[] = array('note', strtolower($t[5]), '');
+		}
+	}
+	return $tokens;
+}
+
+// Name of a pitch letter (a…p) under a clef (c4, f3…): C, D, E, F, G, A or B
+function gb_gabc_pitch_name($clef, $pitch) {
+	$line = ord('dfhjl'[intval($clef[1]) - 1]) - ord('a'); // pitch of the line of the clef
+	$base = $clef[0] == 'c' ? 0 : 3;
+	return 'CDEFGAB'[(($base + ord($pitch) - ord('a') - $line) % 7 + 7) % 7];
+}
+
+// The GABC elements of a score, by their number among all its elements (from 1, GABC and TeX, as on the edit form)
+function gb_quality_gabcs($c) {
+	$gabcs = array();
+	foreach(gb_chant_content($c)[1] as $k => $e) {
+		if($e[0] == 'gabc') $gabcs[$k + 1] = $e[1];
+	}
+	return $gabcs;
+}
+
+// Prefix of a problem found in GABC element $k of a score
+function gb_quality_element($k, $c) {
+	return count(gb_chant_content($c)[1]) > 1 ? 'element '.$k.': ' : '';
+}
+
+function gb_quality_clef($c) {
+	$problems = array();
+	foreach(gb_quality_gabcs($c) as $k => $gabc) {
+		$tokens = gb_gabc_note_tokens($gabc);
+		if(!$tokens || $tokens[0][0] == 'clef') continue;
+		$problems[] = gb_quality_element($k, $c).(preg_match('/^\s*(?:%[^\n]*\n\s*)*([cf]b?[1-5])\s*\(/', $gabc, $m)
+			? 'the clef '.$m[1].' is outside the parentheses: '.$m[1].'()' : 'no clef before the first note');
+	}
+	return $problems;
+}
+
+function gb_quality_alterations($c) {
+	$gabcs = gb_quality_gabcs($c);
+	// The verses go on with the clef of the last element
+	if($gabcs && ($c['gabc_verses'] ?? '') > '') $gabcs[array_key_last($gabcs)] .= "\n".$c['gabc_verses'];
+	$found = array();
+	foreach($gabcs as $k => $gabc) {
+		$clef = null;
+		foreach(gb_gabc_note_tokens($gabc) as $t) {
+			if($t[0] == 'clef') {
+				$clef = $t[1];
+			} elseif($clef && ($t[2] == 'x' || $t[2] == 'y') && !in_array($name = gb_gabc_pitch_name($clef, $t[1]), array('B', 'E'))) {
+				$p = gb_quality_element($k, $c).$clef.': '.$t[1].$t[2].' ('.$name.($t[2] == 'x' ? '♭' : '♮').')';
+				$found[$p] = ($found[$p] ?? 0) + 1;
+			}
+		}
+	}
+	$problems = array();
+	foreach($found as $p => $times) $problems[] = $p.($times > 1 ? ' ×'.$times : '');
+	return $problems;
+}
+
+function gb_quality_usage($c) {
+	global $txt;
+	$u = (string)($c['office-part'] ?? '');
+	if($u === '') return array('no usage');
+	return isset($txt['usage'][$u]) ? array() : array('unknown usage "'.$u.'"');
+}
+
+function gb_quality_incipit_ascii($c) {
+	if(!preg_match_all('/[^\x00-\x7F]/u', (string)$c['incipit'], $m)) return array();
+	return array('characters '.implode(' ', array_unique($m[0])));
+}
+
+// Problems reported on the scores and not fixed yet: the first one of each score
+function gb_quality_reported() {
+	$failing = array();
+	foreach(db_all('SELECT p.chant_id, p.pleasefix FROM '.db('pleasefix').' p JOIN '.db('chants').' c ON c.id = p.chant_id
+		WHERE p.fixed = 0 AND COALESCE(c.duplicateof, 0) = 0 ORDER BY p.`time`') as $r) {
+		$text = trim(preg_replace('/\s+/', ' ', (string)$r['pleasefix']));
+		$failing[$r['chant_id']] ??= mb_strlen($text) > 120 ? mb_substr($text, 0, 120).'…' : $text;
+	}
+	return $failing;
+}
+
+// Scores where gregorio reports errors (its last check, or their last rendering), or whose last rendering failed
+function gb_quality_gregorio() {
+	$failing = array();
+	foreach(db_all('SELECT r.chant_id, r.status, r.check_errors FROM '.db('renderings').' r JOIN '.db('chants').' c ON c.id = r.chant_id
+		WHERE (r.check_errors = 1 OR r.status = \'error\') AND NOT c.copyrighted AND COALESCE(c.duplicateof, 0) = 0') as $r) {
+		$failing[$r['chant_id']] = $r['check_errors'] ? 'gregorio reports errors'.($r['status'] == 'error' ? ', the last rendering failed' : '') : 'the last rendering failed';
+	}
+	return $failing;
+}
+
+// The list of the scores where gregorio reports errors, with its messages, and the failed renderings
+function gb_quality_gregorio_details() {
+	global $txt;
+	$rows = db_all('SELECT c.id, c.incipit, c.`office-part`, r.status, r.gregorio_version, r.checked, r.checked_version, r.check_errors, r.check_log, r.log
+		FROM '.db('renderings').' r JOIN '.db('chants').' c ON c.id = r.chant_id
+		WHERE (r.check_errors = 1 OR r.status = \'error\') AND NOT c.copyrighted AND COALESCE(c.duplicateof, 0) = 0
+		ORDER BY c.incipit, c.id');
+	$scores = array();
+	foreach($rows as $r) {
+		$log = $r['check_errors'] ? $r['check_log'] : $r['log'];
+		// The errors only (gregorio also writes warnings)
+		$lines = array_values(array_filter(explode("\n", (string)$log), function($l) { return stripos($l, 'error') !== false || stripos($l, 'failed') !== false || stripos($l, 'stopped') !== false; }));
+		$scores[] = array(
+			'id' => $r['id'],
+			'incipit' => $r['incipit'],
+			'usage' => $txt['usage'][$r['office-part']] ?? '',
+			'failed' => $r['status'] == 'error',
+			'checked_version' => $r['checked_version'],
+			'images_version' => $r['gregorio_version'],
+			'errors' => array_slice(array_count_values($lines), 0, 5, true), // message => number of times
+			'more' => max(0, count(array_unique($lines)) - 5),
+		);
+	}
+	$checked = db_row('SELECT COUNT(*) AS n, MAX(checked) AS last FROM '.db('renderings').' WHERE checked IS NOT NULL');
+	return template_html('quality_gregorio', array('scores' => $scores, 'checked' => (int)$checked['n'], 'last_check' => $checked['last']));
+}
+
+// Checks a score with gregorio, without TeX and without touching its images, unless it was checked already with the
+// installed version ($all: even then). Returns the verdict of gregorio (gb_check_chant), or null when not checked.
+// Used by a refresh and by deploy/check-gabc.php.
+function gb_quality_refresh_gregorio($c, $all = false) {
+	if(!($c['gabc'] > '') || $c['copyrighted'] || (int)$c['duplicateof'] !== 0) return null;
+	// Without gregorio (an installation without TeX), nothing to check
+	$version = gb_quality_gregorio_version();
+	if(!$version) return null;
+	require_once(__DIR__.'/render.php');
+	require_once(__DIR__.'/render_queue.php');
+	if(!$all && db_value('SELECT 1 FROM '.db('renderings').' WHERE chant_id = ? AND checked_version = ?', [intval($c['id']), $version])) return null;
+	$check = gb_check_chant($c);
+	// gregorio wrote nothing (the score is entirely TeX, or gregorio failed): recorded with the installed version
+	if(!$check['gregorio_version']) $check['gregorio_version'] = $version;
+	gb_check_store($c['id'], $check);
+	return $check;
+}
+
+function gb_quality_gregorio_version() {
+	static $version = false;
+	if($version === false) {
+		$out = array();
+		exec('gregorio --version 2>&1', $out);
+		$version = preg_match('/gregorio (\d+(?:\.\d+)*)/i', implode("\n", $out), $m) ? $m[1] : null;
+	}
+	return $version;
+}
+
+// ---------------------------------------------------------------- results
+
+// The problems of a score for each of the checks run on it ('chant'): name => list of problems (empty: passes).
+// A check that fails to run (an error in its code) is left out.
+function gb_quality_run($c) {
+	$results = array();
+	foreach(gb_quality_checks() as $name => $check) {
+		if(!isset($check['chant'])) continue;
+		try {
+			$results[$name] = array_values(call_user_func($check['chant'], $c));
+		} catch(Throwable $e) {
+			error_log('GregoBase data quality: check '.$name.' on chant '.intval($c['id']).': '.$e->getMessage());
+		}
+	}
+	return $results;
+}
+
+// Keeps the results of gb_quality_run() for score $id
+function gb_quality_store($id, $results) {
+	$t = time();
+	foreach($results as $name => $problems) {
+		if($problems) {
+			db_exec('INSERT INTO '.db('quality').' (check_name, chant_id, detail, checked) VALUES (?, ?, ?, ?)
+				ON DUPLICATE KEY UPDATE detail = VALUES(detail), checked = VALUES(checked)', [$name, intval($id), implode('; ', $problems), $t]);
+		} else {
+			db_exec('DELETE FROM '.db('quality').' WHERE check_name = ? AND chant_id = ?', [$name, intval($id)]);
+		}
+	}
+}
+
+// Runs the checks of score $id and keeps their results; returns the checks it fails: name => problems
+function gb_quality_check_chant($id) {
+	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [intval($id)]);
+	if(!$c) return array();
+	$results = gb_quality_run($c);
+	gb_quality_store($id, $results);
+	return array_filter($results);
+}
+
+// The checks score $id fails, as kept: name => detail
+function gb_quality_of_chant($id) {
+	$kept = db_all('SELECT check_name, detail FROM '.db('quality').' WHERE chant_id = ?', [intval($id)]);
+	$details = array_column($kept, 'detail', 'check_name');
+	$failing = array();
+	foreach(gb_quality_checks() as $name => $check) {
+		if(isset($check['chant'], $details[$name])) $failing[$name] = $details[$name];
+	}
+	return $failing;
+}
+
+// HTML list of the checks failed by a score (name => problems or detail): for the contributor who saved it
+// ($saved), or on the page of the score
+function gb_quality_html($failing, $saved = true) {
+	if(!$failing) return '';
+	$checks = gb_quality_checks();
+	$out = '<div class="form-warnings quality"><p>This score doesn\'t follow '.(count($failing) > 1 ? 'some rules' : 'a rule').' of <a href="'.u('data-quality').'">data quality</a>'
+		.($saved ? ' (it is saved all the same)' : '').':</p><ul>';
+	foreach($failing as $name => $problems) {
+		$out .= '<li><a href="'.u('data-quality/'.$name).'">'.h($checks[$name]['title'] ?? $name).'</a>: '.h(is_array($problems) ? implode('; ', $problems) : $problems).'</li>';
+	}
+	return $out."</ul></div>\n";
+}
+
+// The scores that fail check $name, not duplicates nor soft-deleted: chant id => detail
+function gb_quality_failing($name) {
+	$check = gb_quality_checks()[$name] ?? null;
+	if(!$check) return array();
+	if(isset($check['failing'])) return call_user_func($check['failing']);
+	$failing = array();
+	foreach(db_all('SELECT q.chant_id, q.detail FROM '.db('quality').' q JOIN '.db('chants').' c ON c.id = q.chant_id
+		WHERE q.check_name = ? AND COALESCE(c.duplicateof, 0) = 0', [$name]) as $r) {
+		$failing[$r['chant_id']] = $r['detail'];
+	}
+	return $failing;
+}
+
+// Number of scores failing each check: name => number
+function gb_quality_counts() {
+	$counts = array();
+	$stored = array();
+	foreach(db_all('SELECT q.check_name, COUNT(*) AS n FROM '.db('quality').' q JOIN '.db('chants').' c ON c.id = q.chant_id
+		WHERE COALESCE(c.duplicateof, 0) = 0 GROUP BY q.check_name') as $r) {
+		$stored[$r['check_name']] = (int)$r['n'];
+	}
+	foreach(gb_quality_checks() as $name => $check) {
+		$counts[$name] = isset($check['failing']) ? count(call_user_func($check['failing'])) : ($stored[$name] ?? 0);
+	}
+	return $counts;
+}
+
+// Last refresh of each check: name => array('version' => ..., 'refreshed' => time)
+function gb_quality_states() {
+	$states = array();
+	foreach(db_all('SELECT * FROM '.db('quality_checks')) as $r) $states[$r['check_name']] = $r;
+	return $states;
+}
+
+// The check can be refreshed on the whole base
+function gb_quality_refreshable($check) {
+	return isset($check['chant']) || isset($check['refresh']);
+}
+
+// ---------------------------------------------------------------- refreshes on the whole base
+
+// The worker (deploy/quality-worker.php) touches this file every few seconds
+function gb_quality_heartbeat_file() {
+	return dirname(__DIR__).'/scores/quality-worker';
+}
+
+function gb_quality_worker_alive() {
+	$f = gb_quality_heartbeat_file();
+	clearstatcache(true, $f);
+	return is_file($f) && time() - filemtime($f) < 120;
+}
+
+// The refresh waiting or under way, or null
+function gb_quality_current_run() {
+	return db_row('SELECT * FROM '.db('quality_runs').' WHERE status != \'done\' ORDER BY id LIMIT 1');
+}
+
+// The last refresh finished, or null
+function gb_quality_last_run() {
+	return db_row('SELECT * FROM '.db('quality_runs').' WHERE status = \'done\' ORDER BY id DESC LIMIT 1');
+}
+
+// Asks for a refresh of check $name, or of all of them (null). Returns its id, or null if one is already waiting
+// or under way (one at a time).
+function gb_quality_request($name, $user_id) {
+	if(gb_quality_current_run()) return null;
+	if($name !== null && !gb_quality_refreshable(gb_quality_checks()[$name] ?? array())) return null;
+	db_exec('INSERT INTO '.db('quality_runs').' (check_name, requested, requested_by) VALUES (?, ?, ?)', [$name, time(), $user_id ? intval($user_id) : null]);
+	return db_insert_id();
+}
+
+// Checks of a refresh: name => check
+function gb_quality_run_checks($run) {
+	$checks = array_filter(gb_quality_checks(), 'gb_quality_refreshable');
+	return $run['check_name'] === null ? $checks : array_intersect_key($checks, array($run['check_name'] => 1));
+}
+
+/*
+ * Goes on with the refresh waiting or under way: checks the next $limit scores. Returns false when there is none
+ * to go on with. The scores are checked by increasing id, from the last one done: the worker can be stopped and
+ * started again. A score saved meanwhile is checked when it is saved, whether it was done already or not.
+ */
+function gb_quality_work($limit = 100) {
+	$run = gb_quality_current_run();
+	if(!$run) return false;
+	$id = (int)$run['id'];
+	if($run['status'] == 'queued') {
+		$run['started'] = time();
+		db_exec('UPDATE '.db('quality_runs').' SET status = \'running\', started = ?, total = (SELECT COUNT(*) FROM '.db('chants').') WHERE id = ?', [$run['started'], $id]);
+	}
+	$checks = gb_quality_run_checks($run);
+	$chants = db_all('SELECT * FROM '.db('chants').' WHERE id > ? ORDER BY id LIMIT '.intval($limit), [(int)$run['last_chant']]);
+	foreach($chants as $c) {
+		$results = array();
+		foreach($checks as $name => $check) {
+			try {
+				if(isset($check['chant'])) $results[$name] = array_values(call_user_func($check['chant'], $c));
+				else call_user_func($check['refresh'], $c);
+			} catch(Throwable $e) {
+				error_log('GregoBase data quality: check '.$name.' on chant '.intval($c['id']).': '.$e->getMessage());
+			}
+		}
+		gb_quality_store($c['id'], $results);
+		db_exec('UPDATE '.db('quality_runs').' SET last_chant = ?, done = done + 1 WHERE id = ?', [(int)$c['id'], $id]);
+	}
+	if(count($chants) < $limit) gb_quality_finish($run, $checks);
+	return true;
+}
+
+// End of a refresh: the time and version of each check refreshed; the results of the chants that no longer
+// exist, and those of the checks removed from gb_quality_checks(), are deleted
+function gb_quality_finish($run, $checks) {
+	$started = (int)db_value('SELECT started FROM '.db('quality_runs').' WHERE id = ?', [(int)$run['id']]);
+	foreach($checks as $name => $check) {
+		db_exec('INSERT INTO '.db('quality_checks').' (check_name, version, refreshed) VALUES (?, ?, ?)
+			ON DUPLICATE KEY UPDATE version = VALUES(version), refreshed = VALUES(refreshed)', [$name, (int)$check['version'], $started]);
+		if(isset($check['chant'])) db_exec('DELETE FROM '.db('quality').' WHERE check_name = ? AND checked < ?', [$name, $started]);
+	}
+	if($run['check_name'] === null) {
+		$names = array_keys(gb_quality_checks());
+		db_exec('DELETE FROM '.db('quality').' WHERE check_name NOT IN ('.db_placeholders($names).')', $names);
+		db_exec('DELETE FROM '.db('quality_checks').' WHERE check_name NOT IN ('.db_placeholders($names).')', $names);
+	}
+	db_exec('UPDATE '.db('quality_runs').' SET status = \'done\', finished = ? WHERE id = ?', [time(), (int)$run['id']]);
+}
+?>

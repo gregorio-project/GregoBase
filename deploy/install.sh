@@ -27,6 +27,7 @@ BACKUP_ONLY=0
 EXPORT_ONLY=0
 RENDER_ONLY=0
 PDF_ONLY=0
+QUALITY_ONLY=0
 WEB_ONLY=0
 RESET_DAILY=0
 DB=
@@ -62,6 +63,8 @@ Options:
                          of an existing installation (deploy/update.sh does it after an update)
   --pdf-only             only set up the PDF worker (deploy/pdf-worker.php, page images of the sources)
                          of an existing installation (deploy/update.sh does it after an update)
+  --quality-only         only set up the data quality worker (deploy/quality-worker.php, refreshes of
+                         /data-quality) of an existing installation (deploy/update.sh does it after an update)
   --web-only             only write the Apache sites (and get the certificate with --tls) of an existing
                          installation: to change its domain or its redirections
   --db NAME              database name (default: <site>, with _ for -)
@@ -93,6 +96,7 @@ while [ $# -gt 0 ]; do
 		--export-only) EXPORT_ONLY=1 ;;
 		--render-only) RENDER_ONLY=1 ;;
 		--pdf-only) PDF_ONLY=1 ;;
+		--quality-only) QUALITY_ONLY=1 ;;
 		--web-only) WEB_ONLY=1 ;;
 		--db) DB=$2; shift ;;
 		--db-wp) DB_WP=$2; shift ;;
@@ -354,6 +358,35 @@ UNIT
 	service_ctl enable --now "gregobase-pdf@$SITE.service"
 }
 
+# The refreshes of the data quality checks on the whole base (/data-quality) are made by a worker of their own,
+# with the lowest priority (CPU and I/O): it only uses what the site and the other workers leave. It runs
+# gregorio for the check of the same name, hence the environment of the rendering worker.
+setup_quality() {
+	log "Data quality worker of $SITE"
+	cat > "/etc/systemd/system/gregobase-quality@.service" <<UNIT
+[Unit]
+Description=Refresh the data quality checks of GregoBase %i
+After=mariadb.service
+
+[Service]
+User=%i
+Group=%i
+WorkingDirectory=$WWW_ROOT/%i/public
+Environment=HOME=$WWW_ROOT/%i TMPDIR=$WWW_ROOT/%i/tmp PATH=/usr/local/bin:/usr/bin:/bin
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+ExecStart=/usr/bin/php $WWW_ROOT/%i/public/deploy/quality-worker.php --quiet
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+	service_ctl daemon-reload
+	service_ctl enable --now "gregobase-quality@$SITE.service"
+}
+
 # ---------------------------------------------------------------- Apache sites and certificate
 # <site>.conf serves the site at https://<domain>/ (and its aliases); <site>-redirect.conf sends the other names
 # (former address, gregobase.org...) to the same path there. The certificate (Let's Encrypt, one for all the
@@ -600,6 +633,12 @@ fi
 if [ $PDF_ONLY = 1 ]; then
 	[ -f "$PUBLIC/deploy/pdf-worker.php" ] || { echo "$PUBLIC/deploy/pdf-worker.php is missing: update the code first" >&2; exit 1; }
 	setup_pdf
+	exit 0
+fi
+
+if [ $QUALITY_ONLY = 1 ]; then
+	[ -f "$PUBLIC/deploy/quality-worker.php" ] || { echo "$PUBLIC/deploy/quality-worker.php is missing: update the code first" >&2; exit 1; }
+	setup_quality
 	exit 0
 fi
 
@@ -873,6 +912,7 @@ fi
 setup_export
 [ $SKIP_TEX = 0 ] && setup_render
 [ $SKIP_TEX = 0 ] && setup_pdf
+setup_quality
 
 log "Done"
 echo "Site:       http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/"
@@ -885,4 +925,5 @@ echo "Database:   $DB"
 echo "Open data:  http$([ $HTTPS = 1 ] && echo s)://$DOMAIN/downloads, written every night (systemctl list-timers 'gregobase-export@*')"
 echo "Rendering:  systemctl status gregobase-render@$SITE (queue of the scores to render)"
 echo "PDFs:       systemctl status gregobase-pdf@$SITE (page images of the sources)"
+echo "Quality:    systemctl status gregobase-quality@$SITE (refreshes of /data-quality)"
 exit 0
