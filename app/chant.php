@@ -185,17 +185,19 @@ if(!$c['copyrighted']) {
 		$downloads['gabc'][] = array('label' => 'GABC', 'url' => u('chant/'.$c['id'].'/gabc'));
 	}
 	// Options of the GABC download (include/gabc.php), by group: the spelling ones for the chants in Latin,
-	// "without the neumes" for the scores with neumes
+	// "without the neumes" for the scores with neumes, "let gregorio place the episemata" for those with forced heights
 	$downloads['spelling'] = array();
 	$downloads['elements'] = count($gabcs);
 	$latin = gb_chant_is_latin($c);
-	$has_nabc = gb_has_nabc(implode("\n", $gabcs).($c['gabc_verses'] ?? ''));
+	$all_gabc = implode("\n", $gabcs).($c['gabc_verses'] ?? '');
 	foreach($GB_GABC_OPTIONS as $name => $o) {
 		if(!isset($o['group'])) continue;
 		if(!empty($o['latin']) && !$latin) continue;
-		if(!empty($o['nabc']) && !$has_nabc) continue;
+		if(isset($o['present']) && !($o['present'])($all_gabc)) continue;
 		$downloads['spelling'][$o['group']][$name] = $o['label'];
 	}
+	// Preselected: the options saved on /account
+	$downloads['selected'] = $logged_in ? gb_user_gabc_options(gb_user_by('id', $current_user->ID)) : array();
 	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
 		$downloads['first_verse'] = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');

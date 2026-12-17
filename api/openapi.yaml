@@ -84,6 +84,8 @@ paths:
             The spelling options only change the text of the syllables
             (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only for the chants whose text is in Latin alone (languages [la]).
               - nonabc: without the neumes (NABC, after "|" in the notes) and the nabc-lines header, for any language
+              - noheights: without the forced heights of the horizontal episemata ([oh:h], [uh:l], [oh:m{] … [oh:}]) and the ledger line guesses ([hl:0], [ll:1]), so that gregorio places them itself; for any language
+              - norhythm: without the rhythmic signs of Solesmes (punctum mora, vertical and horizontal episemata, and the forced heights), as in the Vatican edition; for any language. At most one of noheights / norhythm
               - i: j → i (Jesus → Iesus), except ij. / iij.
               - j: consonant i → j (Iesus → Jesus, eius → ejus), not in allelúia, quia
               - u: v → u (vos → uos)
