@@ -162,6 +162,8 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 		$result['revision'] = gb_chant_revision(gb_chant_load($result['id']));
 		if($dry) {
 			$result['quality'] = array_filter(gb_quality_run(db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$result['id']])));
+			// Without a change, the acknowledged failures stay acknowledged
+			if(!$result['changed']) $result['quality'] = array_diff_key($result['quality'], array_flip(db_column('SELECT check_name FROM '.db('quality').' WHERE chant_id = ? AND waived = 1', [$result['id']])));
 			$pdo->rollBack();
 			if(!$current) {
 				$result['id'] = 0;
@@ -177,7 +179,9 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 		throw $e;
 	}
 	$result['dry_run'] = $dry;
-	// Once the chant is saved: a check that fails never stops a write
+	// Once the chant is saved: a check that fails never stops a write. A change cancels the acknowledgements
+	// of the rules it didn't follow.
+	if(!$dry && $result['changed']) gb_quality_unwaive_chant($result['id']);
 	if(!$dry) $result['quality'] = gb_quality_check_chant($result['id']);
 	if(!$dry && $result['render'] && gb_render_worker_alive()) gb_render_request($result['id'], $user_id);
 	return $result;

@@ -10,6 +10,9 @@
  *
  * gregobase_quality has a row for each check a score fails; gregobase_quality_checks the time of the last
  * refresh of each check, and the version of its rule then (deploy/schema/011-quality.sql).
+ *
+ * An editor can acknowledge that a score doesn't follow a rule ('chant' checks only): it is no longer listed nor
+ * counted, until the score is changed, which cancels all its acknowledgements (gb_chant_save).
  */
 
 require_once(__DIR__.'/gabc.php');
@@ -313,18 +316,32 @@ function gb_quality_store($id, $results) {
 	}
 }
 
-// Runs the checks of score $id and keeps their results; returns the checks it fails: name => problems
+// Runs the checks of score $id and keeps their results; returns the checks it fails and that weren't
+// acknowledged: name => problems
 function gb_quality_check_chant($id) {
 	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [intval($id)]);
 	if(!$c) return array();
 	$results = gb_quality_run($c);
 	gb_quality_store($id, $results);
-	return array_filter($results);
+	$waived = db_column('SELECT check_name FROM '.db('quality').' WHERE chant_id = ? AND waived = 1', [intval($id)]);
+	return array_diff_key(array_filter($results), array_flip($waived));
+}
+
+// Acknowledges (or not) that score $id fails check $name. Returns false if it doesn't fail it.
+function gb_quality_waive($name, $id, $waived = true) {
+	if(!db_value('SELECT 1 FROM '.db('quality').' WHERE check_name = ? AND chant_id = ?', [$name, intval($id)])) return false;
+	db_exec('UPDATE '.db('quality').' SET waived = ? WHERE check_name = ? AND chant_id = ?', [$waived ? 1 : 0, $name, intval($id)]);
+	return true;
+}
+
+// Score $id has changed: its acknowledgements are cancelled
+function gb_quality_unwaive_chant($id) {
+	db_exec('UPDATE '.db('quality').' SET waived = 0 WHERE chant_id = ? AND waived = 1', [intval($id)]);
 }
 
 // The checks score $id fails, as kept: name => detail
 function gb_quality_of_chant($id) {
-	$kept = db_all('SELECT check_name, detail FROM '.db('quality').' WHERE chant_id = ?', [intval($id)]);
+	$kept = db_all('SELECT check_name, detail FROM '.db('quality').' WHERE chant_id = ? AND waived = 0', [intval($id)]);
 	$details = array_column($kept, 'detail', 'check_name');
 	$failing = array();
 	foreach(gb_quality_checks() as $name => $check) {
@@ -346,29 +363,32 @@ function gb_quality_html($failing, $saved = true) {
 	return $out."</ul></div>\n";
 }
 
-// The scores that fail check $name, not duplicates nor soft-deleted: chant id => detail
-function gb_quality_failing($name) {
+// The scores that fail check $name, not duplicates nor soft-deleted: chant id => detail.
+// $waived: those whose failure was acknowledged instead.
+function gb_quality_failing($name, $waived = false) {
 	$check = gb_quality_checks()[$name] ?? null;
 	if(!$check) return array();
-	if(isset($check['failing'])) return call_user_func($check['failing']);
+	if(isset($check['failing'])) return $waived ? array() : call_user_func($check['failing']);
 	$failing = array();
 	foreach(db_all('SELECT q.chant_id, q.detail FROM '.db('quality').' q JOIN '.db('chants').' c ON c.id = q.chant_id
-		WHERE q.check_name = ? AND COALESCE(c.duplicateof, 0) = 0', [$name]) as $r) {
+		WHERE q.check_name = ? AND q.waived = ? AND COALESCE(c.duplicateof, 0) = 0', [$name, $waived ? 1 : 0]) as $r) {
 		$failing[$r['chant_id']] = $r['detail'];
 	}
 	return $failing;
 }
 
-// Number of scores failing each check: name => number
+// Number of scores failing each check, and of those whose failure was acknowledged:
+// name => array(failing, acknowledged)
 function gb_quality_counts() {
 	$counts = array();
 	$stored = array();
-	foreach(db_all('SELECT q.check_name, COUNT(*) AS n FROM '.db('quality').' q JOIN '.db('chants').' c ON c.id = q.chant_id
-		WHERE COALESCE(c.duplicateof, 0) = 0 GROUP BY q.check_name') as $r) {
-		$stored[$r['check_name']] = (int)$r['n'];
+	foreach(db_all('SELECT q.check_name, q.waived, COUNT(*) AS n FROM '.db('quality').' q JOIN '.db('chants').' c ON c.id = q.chant_id
+		WHERE COALESCE(c.duplicateof, 0) = 0 GROUP BY q.check_name, q.waived') as $r) {
+		$stored[$r['check_name']][(int)$r['waived']] = (int)$r['n'];
 	}
 	foreach(gb_quality_checks() as $name => $check) {
-		$counts[$name] = isset($check['failing']) ? count(call_user_func($check['failing'])) : ($stored[$name] ?? 0);
+		$counts[$name] = isset($check['failing']) ? array(count(call_user_func($check['failing'])), 0)
+			: array($stored[$name][0] ?? 0, $stored[$name][1] ?? 0);
 	}
 	return $counts;
 }
