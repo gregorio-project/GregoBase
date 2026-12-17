@@ -24,6 +24,10 @@ if($name !== null && !gb_quality_refreshable(gb_quality_checks()[$name] ?? array
 	fwrite(STDERR, "No check $name that can be refreshed: ".implode(', ', array_keys(array_filter(gb_quality_checks(), 'gb_quality_refreshable')))."\n");
 	exit(1);
 }
+if(gb_quality_busy()) {
+	fwrite(STDERR, "The worker (gregobase-quality@<site>) is running a refresh: see its progress on /data-quality\n");
+	exit(1);
+}
 $run = gb_quality_current_run();
 if($run) {
 	say('Taking over the refresh '.$run['id'].' asked on the site ('.($run['check_name'] ?? 'all the checks').')');
