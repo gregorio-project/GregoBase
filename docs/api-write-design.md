@@ -224,6 +224,6 @@ duplicates, `book` header):
 - `include/api_write.php`: tokens, scopes, safeguards, proposals, batches, revert. `api/write.php` holds the
   endpoints.
 - Schemas `deploy/schema/006-api-write.sql` (tokens, batches, log, proposals, changeset columns) and
-  `007-api-access.sql` (access for contributors) and `010-prepared-with.sql` (AI named for an upload).
+  `007-api-access.sql` (access for contributors) and `011-prepared-with.sql` (AI named for an upload).
 - Tests: `tests/api_write_check.py`, `tests/upload_check.py` and `tests/roles_check.py` run in CI against a
   site with a stand-in for gregorio (`tests/bin/gregorio`).

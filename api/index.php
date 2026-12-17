@@ -13,6 +13,9 @@
  *
  * The routes come from api/.htaccess (?route=), or from the path after index.php (/api/index.php/chants/12).
  * Same records as the nightly export (include/data.php). Anyone can call it, from any site (CORS).
+ * As on the site, a duplicate redirects (301) to the chant at the end of its chain of duplicates; a
+ * soft-deleted chant is gone (410) (include/duplicates.php). Both stay in the lists with duplicates=1
+ * (duplicate_of: N or -1), and in /changes.
  */
 
 define('GB_SUBDIR', 'api');
@@ -21,6 +24,7 @@ require('include/db.php');
 require('include/sources.php');
 require_once('include/data.php');
 require_once('include/chant_write.php');
+require_once('include/duplicates.php');
 
 const GB_API_VERSION = '1.0';
 
@@ -181,6 +185,15 @@ case 'chants':
 	}
 	$id = (int)$id;
 	$c = api_chant($id);
+	$target = gb_duplicate_target($id, $c['duplicateof']);
+	if($target === -1) api_error(410, 'Chant '.$id.' was deleted');
+	if($target !== null) {
+		$query = $_GET;
+		unset($query['route']);
+		$to = $api.'chants/'.$target.(isset($parts[2]) ? '/'.$parts[2] : '').($query ? '?'.http_build_query($query) : '');
+		header('Location: '.$to, true, 301);
+		api_json(array('error' => 'Chant '.$id.' is a duplicate of chant '.$target, 'location' => $to), 301);
+	}
 	$cs = gb_chant_sources($id);
 	if(($parts[2] ?? '') === 'gabc') {
 		if(!empty($c['copyrighted'])) api_error(403, 'This tune is still under copyright');
@@ -188,7 +201,7 @@ case 'chants':
 		$elem = isset($_GET['elem']) ? api_int_param('elem', 1, 0, 1000) : null;
 		if($elem === null && count($gabcs) > 1) api_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with ?elem=1 to '.count($gabcs));
 		$options = gb_parse_gabc_options($_GET['options'] ?? '');
-		if($options === false) api_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3)');
+		if($options === false) api_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3, nonabc, noheights/norhythm)');
 		$g = gb_gabc_file($c, $cs, $sources, $elem, ($_GET['first_verse'] ?? '') === '1', $options, $base.'chant/'.$id);
 		if($g === null) api_error(404, 'No GABC');
 		header('Content-Type: text/plain; charset=UTF-8');

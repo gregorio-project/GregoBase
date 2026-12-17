@@ -29,7 +29,7 @@ paths:
   /chants:
     get:
       summary: List the chants
-      description: Chants ordered by id, without the duplicates unless duplicates=1.
+      description: Chants ordered by id, without the duplicates and the soft-deleted chants unless duplicates=1.
       parameters:
         - { name: usage, in: query, schema: { type: string, example: an }, description: "Code of the usage (see /usages)" }
         - { name: mode, in: query, schema: { type: string, example: "3" } }
@@ -37,7 +37,7 @@ paths:
         - { name: source, in: query, schema: { type: integer }, description: "Id of a source" }
         - { name: tag, in: query, schema: { type: integer }, description: "Id of a tag" }
         - { name: since, in: query, schema: { type: string, example: "2026-12-01" }, description: "Only the chants changed since this date (Unix time or ISO 8601)" }
-        - { name: duplicates, in: query, schema: { type: string, enum: ["1"] }, description: "Include the chants marked as duplicates" }
+        - { name: duplicates, in: query, schema: { type: string, enum: ["1"] }, description: "Include the chants marked as duplicates or soft-deleted" }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
       responses:
@@ -87,6 +87,9 @@ paths:
   /chants/{id}:
     get:
       summary: One chant, with its GABC, sources and tags
+      description: |
+        As on the site, a duplicate redirects (301) to the chant at the end of its chain of duplicates;
+        a soft-deleted chant is gone (410).
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -95,7 +98,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Chant" }
+        "301": { $ref: "#/components/responses/Duplicate" }
         "404": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
     patch:
       summary: Change a chant
       description: |
@@ -153,6 +158,8 @@ paths:
         The same file as the GABC download of the chant page: headers generated from the metadata
         (name, office-part, mode, mode-differentia, annotation, book, transcriber, commentary, nabc-lines),
         then the score, followed by its verses (gabc_verses). The first line is a comment with the address of the chant.
+        A duplicate redirects (301) to the GABC file of the chant at the end of its chain of duplicates (same query);
+        a soft-deleted chant is gone (410).
       parameters:
         - { $ref: "#/components/parameters/Id" }
         - { name: elem, in: query, schema: { type: integer, minimum: 1 }, description: "GABC element, required when the chant has several" }
@@ -161,9 +168,12 @@ paths:
           in: query
           schema: { type: string, example: "j,v,lig" }
           description: |
-            Comma-separated spelling options, at most one of each pair. Only the text of the syllables changes
-            (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only for the chants whose text is in Latin alone (languages [la]);
-            the file then starts with a "% options:" comment.
+            Comma-separated options, at most one of each pair; the file then starts with a "% options:" comment.
+            The spelling options only change the text of the syllables
+            (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only for the chants whose text is in Latin alone (languages [la]).
+              - nonabc: without the neumes (NABC, after "|" in the notes) and the nabc-lines header, for any language
+              - noheights: without the forced heights of the horizontal episemata ([oh:h], [uh:l], [oh:m{] … [oh:}]) and the ledger line guesses ([hl:0], [ll:1]), so that gregorio places them itself; for any language
+              - norhythm: without the rhythmic signs of Solesmes (punctum mora, vertical and horizontal episemata, and the forced heights), as in the Vatican edition; for any language. At most one of noheights / norhythm
               - i: j → i (Jesus → Iesus), except ij. / iij.
               - j: consonant i → j (Iesus → Jesus, eius → ejus), not in allelúia, quia
               - u: v → u (vos → uos)
@@ -177,9 +187,11 @@ paths:
           description: The GABC file
           content:
             text/plain: { schema: { type: string } }
+        "301": { $ref: "#/components/responses/Duplicate" }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
   /sources:
     get:
       summary: List the sources (books)
@@ -450,6 +462,17 @@ components:
       scheme: bearer
       description: "Personal token (gb_...), made on the account page"
   responses:
+    Duplicate:
+      description: A duplicate (Location header)
+      headers:
+        Location: { schema: { type: string, format: uri } }
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              location: { type: string, format: uri }
     Error:
       description: Error
       content:
@@ -512,7 +535,7 @@ components:
         mode: { type: [string, "null"] }
         version: { type: [string, "null"] }
         languages: { type: array, items: { type: string }, description: "ISO 639 codes of the languages of the text, the main one first (la: Latin)", example: ["la"] }
-        duplicate_of: { type: [integer, "null"] }
+        duplicate_of: { type: [integer, "null"], description: "Id of the chant this one duplicates (its page redirects there), -1 for a soft-deleted chant, null otherwise" }
         url: { type: string, format: uri, description: "Page of the chant on the site" }
         api: { type: string, format: uri }
     Source:
@@ -544,7 +567,7 @@ components:
         commentary: { type: [string, "null"] }
         remarks: { type: [string, "null"] }
         copyrighted: { type: boolean }
-        duplicate_of: { type: [integer, "null"] }
+        duplicate_of: { type: [integer, "null"], description: "Id of the chant this one duplicates (its page redirects there), -1 for a soft-deleted chant, null otherwise" }
         gregorio_version: { type: [string, "null"], description: "Version of gregorio of the latest rendering" }
         revision: { type: string, description: "Fingerprint of the chant as it is now, to give back with a change" }
         last_change: { type: [string, "null"], format: date-time }

@@ -6,6 +6,7 @@ require_once('include/readonly.php');
 require_once('include/gregorio.php');
 require_once('include/gabc.php');
 require_once('include/render_queue.php');
+require_once('include/duplicates.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -19,34 +20,12 @@ if(!$c) {
 	die('Wrong id');
 }
 
-// Duplicates redirect to the chant they duplicate, following a chain of duplicates to its end.
-// A chant marked as a duplicate of itself, or a loop of duplicates, is shown as it is
-// (it used to redirect endlessly).
-if($c['duplicateof'] > 0) {
-	$target = $id;
-	$next = intval($c['duplicateof']);
-	$seen = array($id => true);
-	while($next > 0 && !isset($seen[$next]) && count($seen) < 20) {
-		$seen[$next] = true;
-		$target = $next;
-		$sql2 = 'SELECT duplicateof FROM '.db('chants').' WHERE id = ?';
-		$req2 = db_query($sql2, [intval($next)]);
-		$d = $req2->fetch();
-		$next = $d ? intval($d['duplicateof']) : 0;
-	}
-	if($next > 0 && isset($seen[$next])) {
-		error_log('GregoBase: loop of duplicates from chant '.$id.' ('.implode(', ', array_keys($seen)).')');
-		$target = $id;
-	}
-	if($target != $id) {
-		header('HTTP/1.1 301 Moved Permanently');
-		header('Location: '.u('chant/'.$target));
-		header('Connection: close');
-		exit;
-	}
-} elseif($c['duplicateof']) {
+// Duplicates redirect to the chant at the end of their chain of duplicates, soft-deleted chants to the list
+// of the scores (include/duplicates.php). A chain that loops is shown as it is (it used to redirect endlessly).
+$target = gb_duplicate_target($id, $c['duplicateof']);
+if($target !== null) {
 	header('HTTP/1.1 301 Moved Permanently');
-	header('Location: '.u('scores'));
+	header('Location: '.u($target > 0 ? 'chant/'.$target : 'scores'));
 	header('Connection: close');
 	exit;
 }
@@ -205,12 +184,20 @@ if(!$c['copyrighted']) {
 	} elseif($gabcs) {
 		$downloads['gabc'][] = array('label' => 'GABC', 'url' => u('chant/'.$c['id'].'/gabc'));
 	}
-	// Spelling options of the GABC download (include/gabc_spelling.php), by group
+	// Options of the GABC download (include/gabc.php), by group: the spelling ones for the chants in Latin,
+	// "without the neumes" for the scores with neumes, "let gregorio place the episemata" for those with forced heights
 	$downloads['spelling'] = array();
 	$downloads['elements'] = count($gabcs);
+	$latin = gb_chant_is_latin($c);
+	$all_gabc = implode("\n", $gabcs).($c['gabc_verses'] ?? '');
 	foreach($GB_GABC_OPTIONS as $name => $o) {
-		if(isset($o['group'])) $downloads['spelling'][$o['group']][$name] = $o['label'];
+		if(!isset($o['group'])) continue;
+		if(!empty($o['latin']) && !$latin) continue;
+		if(isset($o['present']) && !($o['present'])($all_gabc)) continue;
+		$downloads['spelling'][$o['group']][$name] = $o['label'];
 	}
+	// Preselected: the options saved on /account
+	$downloads['selected'] = $logged_in ? gb_user_gabc_options(gb_user_by('id', $current_user->ID)) : array();
 	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
 		$downloads['first_verse'] = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');

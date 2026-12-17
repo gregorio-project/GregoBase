@@ -174,6 +174,36 @@ for development only: run them on your own computer or let GitHub Actions run th
 The code of GregoBase is under the [MIT license](LICENSE). The scores are in the public domain (CC0),
 except those marked as copyrighted.
 
+### Duplicates and soft-deleted scores
+A score is never deleted from the database: it is marked, in `gregobase_chants.duplicateof`, by the editors and
+administrators on `/chant/<id>/editorial` (right `editorial`), with a reason kept in its history, and can be unmarked
+the same way.
+
+| `duplicateof` | Meaning | Lists of scores | Page of the score |
+|---|---|---|---|
+| `NULL` | a score | listed | shown |
+| `N` > 0 | duplicate of score `N` | left out | redirects (301) to score `N` |
+| `-1` | soft-deleted (e.g. an empty or test score) | left out | redirects (301) to `/scores` |
+
+* The lists are those of `/scores`, of the incipits, usages, tags, languages and GABC features, and of the API;
+  the page of a source still lists all its chants, duplicates included (their links redirect).
+* The form only takes an empty field, `-1`, or the number (or address) of an existing score; never the score
+  itself, nor a score whose duplicates lead back to it (a loop) or to a soft-deleted score. A duplicate of a
+  duplicate is stored as a duplicate of the end of the chain, so that a page redirects at once.
+* When a score becomes a duplicate of `N`, the scores that led to it become duplicates of `N` too. Each of
+  them gets its own entry in its history (with the reason given for the first one), and the form lists them
+  (`include/duplicates.php`). When a score is soft-deleted, the scores that led to it keep pointing to it: their
+  pages lead to `/scores` too, and to it again if it is restored.
+* Older data may still hold chains: the page of a score follows them to their end (a loop is shown as it is;
+  a chain that ends on a soft-deleted score leads to `/scores`).
+* Other values (`0`, other negative numbers) aren't valid; some queries read `0` as `NULL`.
+* Open data: `/api/chants/<id>` (and its `/gabc`) of a duplicate redirects (301) to the chant at the end of
+  the chain, as on the site; that of a soft-deleted chant answers 410 Gone. The lists leave out both kinds
+  unless `duplicates=1`, and `/api/changes` keeps their history. In the API and the JSON file, `duplicate_of`
+  is `N` for a duplicate, `-1` for a soft-deleted chant, `null` for a score. The GABC archives of the nightly
+  export leave them all out; the SQL dump and the JSON file keep every row, so that a copy of the site
+  redirects in the same way.
+
 ### Sources
 The editors and administrators (right `sources` in `GB_RIGHTS`) add, edit and delete the sources at
 `/source/new` and `/source/<id>/edit`, linked from `/scores` and from each source page

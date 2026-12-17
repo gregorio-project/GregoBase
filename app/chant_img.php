@@ -5,6 +5,8 @@
  * The rendering itself is in include/render.php. When the rendering worker runs
  * (deploy/render-worker.php), a score to render is put in the queue and a placeholder is shown
  * meanwhile; without worker (development), it is rendered here, during the request.
+ * A score whose last rendering failed isn't put back in the queue by a mere visit (robots would
+ * keep it there): it waits until it is saved again, or rendered again by a logged-in user (force=1).
  *   force=1: render again (logged-in users only: it is expensive)
  *   back=1: then go back to the chant page
  */
@@ -32,15 +34,16 @@ if(!is_file($uri) || $force) {
 		// Nothing is rendered in read-only mode
 	} elseif(gb_render_worker_alive()) {
 		$job = gb_render_job($id);
-		if($force || !$job || !in_array($job['status'], array('queued', 'running'), true)) {
+		if($force || !$job || !in_array($job['status'], array('queued', 'running', 'error'), true)) {
 			gb_render_request($id, $logged_in ? $current_user->ID : null);
 		}
 		if($back) {
 			header('Location: '.u('chant/'.$id));
 			exit;
 		}
+		$job = gb_render_job($id);
 		if(!is_file($uri)) {
-			placeholder('Rendering in progress…');
+			placeholder($job && $job['status'] == 'error' ? 'The score could not be rendered' : 'Rendering in progress…');
 		}
 	} else {
 		// No worker: rendered now. The database connection isn't needed meanwhile.

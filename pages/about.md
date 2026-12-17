@@ -17,12 +17,17 @@ The code of the site is free software ([MIT license](https://github.com/gregorio
 
 GregoBase was started by Olivier Berten, who took part in the development of Gregorio, as a visual counterpart of the GABC files of the [Caecilia project](http://www.caecilia-project.org/) and as a test case for a program creating chant booklets. Thanks to its contributors, it has grown into a collection of about 20,000 chants, used weekly by singers around the world.
 
+For several years, [Matthias Bry](https://github.com/xmarteo) has maintained the database and led its community. In 2026, after many years of dormancy, the development of the site resumed on his initiative, with the help of [Claude](https://claude.ai), Anthropic's AI assistant.
+
+The site is run by its [administrators and editors](roles).
+
 **Software**
 
 {{software}}
 
 **Acknowledgements**
 
+* Elie Roux for creating [Gregorio](https://gregorio-project.github.io/), the software that renders all the scores of GregoBase.
 * [Andrew Hinkley](http://www.caecilia-project.org/) for his amazing work of typesetting most of the Graduale Romanum (1908 and 1961) as well as the Liber Usualis in [GABC](https://gregorio-project.github.io/gabc/) format.
 * The [Church Music Association](https://musicasacra.com/) of America for offering many chant sources.
 * The [Solesmes Abbey](https://www.solesmes.com/) for reviving and making accessible that repertoire.

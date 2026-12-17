@@ -103,4 +103,58 @@ final class GabcSpellingTest extends TestCase
 		$this->assertStringStartsWith("% options: none (not applied to a text in Latin and English: j)\n", $f);
 		$this->assertStringEndsWith("John(g)\n", $f);
 	}
+
+	public function testNoNabc(): void
+	{
+		$this->assertSame('(c4) Al(fgh)le(e)lu(hih)ia.(f) (::)', gb_gabc_nonabc('(c4) Al(fg|vi|h|pu)le(e|tsMlsi4pe>hk)lu(hih|//to)ia.(f) (::)'));
+		// Text, comments, <v> and <alt> keep their pipes; a nabc-lines header before %% goes
+		$g = "name: X;\nnabc-lines: 1;\n%%\n(c4) A<v>a|b</v>(f|vi) % (g|pu)\nB<alt>x|y</alt>(g|pu)";
+		$this->assertSame("name: X;\n%%\n(c4) A<v>a|b</v>(f) % (g|pu)\nB<alt>x|y</alt>(g)", gb_gabc_nonabc($g));
+		$this->assertSame('(c4) A(f) B(g', gb_gabc_nonabc('(c4) A(f|vi) B(g|pu'));
+		$c = array('id' => 1, 'incipit' => 'Hello', 'office-part' => '', 'mode' => '', 'mode_var' => '', 'version' => '', 'transcriber' => '', 'commentary' => '', 'copyrighted' => 0, 'gabc_verses' => '', 'language' => 'en');
+		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) Hel(f|vi)lo(g|pu)')), array(), array(), null, false, gb_parse_gabc_options('nonabc'));
+		$this->assertStringStartsWith("% options: nonabc\n", $f);
+		$this->assertStringNotContainsString('nabc-lines', $f);
+		$this->assertStringEndsWith("%%\n(c4) Hel(f)lo(g)\n", $f);
+		$this->assertStringContainsString('nabc-lines: 1;', gb_gabc_file($c + array('gabc' => json_encode('(c4) Hel(f|vi)lo(g|pu)')), array(), array()));
+	}
+
+	public function testNoHeights(): void
+	{
+		// The forced heights go, in the notes only; the episemata, their side and the ledger lines drawn stay
+		$g = '(c4) Ad(f_[oh:h]) te(g_0[uh:l]) le(h_[oh:h{]g_[oh:}]) va(e[ll:1]_ c[hl:0]) vi(f_[oh}]) (::) '
+			.'A(f[oll:1]) B(g\'1.0) C(h_[oh:h+2.87mm]) D(g_[oh:m{]f_[oh:}]) % (f[oh:h])'."\n".'E<v>[oh:h]</v>(f[uh:m])';
+		$this->assertTrue(gb_has_forced_heights($g));
+		$this->assertSame('(c4) Ad(f_) te(g_0) le(h_g_) va(e_ c) vi(f_) (::) '
+			.'A(f[oll:1]) B(g\'1.0) C(h_) D(g_f_) % (f[oh:h])'."\n".'E<v>[oh:h]</v>(f)', gb_gabc_noheights($g));
+		$this->assertFalse(gb_has_forced_heights('(c4) A(f_0[oll:1]) % (f[oh:h])'));
+		$this->assertSame(array('j', 'noheights'), gb_parse_gabc_options('noheights,j'));
+		$c = array('id' => 1, 'incipit' => 'Hello', 'office-part' => '', 'mode' => '', 'mode_var' => '', 'version' => '', 'transcriber' => '', 'commentary' => '', 'copyrighted' => 0, 'gabc_verses' => 'V(f[ll:1]_)', 'language' => 'en');
+		$f = gb_gabc_file($c + array('gabc' => json_encode('(c4) Hel(f_[oh:h])lo(g)')), array(), array(), null, false, gb_parse_gabc_options('noheights'));
+		$this->assertStringStartsWith("% options: noheights\n", $f);
+		$this->assertStringEndsWith("%%\n(c4) Hel(f_)lo(g)\nV(f_)\n", $f);
+	}
+
+	public function testUserOptions(): void
+	{
+		$this->assertSame(array('j', 'lig', 'noheights'), gb_user_gabc_options(array('gabc_options' => 'noheights,lig,j')));
+		$this->assertSame(array('v'), gb_user_gabc_options(array('gabc_options' => 'v,gone')));
+		$this->assertSame(array(), gb_user_gabc_options(array('gabc_options' => 'i,j')));
+		$this->assertSame(array(), gb_user_gabc_options(array('gabc_options' => '')));
+		$html = gb_gabc_options_selects(array('j'), array('ij' => array('i' => 'I', 'j' => 'J'), 'rhythm' => array('noheights' => 'X')));
+		$this->assertStringContainsString('<option value="j" selected="selected">J</option>', $html);
+		$this->assertStringContainsString('<option value="">Rhythmic signs: as is</option>', $html);
+		$this->assertSame(2, substr_count($html, '<select'));
+	}
+
+	public function testNoRhythm(): void
+	{
+		$g = "(c4) Ad(f_[oh:h]) te(g_0[uh:l]) le(h_g_') va(e.[ll:1] c..) vi(f'0_1.1) (::) "
+			."A(f[alt:a_b.c]) B(g/[0.5]h) C(h[ob:1;6.0mm]) D(gf|vi.|g'|pu) % (f.)\nE<v>a.b</v>(f.0) F(fe.)";
+		$this->assertTrue(gb_has_rhythmic_signs($g));
+		$this->assertSame("(c4) Ad(f) te(g) le(hg) va(e c) vi(f) (::) "
+			."A(f[alt:a_b.c]) B(g/[0.5]h) C(h[ob:1;6.0mm]) D(gf|vi.|g|pu) % (f.)\nE<v>a.b</v>(f) F(fe)", gb_gabc_norhythm($g));
+		$this->assertFalse(gb_has_rhythmic_signs('(c4) A(f) B(g/[0.5]h) (,) (;) (::)'));
+		$this->assertFalse(gb_parse_gabc_options('noheights,norhythm'));
+	}
 }

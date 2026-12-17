@@ -24,6 +24,7 @@ define('DATABASE', '');      // The database name.
 // define('GB_READONLY', true);                  // see include/readonly.php
 // define('GREGORIO_CURRENT_VERSION', '6.2.0');  // see include/gregorio.php
 // define('GB_SITE_NOTICE', 'This is a test instance.'); // banner on every page
+// define('GB_TEST_INSTANCE', true); // robots.txt asks robots to stay away (default: TEST=1 in /etc/gregobase/sites/<site>.conf)
 
 // Accounts (include/auth.php)
 // define('GB_MAIL_FROM', 'noreply@example.org');   // sender of the registration and password e-mails
