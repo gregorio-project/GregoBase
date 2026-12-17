@@ -56,7 +56,7 @@ function gb_quality_checks() {
 		),
 		'alterations' => array(
 			'title' => 'Flats and naturals',
-			'description' => 'Flats (x) and naturals (y) are only on a B or an E, at any octave: with the c4 or f2 clef, on b, e, i or l; c3: c, g, j or n; c2: e, h or l; f3: d, g or k.',
+			'description' => 'Flats (x) and naturals (y) are only on a B or an E, at any octave: with the c4 or f2 clef, on b, e, i or l; c3: c, g, j or n; c2: e, h or l; f3: d, g or k. A natural is also allowed on a C or an F after a sharp (#) on that note earlier in the score.',
 			'chant' => 'gb_quality_alterations',
 			'version' => 1,
 		),
@@ -143,12 +143,16 @@ function gb_quality_alterations($c) {
 	// The verses go on with the clef of the last element
 	if($gabcs && ($c['gabc_verses'] ?? '') > '') $gabcs[array_key_last($gabcs)] .= "\n".$c['gabc_verses'];
 	$found = array();
+	$sharps = array(); // C, F: a sharp on that note was met, at any octave: a natural may cancel it
 	foreach($gabcs as $k => $gabc) {
 		$clef = null;
 		foreach(gb_gabc_note_tokens($gabc) as $t) {
 			if($t[0] == 'clef') {
 				$clef = $t[1];
-			} elseif($clef && ($t[2] == 'x' || $t[2] == 'y') && !in_array($name = gb_gabc_pitch_name($clef, $t[1]), array('B', 'E'))) {
+			} elseif($clef && $t[2] == '#') {
+				$sharps[gb_gabc_pitch_name($clef, $t[1])] = true;
+			} elseif($clef && ($t[2] == 'x' || $t[2] == 'y') && !in_array($name = gb_gabc_pitch_name($clef, $t[1]), array('B', 'E'))
+					&& !($t[2] == 'y' && isset($sharps[$name]) && ($name == 'C' || $name == 'F'))) {
 				$p = gb_quality_element($k, $c).$clef.': '.$t[1].$t[2].' ('.$name.($t[2] == 'x' ? '♭' : '♮').')';
 				$found[$p] = ($found[$p] ?? 0) + 1;
 			}
