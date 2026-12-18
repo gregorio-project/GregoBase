@@ -279,8 +279,8 @@ function gb_font_fallbacks($c) {
 function gb_main_font_tex($c) {
 	$fonts = gb_font_fallbacks($c);
 	if(!$fonts) return '\\setmainfont{Libertinus Serif}';
-	$list = implode(', ', array_map(function($f) { return '"'.$f.'"'; }, $fonts));
-	return '\\directlua{luaotfload.add_fallback("gbfallback", {'.$list.'})}'."\n"
+	$list = implode(', ', array_map(function($f) { return "'".$f."'"; }, $fonts));
+	return '\\directlua{luaotfload.add_fallback(\'gbfallback\', {'.$list.'})}'."\n"
 		.'\\setmainfont{Libertinus Serif}[RawFeature={fallback=gbfallback}]';
 }
 
@@ -326,7 +326,8 @@ function mgabc2tex($c, $firstverse = False) {
 
 \pagestyle{empty}
 \begin{document}
-\directlua{dofile(os.getenv("GB_SANDBOX_LUA"))}
+% No " nor ~ in the Lua code: babel (latin) makes them active in the document
+\directlua{dofile(os.getenv(\'GB_SANDBOX_LUA\'))}
 \newcommand{\red}[1]{\textcolor{red}{#1}}
 \newcommand{\black}[1]{\textcolor{black}{#1}}
 \setlength{\parindent}{0pt}
