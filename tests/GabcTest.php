@@ -32,6 +32,7 @@ final class GabcTest extends TestCase
 		$this->assertSame('', gb_usage_annotation(self::chant(array('office-part' => 'al'))));
 		$this->assertSame('1 f.', gb_mode_annotation(self::chant()));
 		$this->assertSame('T. pereg.', gb_mode_annotation(self::chant(array('mode' => 'p', 'mode_var' => ''))));
+		$this->assertSame('T. irreg.', gb_mode_annotation(self::chant(array('mode' => 'i', 'mode_var' => ''))));
 		$this->assertSame('D.', gb_mode_annotation(self::chant(array('mode' => 'd', 'mode_var' => ''))));
 		$this->assertSame('3 b.', gb_mode_annotation(self::chant(array('mode' => '3', 'mode_var' => 'b.'))));
 		$this->assertSame('', gb_mode_annotation(self::chant(array('mode' => '', 'mode_var' => ''))));

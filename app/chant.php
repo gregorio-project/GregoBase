@@ -212,6 +212,8 @@ if(!$c['copyrighted']) {
 	if($c['mode'] > '') {
 		if($c['mode'] == 'p') {
 			$mode = "T. pereg.";
+		} elseif($c['mode'] == 'i') {
+			$mode = "T. irreg.";
 		} elseif(in_array($c['mode'], array('c','d','e'))) {
 			$mode = strtoupper($c['mode']).($c['mode_var']?' '.$c['mode_var']:'');
 		} else {

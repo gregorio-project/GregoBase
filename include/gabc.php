@@ -19,13 +19,15 @@ function gb_usage_annotation($c) {
 	return $u > '' ? $u.'.' : '';
 }
 
-// Annotation of the mode, with its differentia: "3 b.", "T. pereg.", "D." ('' without mode)
+// Annotation of the mode, with its differentia: "3 b.", "T. pereg.", "T. irreg.", "D." ('' without mode)
 function gb_mode_annotation($c) {
 	$mode = (string)($c['mode'] ?? '');
 	$var = (string)($c['mode_var'] ?? '');
 	if($mode === '' && $var === '') return '';
 	if($mode == 'p') {
 		$m = 'T. pereg.';
+	} elseif($mode == 'i') {
+		$m = 'T. irreg.';
 	} elseif(in_array($mode, array('c', 'd', 'e'))) {
 		$m = strtoupper($mode).($var > '' ? ' '.$var : '');
 	} else {
