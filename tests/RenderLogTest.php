@@ -58,4 +58,14 @@ class RenderLogTest extends TestCase {
 		$this->assertStringContainsString("Disallow: /\n", gb_robots_txt(true));
 		$this->assertStringNotContainsString("Disallow: /", gb_robots_txt(false));
 	}
+
+	public function testDirectluaWithoutActiveCharacters() {
+		// babel (latin) makes " and ~ active in the document: a \directlua that has one fails, and LuaTeX
+		// goes on without it (the sandbox was never loaded that way)
+		preg_match_all('/\\\\directlua\{.*\}/', (string)file_get_contents(__DIR__.'/../include/render.php'), $m);
+		$this->assertNotEmpty($m[0]);
+		foreach($m[0] as $lua) {
+			$this->assertDoesNotMatchRegularExpression('/["~]/', $lua);
+		}
+	}
 }
