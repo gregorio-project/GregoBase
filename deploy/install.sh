@@ -816,7 +816,7 @@ if [ $SKIP_TEX = 0 ]; then
 	FONT_CACHE=$(dirname "$TEXMFVAR")     # ~/.texliveYYYY
 	as_site install -d "$FONT_CACHE"
 	TEX_WRAPPER_LINE="define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
-	.' --tmpfs '.escapeshellarg(dirname(__DIR__))
+	.' --tmpfs '.escapeshellarg(dirname(__DIR__, 2))
 	.' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
 	.' --bind \"\$PWD\" \"\$PWD\" --bind $FONT_CACHE $FONT_CACHE'
 	.' --unshare-all --die-with-parent --new-session');"
