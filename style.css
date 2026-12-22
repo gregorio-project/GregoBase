@@ -280,6 +280,15 @@ ul.incipit li {
     padding-left:4px;
 }
 
+.usage-groups .usage:after {
+    content: none;
+}
+
+.usage-groups .usage:before {
+    content: "■";
+    padding-right:4px;
+}
+
 .add-chant:before {
     content: "➕";
     padding-right:7px;
