@@ -31,6 +31,8 @@ local orig_remove = os.remove
 local orig_mkdir = lfs.mkdir
 local orig_rmdir = lfs.rmdir
 local orig_touch = lfs.touch
+local orig_gzip_open = gzip and gzip.open
+local orig_gzip_lines = gzip and gzip.lines
 
 -- Lexical normalisation of a path (absolute, without "." and ".." components)
 local function normalize(path)
@@ -155,28 +157,108 @@ lfs.touch = function(path, ...)
 	return orig_touch(path, ...)
 end
 
+-- The gzip library of LuaTeX also opens files (and reads those that aren't compressed)
+local function gzip_open(path, mode, ...)
+	if tostring(mode or 'r'):match('[wa+]') then
+		if not can_write(path) then return denied('write', path) end
+	elseif not can_read(path) then
+		return denied('read', path)
+	end
+	return orig_gzip_open(path, mode, ...)
+end
+
+local function gzip_lines(path, ...)
+	if not can_read(path) then error('GregoBase: read denied') end
+	return orig_gzip_lines(path, ...)
+end
+
 -- No commands, no native code, no symbolic links, no way to get the original functions back
 local function forbidden() error('GregoBase: forbidden function') end
-os.execute = forbidden
-os.exec = forbidden
-os.spawn = forbidden
-os.setenv = forbidden
-io.popen = forbidden
-lfs.link = forbidden
-lfs.chdir = forbidden -- TeX itself writes its files (\openout...) relative to the current directory
+
+-- Original function -> its replacement, for the copies that the libraries keep (see below)
+local replaced = {}
+local function replace(lib, name, orig, new)
+	if orig then replaced[orig] = new end
+	if lib then lib[name] = new end
+end
+local function forbid(lib, names)
+	for _, name in ipairs(names) do
+		if lib and lib[name] then replace(lib, name, lib[name], forbidden) end
+	end
+end
+
+replaced[orig_open] = io.open
+replaced[orig_lines] = io.lines
+replaced[orig_input] = io.input
+replaced[orig_output] = io.output
+replaced[orig_loadfile] = loadfile
+replaced[orig_dofile] = dofile
+replaced[orig_load] = load
+replaced[orig_rename] = os.rename
+replaced[orig_remove] = os.remove
+replaced[orig_mkdir] = lfs.mkdir
+replaced[orig_rmdir] = lfs.rmdir
+replaced[orig_touch] = lfs.touch
+if gzip then
+	replace(gzip, 'open', orig_gzip_open, gzip_open)
+	replace(gzip, 'lines', orig_gzip_lines, gzip_lines)
+end
+forbid(os, { 'execute', 'exec', 'spawn', 'setenv', 'kpsepopen' })
+forbid(io, { 'popen' })
+-- chdir: TeX itself writes its files (\openout...) relative to the current directory
+forbid(lfs, { 'link', 'lock_dir', 'chdir' })
+forbid(package, { 'loadlib' })
 lfs.symlinkattributes = lfs.attributes
-package.loadlib = forbidden
 if package.searchers then
 	package.searchers[3] = nil
 	package.searchers[4] = nil
 end
 package.cpath = ''
+forbid(lua, { 'setbytecode', 'getbytecode' })
+
+-- The libraries loaded before this file (lualibs, luaotfload...) keep the original functions in local
+-- variables: io.savedata of lualibs, for instance, would still write anywhere. Replace them there too,
+-- in everything that can be reached from the registry (globals, loaded modules, callbacks).
+do
+	local getupvalue, setupvalue, getmetatable = debug.getupvalue, debug.setupvalue, debug.getmetatable
+	local registry = debug.getregistry()
+	forbid(debug, { 'getregistry', 'getupvalue', 'setupvalue', 'upvaluejoin', 'getlocal', 'setlocal' })
+	-- Not in the replacements themselves, which need the original functions
+	local seen = { [replaced] = true }
+	for _, new in pairs(replaced) do seen[new] = true end
+	local todo, n = { registry }, 1
+	local function visit(v)
+		local t = type(v)
+		if (t == 'table' or t == 'function' or t == 'userdata') and not seen[v] then
+			seen[v] = true
+			n = n + 1
+			todo[n] = v
+		end
+	end
+	while n > 0 do
+		local v = todo[n]
+		todo[n] = nil
+		n = n - 1
+		if type(v) == 'function' then
+			local i = 1
+			while true do
+				local name, value = getupvalue(v, i)
+				if not name then break end
+				if replaced[value] then setupvalue(v, i, replaced[value]) else visit(value) end
+				i = i + 1
+			end
+		else
+			if type(v) == 'table' then
+				for key, value in next, v do
+					if replaced[value] then rawset(v, key, replaced[value]) else visit(value) end
+				end
+			end
+			visit(getmetatable(v))
+		end
+	end
+end
 debug = nil
 package.loaded.debug = nil
-if lua then
-	lua.setbytecode = forbidden
-	lua.getbytecode = forbidden
-end
 if socket then socket = nil end
 package.loaded.socket = nil
 package.loaded['socket.core'] = nil

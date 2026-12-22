@@ -170,6 +170,13 @@ ensure_quality() {
 	fi
 }
 
+# The rendering used to hide public/ only, not the sessions and .msmtprc next to it (see README.md)
+check_wrapper() {
+	if as_site grep -Eq "^[^/#]*--tmpfs '\.escapeshellarg\(dirname\(__DIR__\)\)" "$PUBLIC/include/config.php"; then
+		echo "WARNING: GB_TEX_WRAPPER in include/config.php must hide the whole directory of the site: replace --tmpfs '.escapeshellarg(dirname(__DIR__)) with --tmpfs '.escapeshellarg(dirname(__DIR__, 2))"
+	fi
+}
+
 mirror_fetch
 NEW=$(git --git-dir="$MIRROR" rev-parse --verify --quiet "refs/heads/$BRANCH^{commit}") \
 	|| { echo "No branch $BRANCH in $REPO" >&2; exit 1; }
@@ -180,6 +187,7 @@ OLD=$(git_site rev-parse HEAD)
 CURRENT=$(git_site rev-parse --abbrev-ref HEAD)
 if [ "$NEW" = "$OLD" ] && [ "$CURRENT" = "$BRANCH" ]; then
 	export_deploy "$NEW"
+	check_wrapper
 	install_tools
 	ensure_export
 	ensure_render
@@ -249,6 +257,7 @@ if [ -f "$RUN/deploy/migrate.php" ]; then
 	fi
 fi
 
+check_wrapper
 install_tools
 ensure_export
 ensure_render restart

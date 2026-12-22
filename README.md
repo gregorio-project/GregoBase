@@ -137,10 +137,10 @@ including Lua code through `\directlua`, on the server. The rendering (`include/
 This is a defence in depth, not a perfect sandbox. In particular TeX's `\input` can still read files of the site by their
 absolute path: on a server with [bubblewrap](https://github.com/containers/bubblewrap)
 (`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/config.php`
-(adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
+(`dirname(__DIR__, 2)` is the directory above the web root, which has the sessions and `.msmtprc`, see `deploy/README.md`; adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
 
     define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
-        .' --tmpfs '.escapeshellarg(dirname(__DIR__))
+        .' --tmpfs '.escapeshellarg(dirname(__DIR__, 2))
         .' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
         .' --bind "$PWD" "$PWD" --bind /var/www/.texlive2025 /var/www/.texlive2025'
         .' --unshare-all --die-with-parent --new-session');
