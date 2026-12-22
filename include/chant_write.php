@@ -102,6 +102,11 @@ function gb_chant_sources_input($id, $sources) {
 	return $s_p;
 }
 
+// Name of an AI as a person declares it (prepared with): one line, at most 100 characters
+function gb_clean_agent($name) {
+	return mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$name)), 0, 100);
+}
+
 // Time of a new changeset of $user_id on $chant_id: now, or the next free second
 // (a changeset is known by time|chant|user, so two in the same second would collide)
 function gb_changeset_time($user_id, $chant_id) {

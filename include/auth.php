@@ -134,7 +134,7 @@ function gb_is_role($user, $roles) {
 // Each role has the rights of the ones before it.
 const GB_ROLES = array(
 	'contributor' => 'Contributor', // every account: adds, edits, proofreads and reports scores
-	'editor' => 'Editor',           // + editorial decisions: duplicates, copyright
+	'editor' => 'Editor',           // + editorial decisions: duplicates, copyright; batch upload, write API
 	'admin' => 'Administrator',     // + accounts: roles, suspension
 );
 
@@ -142,8 +142,11 @@ const GB_ROLES = array(
 const GB_RIGHTS = array(
 	'editorial' => 'editor',        // mark a score as a duplicate of another, or as under copyright
 	'sources' => 'editor',          // add, edit and delete the sources (/source/new, /source/<id>/edit)
+	'upload' => 'editor',           // add many scores at once (/upload)
+	'api' => 'editor',              // tokens of the write API (also for the accounts given API access)
+	'batches' => 'admin',           // revert the batch of someone else
 	'quality' => 'editor',          // refresh the data quality checks on the whole base, mark a failure as acceptable (/data-quality)
-	'accounts' => 'admin',          // give a role, suspend an account (/admin/accounts)
+	'accounts' => 'admin',          // give a role or API access, suspend an account (/admin/accounts)
 );
 
 // $user (the current user, or a row of gregobase_users) has the right $right
@@ -166,6 +169,14 @@ function user_display_name($id) {
 		}
 	}
 	return h($cache[$id]);
+}
+
+// Author of a changeset, as HTML: "Olivier Berten via Claude Opus 5.5 (API)" when an AI agent wrote it with
+// a token, "bbloomf, prepared with Claude" when a person wrote what an AI prepared (/upload, import --agent)
+function gb_author_html($user_id, $agent = null, $token_id = null) {
+	$name = user_display_name($user_id);
+	if((string)$agent === '') return $name;
+	return (int)$token_id > 0 ? $name.' via '.h($agent).' (API)' : $name.', prepared with '.h($agent);
 }
 
 // ---------------------------------------------------------------- passwords

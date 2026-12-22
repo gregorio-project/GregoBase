@@ -4,13 +4,15 @@
  * each file is read and checked, and nothing is written.
  *
  *   php deploy/import-gabc.php --user LOGIN --comment "..." [--source ID] [--tags "Tag 1, Tag 2"]
- *       [--page-from-name] [--allow-duplicates] [--apply] FILE.gabc|FILE.zip...
+ *       [--page-from-name] [--agent "AI name"] [--allow-duplicates] [--apply] FILE.gabc|FILE.zip...
  *
  *   --user              account the scores are added in the name of (shown in their history)
  *   --comment           comment of every new score, at least 10 characters (e.g. where the files come from)
  *   --source ID         source of the scores whose file has no "book" header (see /api/sources); with
  *                       --page-from-name, the page is the first number of the file name (0123-ave-maria.gabc: page 123)
  *   --tags              tags of all the scores, separated by commas
+ *   --agent NAME        the AI that prepared the files (transcribed or corrected them), e.g. "Claude Opus 4":
+ *                       the history shows "LOGIN, prepared with NAME" (needs the write API schema, 006)
  *   --allow-duplicates  add a score even if one with the same incipit, usage and mode exists
  *   --apply             write (without it: a dry run)
  *
@@ -26,10 +28,10 @@
 
 if(PHP_SAPI !== 'cli') exit(1);
 $rest = 0;
-$opts = getopt('', array('user:', 'comment:', 'source:', 'tags:', 'page-from-name', 'allow-duplicates', 'apply', 'help'), $rest);
+$opts = getopt('', array('user:', 'comment:', 'source:', 'tags:', 'agent:', 'page-from-name', 'allow-duplicates', 'apply', 'help'), $rest);
 $paths = array_slice($argv, $rest);
 function usage($code) {
-	fwrite($code ? STDERR : STDOUT, "usage: php deploy/import-gabc.php --user LOGIN --comment TEXT [--source ID] [--tags \"A, B\"] [--page-from-name] [--allow-duplicates] [--apply] FILE.gabc|FILE.zip...\n");
+	fwrite($code ? STDERR : STDOUT, "usage: php deploy/import-gabc.php --user LOGIN --comment TEXT [--source ID] [--tags \"A, B\"] [--page-from-name] [--agent NAME] [--allow-duplicates] [--apply] FILE.gabc|FILE.zip...\n");
 	exit($code);
 }
 if(isset($opts['help'])) usage(0);
@@ -54,6 +56,11 @@ if(isset($opts['source']) && !isset($sources[$source])) fail('No source '.$opts[
 $tags = isset($opts['tags']) ? array_values(array_filter(array_map('trim', explode(',', (string)$opts['tags'])), 'strlen')) : array();
 $apply = isset($opts['apply']);
 $allow_duplicates = isset($opts['allow-duplicates']);
+$agent = isset($opts['agent']) ? gb_clean_agent((string)$opts['agent']) : '';
+if(isset($opts['agent']) && $agent === '') fail('--agent: the name of the AI');
+if($agent !== '' && !db_value('SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [db('changesets'), 'agent'])) {
+	fail('--agent needs the column agent of the changesets (deploy/schema/006-api-write.sql): run deploy/migrate.php');
+}
 
 // The .gabc files: name => text
 $files = array();
@@ -121,10 +128,10 @@ foreach($files as $name => $text) {
 		continue;
 	}
 	$input = $fields + array('tags' => $tags, 'sources' => $book_sources);
-	$r = gb_chant_save(0, $input, (int)$user['id'], array('comment' => $comment));
+	$r = gb_chant_save(0, $input, (int)$user['id'], array('comment' => $comment, 'agent' => $agent !== '' ? $agent : null));
 	foreach($r['quality'] as $name => $p) $more[] = 'data quality, '.$name.': '.implode('; ', $p);
 	echo 'ADDED    ', $label, "\n         chant/", $r['id'], $more ? "\n         ".implode("\n         ", $more) : '', "\n";
 }
 echo "\n", count($files), ' file(s): ', $ok, $apply ? ' added' : ' can be added', ', ', $failed, ' refused', ($gregorio_version ? ' (gregorio '.$gregorio_version.')' : ''), ".\n";
-if(!$apply && $ok) echo "Dry run: nothing was written. Add --apply to add them, in the name of ", $user['login'], ".\n";
+if(!$apply && $ok) echo "Dry run: nothing was written. Add --apply to add them, in the name of ", $user['login'], ($agent !== '' ? ', prepared with '.$agent : ''), ".\n";
 exit($failed ? 1 : 0);
