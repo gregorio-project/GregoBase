@@ -129,6 +129,7 @@ foreach($files as $name => $text) {
 	}
 	$input = $fields + array('tags' => $tags, 'sources' => $book_sources);
 	$r = gb_chant_save(0, $input, (int)$user['id'], array('comment' => $comment, 'agent' => $agent !== '' ? $agent : null));
+	foreach($r['quality'] as $name => $p) $more[] = 'data quality, '.$name.': '.implode('; ', $p);
 	echo 'ADDED    ', $label, "\n         chant/", $r['id'], $more ? "\n         ".implode("\n         ", $more) : '', "\n";
 }
 echo "\n", count($files), ' file(s): ', $ok, $apply ? ' added' : ' can be added', ', ', $failed, ' refused', ($gregorio_version ? ' (gregorio '.$gregorio_version.')' : ''), ".\n";

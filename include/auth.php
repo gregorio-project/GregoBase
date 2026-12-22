@@ -145,6 +145,7 @@ const GB_RIGHTS = array(
 	'upload' => 'editor',           // add many scores at once (/upload)
 	'api' => 'editor',              // tokens of the write API (also for the accounts given API access)
 	'batches' => 'admin',           // revert the batch of someone else
+	'quality' => 'editor',          // refresh the data quality checks on the whole base, mark a failure as acceptable (/data-quality)
 	'accounts' => 'admin',          // give a role or API access, suspend an account (/admin/accounts)
 );
 

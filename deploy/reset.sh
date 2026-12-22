@@ -225,8 +225,8 @@ LC_ALL=C comm -23 "$WORK/files" "$WORK/keep.sorted" > "$WORK/changed"
 CHANGED=$(wc -l < "$WORK/changed")
 
 # ---------------------------------------------------------------- the new tables replace the site's
-# The workers (scores, PDFs of the sources) don't write while the tables are replaced
-for w in gregobase-render gregobase-pdf; do
+# The workers (scores, PDFs of the sources, data quality) don't write while the tables are replaced
+for w in gregobase-render gregobase-pdf gregobase-quality; do
 	if has_systemd && systemctl -q is-active "$w@$SITE.service" 2>/dev/null; then
 		STOPPED="$STOPPED $w"
 		systemctl stop "$w@$SITE.service"
@@ -246,6 +246,12 @@ if [ "$CHANGED" -gt 0 ]; then
 	# shellcheck disable=SC2016
 	xargs -r -n 500 < "$WORK/changed" sudo -u "$SITE" -H sh -c 'cd "$0" || exit 1
 		for id; do rm -f pdf/"$id".* png/"$id".* svg/"$id".* eps/"$id".*; done' "$PUBLIC/scores"
+fi
+# The results of the data quality checks aren't in the dump: a refresh of all of them, made by the worker
+# (unless one is already waiting)
+if table_in "$DB" gregobase_quality_runs; then
+	sql "INSERT INTO \`$DB\`.gregobase_quality_runs (requested) SELECT UNIX_TIMESTAMP() FROM DUAL
+		WHERE NOT EXISTS (SELECT 1 FROM \`$DB\`.gregobase_quality_runs WHERE status != 'done')"
 fi
 for w in $STOPPED; do systemctl start "$w@$SITE.service"; done
 STOPPED=''

@@ -49,6 +49,8 @@ jobs:
           extensions: mbstring, intl
           coverage: none
           tools: composer
+      - name: LuaLaTeX (tests/TexSandboxTest.php)
+        run: sudo apt-get update -q > /dev/null && sudo apt-get install -y -q --no-install-recommends texlive-luatex > /dev/null
       - name: composer install
         run: composer install --no-interaction --no-progress
       - name: PHPUnit
@@ -143,7 +145,7 @@ jobs:
           check downloads
           # The pages of the site (database queries)
           for p in "" scores chant/132 incipit/A "incipit/K?mode=1" incipit usage/an "usage/ps?mode=none" tag/5 source/3 source/none \
-                   updates feed pleasefix gregorio-errors missing feature/mgabc feature/nabc feature/euouae tags language/en "language/fr?mode=1" chant/132/edit chant/new login register lost-password \
+                   updates feed pleasefix gregorio-errors data-quality data-quality/gregorio data-quality/clef missing feature/mgabc feature/nabc feature/euouae tags language/en "language/fr?mode=1" chant/132/edit chant/new login register lost-password \
                    about privacy roles downloads; do
             curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }

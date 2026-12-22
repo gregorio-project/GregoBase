@@ -80,7 +80,8 @@ The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older on
     /                      news            /chant/132             a chant
     /scores                lists           /chant/132/edit        its edit form (/chant/new: a new chant)
     /incipit/A, /usage/an, /tag/5, /source/3                      /chant/132/gabc, .../pdf, svg, eps, png
-    /updates, /feed, /downloads, /pleasefix, /gregorio-errors      /chant/132/history/<time>/<user>
+    /updates, /feed, /downloads, /pleasefix                       /chant/132/history/<time>/<user>
+    /data-quality, /data-quality/<check> (/gregorio-errors: moved to /data-quality/gregorio)
     /about, /participate, /gabc, /privacy, /login, /register, /lost-password, /account
 
 Links are written with `u()`: `u('chant/'.$id)` gives the path from the root of the site (also when it is installed in
@@ -136,10 +137,10 @@ including Lua code through `\directlua`, on the server. The rendering (`include/
 This is a defence in depth, not a perfect sandbox. In particular TeX's `\input` can still read files of the site by their
 absolute path: on a server with [bubblewrap](https://github.com/containers/bubblewrap)
 (`sudo apt install bubblewrap`), also hide the site from the rendering by adding to `include/config.php`
-(adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
+(`dirname(__DIR__, 2)` is the directory above the web root, which has the sessions and `.msmtprc`, see `deploy/README.md`; adapt the path of the LuaTeX font cache, given by `kpsewhich -var-value TEXMFVAR` run as the PHP user):
 
     define('GB_TEX_WRAPPER', 'bwrap --ro-bind / / --dev /dev --proc /proc'
-        .' --tmpfs '.escapeshellarg(dirname(__DIR__))
+        .' --tmpfs '.escapeshellarg(dirname(__DIR__, 2))
         .' --ro-bind '.escapeshellarg(__DIR__.'/tex_sandbox.lua').' '.escapeshellarg(__DIR__.'/tex_sandbox.lua')
         .' --bind "$PWD" "$PWD" --bind /var/www/.texlive2025 /var/www/.texlive2025'
         .' --unshare-all --die-with-parent --new-session');
@@ -203,6 +204,38 @@ the same way.
   is `N` for a duplicate, `-1` for a soft-deleted chant, `null` for a score. The GABC archives of the nightly
   export leave them all out; the SQL dump and the JSON file keep every row, so that a copy of the site
   redirects in the same way.
+
+### Data quality
+`/data-quality` lists the rules the scores should follow, with the number of scores that don't follow each one;
+`/data-quality/<check>` lists them. The rules are defined in `include/quality.php` (`gb_quality_checks()`), by name:
+adding, changing or removing one needs no migration. A rule has a check, either:
+
+* a function of the row of the chant, run when a score is saved (`gb_chant_save()`, whatever saves it): a score that
+  fails is saved all the same, and the form says which rules it doesn't follow (as does the page of the score, for
+  logged-in users). Its results are kept in `gregobase_quality`, one row per check failed;
+* or the failing scores read from where their state is kept: the problems reported (`gregobase_pleasefix`, listed
+  in full on `/pleasefix`) and the gregorio errors (`gregobase_renderings`, written by every rendering; their page,
+  formerly `/gregorio-errors`, is `/data-quality/gregorio`, with the messages of gregorio).
+
+Editors can mark the failure of a rule checked by a function as acceptable (a link by the score on the page of the
+rule, and by the rule on the page of the score): the score is then no longer listed nor counted, but shown apart,
+until it is changed, which lists it again for all its rules (`gregobase_quality.waived`). The rules whose state is
+kept elsewhere can't be marked so.
+
+Editors can refresh one check, or all of them, on the whole base (a button of the page). The data quality worker
+(`deploy/quality-worker.php`, service `gregobase-quality@<site>`, with the lowest priority) does it in the background,
+100 scores at a time; it can be stopped and started again, it goes on where it was. For the gregorio check, it runs
+gregorio on the scores not checked yet with the installed version, as `deploy/check-gabc.php`. In the foreground, or
+without the service (development): `php deploy/quality.php [--check NAME]`, or `php deploy/quality-worker.php --once`.
+When the rule of a check changes, increase its `version`: the page says that its results are from a former rule
+until the next refresh. Each new check is a function and an entry of `gb_quality_checks()`, with its unit tests in
+`tests/QualityTest.php`. `'disabled' => true` sets a rule aside without removing its code: it is left out everywhere.
+
+The tables are made by `deploy/schema/011-quality.sql`: `gregobase_quality` (the checks each score fails, one row
+per check and score, with what was found and whether it was marked as acceptable), `gregobase_quality_checks` (last refresh of each check on the whole
+base, and the version of its rule then) and `gregobase_quality_runs` (the refreshes asked, and their progress).
+They hold results only, computed again by a refresh: they aren't in the public dump nor the open data exports, and
+a reset of a test instance asks for a refresh of all the checks.
 
 ### Sources
 The editors and administrators (right `sources` in `GB_RIGHTS`) add, edit and delete the sources at

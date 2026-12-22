@@ -1,6 +1,6 @@
 <?php
 /* Page of a chant (chant.php): the score on the left, its information on the right.
- * $c: row of gregobase_chants; $score, $fixes, $tags, $source_list, $source_pages, $proof, $downloads, $history: see chant.php */
+ * $c: row of gregobase_chants; $score, $fixes, $quality, $tags, $source_list, $source_pages, $proof, $downloads, $history: see chant.php */
 ?>
 <div class="chant">
 <div id="score">
@@ -47,6 +47,7 @@ Please log-in or register if you would like to do it.
 <p class="popup-buttons"><button type="button" data-close>Close</button></p>
 </dialog>
 <?php endif; ?>
+<?= gb_quality_html($quality, false, $can_waive_quality ? $id : null) ?>
 <?php if($c['cantusid'] > ''): ?>
 <h4>Cantus ID</h4>
 <ul><li><a target="_blank" href="http://cantusindex.org/id/<?= h(rawurlencode($c['cantusid'])) ?>"><?= h($c['cantusid']) ?></a></li></ul>
@@ -171,6 +172,7 @@ Please log-in or register if you would like to do it.
 <?php foreach($source_pages as $s): ?>
 <p id="<?= $s['anchor'] ?>"><?= $s['label_html'] ?> &nbsp;
 <?php if($s['prev']): ?> <a class="prevnext" href="<?= u('chant/'.$s['prev']) ?>" title="Previous chant in this source">◀</a><?php endif; ?>
+<?php if($s['add']): ?> <a class="prevnext" href="<?= h($s['add']) ?>" title="Add a chant to this source, on this page">➕</a><?php endif; ?>
 <?php if($s['next']): ?> <a class="prevnext" href="<?= u('chant/'.$s['next']) ?>" title="Next chant in this source">▶</a><?php endif; ?>
 <br />
 <?php foreach($s['images'] as $img): ?>

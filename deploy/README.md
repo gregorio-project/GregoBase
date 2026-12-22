@@ -15,6 +15,8 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
 | `render-worker.php` | site user | Renders the queued scores in the background (`gregobase-render@<site>.service`) |
 | `pdf-worker.php` | site user | Splits the PDFs uploaded into page images of the sources (`gregobase-pdf@<site>.service`, low priority) |
+| `quality-worker.php` | site user | Refreshes the data quality checks on the whole base asked on `/data-quality` (`gregobase-quality@<site>.service`, lowest priority) |
+| `quality.php` | site user | The same refresh, in the foreground |
 | `add-maintainer.sh <login> --github <name>` | root | Gives a co-administrator SSH, `gregobase-maint` through sudo and MariaDB, without root (`--remove` takes it back) |
 | `maint.sh` (installed as `gregobase-maint`) | maintainers | Update, rollback, read-only mode, backup, restore, reload, logs |
 
@@ -72,7 +74,7 @@ existing test instance:
 The scores, sources and tags are replaced by the dump; the history, "Please fix" requests, proofreading,
 API proposals and batches are emptied. The accounts (passwords, roles, write API access), their API tokens and
 their sessions are kept, and so are `include/config.php`, the branch and the page images of the sources (`sources/`).
-The imports of PDFs are emptied; the rendering and PDF workers are stopped while the tables are replaced. Only the images of the chants that are
+The imports of PDFs are emptied; the rendering, PDF and data quality workers are stopped while the tables are replaced, and a refresh of the data quality checks is asked. Only the images of the chants that are
 the same, with the same id, in the dump are kept: all the others (changed, created or deleted on the test instance,
 e.g. by a batch upload, whose ids the dump may give to other chants) are deleted and rendered again when shown. The dump is imported and migrated in a separate
 database (`<db>_reset`) that replaces the site's tables only at the end: if the download or a migration fails,
@@ -260,10 +262,22 @@ The former page images of a source (replaced, or renumbered by an insertion, or 
 automatically. `sources/` isn't in the dump, and `gregobase-reset` doesn't touch it: on a test instance, the
 images made by imports stay after a reset, while the labels go back to those of the dump.
 
+## Data quality worker
+
+`install.sh` installs `gregobase-quality@<site>.service`, which runs `deploy/quality-worker.php` as the site's user:
+it refreshes the data quality checks on the whole base when an editor asks for it on `/data-quality` (see "Data
+quality" in the README), 100 scores at a time, with the lowest priority (`Nice=19`, idle CPU and I/O). On an
+existing installation, `update.sh` sets it up (with `install.sh --quality-only`) and restarts it after each update;
+the migration `011-quality` (its tables) is applied by `migrate.php` as any other. While the site is read-only, the
+worker waits; if it is stopped, the refresh waits (the page says so) and goes on where it was when it is back.
+
+    sudo systemctl status gregobase-quality@gregobase
+    sudo journalctl -u gregobase-quality@gregobase -n 50
+
 ### Checking the scores with gregorio
 
 Every rendering records what gregorio reports about the score (`gregobase_renderings.check_*`), and
-`gregorio-errors.php` lists the scores with errors. For the scores rendered before (with gregorio 5.2.1),
+`/data-quality/gregorio` lists the scores with errors. For the scores rendered before (with gregorio 5.2.1),
 `deploy/check-gabc.php` runs gregorio alone on each score, **without TeX and without touching its images**
 (about 20 minutes for the whole base; it can be stopped and started again, it goes on where it was):
 
@@ -271,8 +285,9 @@ Every rendering records what gregorio reports about the score (`gregobase_render
       php /srv/www/gregobase/public/deploy/check-gabc.php
 
 Run it again after an upgrade of gregorio: it only checks the scores not checked yet with the installed version
-(`--all` for all of them, `--id N` for one). The chant page then warns that the score must be fixed
-before it is rendered again.
+(`--all` for all of them, `--id N` for one). An editor gets the same without a shell by refreshing the check
+"gregorio errors" on `/data-quality`: the data quality worker then does it in the background.
+The chant page then warns that the score must be fixed before it is rendered again.
 
 ## Reinstalling after a disaster
 

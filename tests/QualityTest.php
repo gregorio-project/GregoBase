@@ -1,0 +1,112 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+// Rules of data quality checked on a score (include/quality.php)
+final class QualityTest extends TestCase {
+	private function chant($gabc, $fields = array()) {
+		return $fields + array('id' => 1, 'incipit' => 'Kyrie', 'office-part' => 'ky', 'language' => 'la', 'gabc' => json_encode($gabc), 'gabc_verses' => '');
+	}
+
+	public function testDisabledChecksAreLeftOut(): void {
+		$this->assertArrayHasKey('euouae', gb_quality_all_checks());
+		$this->assertArrayNotHasKey('euouae', gb_quality_checks());
+	}
+
+	public function testEveryCheckIsComplete(): void {
+		foreach(gb_quality_all_checks() as $name => $check) {
+			$this->assertMatchesRegularExpression('/^[a-z0-9-]+$/', $name); // address /data-quality/<name>
+			$this->assertNotEmpty($check['title']);
+			$this->assertNotEmpty($check['description']);
+			$this->assertIsInt($check['version']);
+			$this->assertTrue(isset($check['chant']) xor isset($check['failing']), $name);
+			foreach(array('chant', 'failing', 'refresh') as $f) {
+				if(isset($check[$f])) $this->assertTrue(is_callable($check[$f]), $name.' '.$f);
+			}
+		}
+	}
+
+	public function testPitchNames(): void {
+		$this->assertSame('B', gb_gabc_pitch_name('c4', 'i'));
+		$this->assertSame('B', gb_gabc_pitch_name('c4', 'b'));
+		$this->assertSame('E', gb_gabc_pitch_name('c4', 'e'));
+		$this->assertSame('B', gb_gabc_pitch_name('c3', 'g'));
+		$this->assertSame('E', gb_gabc_pitch_name('c3', 'c'));
+		$this->assertSame('B', gb_gabc_pitch_name('c2', 'e'));
+		$this->assertSame('E', gb_gabc_pitch_name('c2', 'h'));
+		$this->assertSame('B', gb_gabc_pitch_name('f3', 'd'));
+		$this->assertSame('B', gb_gabc_pitch_name('f3', 'k'));
+		$this->assertSame('E', gb_gabc_pitch_name('f3', 'g'));
+		$this->assertSame('F', gb_gabc_pitch_name('f3', 'h'));
+		$this->assertSame('B', gb_gabc_pitch_name('f2', 'i'));
+	}
+
+	public function testAlterations(): void {
+		$this->assertSame(array(), gb_quality_alterations($this->chant('(c4) Ky(ixhi)ri(g)e(eyf) (::) (c3) e(gxg)')));
+		$this->assertSame(array('c3: ix (D♭) ×2'), gb_quality_alterations($this->chant('(c3) Ky(ixhi)ri(ixi)e(g)')));
+		// The clef changes; the brackets, the neumes and <v> are left out
+		$this->assertSame(array('c4: gx (G♭)'), gb_quality_alterations($this->chant('(c3) a(gx) (z0::c4) b(gxg[alt:hx]) c(f|hx) <v>(hx)</v>(f)')));
+		// A natural on a C or an F after a sharp on that note, at any octave, even in a former element
+		$this->assertSame(array(), gb_quality_alterations($this->chant('(c4) a(f#f) b(g) c(fyf) d(j#j) e(cyc)')));
+		$this->assertSame(array('c4: fy (F♮)', 'c4: jx (C♭)'), gb_quality_alterations($this->chant('(c4) a(fyf) b(f#f) c(fy) d(jxj)')));
+		$this->assertSame(array('c4: cy (C♮)'), gb_quality_alterations($this->chant('(c4) a(f#f) b(cyc)')));
+		$this->assertSame(array(), gb_quality_alterations($this->chant(array(array('gabc', '(c3) a(h#h)', array()), array('gabc', '(c4) b(cyc)', array())))));
+		// The verses go on with the clef of the last element
+		$this->assertSame(array('c3: iy (D♮)'), gb_quality_alterations($this->chant('(c3) a(g)', array('gabc_verses' => 'b(iyi)'))));
+		$mgabc = array(array('tex', '\gresetinitiallines{0}', array()), array('gabc', '(c4) a(hx)', array()));
+		$this->assertSame(array('element 2: c4: hx (A♭)'), gb_quality_alterations($this->chant($mgabc)));
+	}
+
+	public function testClef(): void {
+		$this->assertSame(array(), gb_quality_clef($this->chant("name: x;\n%%\n% comment f(g)\n(c4) Ky(f)")));
+		$this->assertSame(array(), gb_quality_clef($this->chant('<c>T.P.</c>() (cb3) a(g)')));
+		$this->assertSame(array('no clef before the first note'), gb_quality_clef($this->chant('Ky(f)ri(g)e (c4)')));
+		$this->assertSame(array('the clef c4 is outside the parentheses: c4()'), gb_quality_clef($this->chant('c4() Ky(f)')));
+		$this->assertSame(array(), gb_quality_clef($this->chant('')));
+		$mgabc = array(array('gabc', '(c4) a(f)', array()), array('tex', 'x', array()), array('gabc', 'b(g)', array()));
+		$this->assertSame(array('element 3: no clef before the first note'), gb_quality_clef($this->chant($mgabc)));
+	}
+
+	public function testUsageAndIncipit(): void {
+		$this->assertSame(array(), gb_quality_usage($this->chant('')));
+		$this->assertSame(array('no usage'), gb_quality_usage($this->chant('', array('office-part' => null))));
+		$this->assertSame(array('unknown usage "xx"'), gb_quality_usage($this->chant('', array('office-part' => 'xx'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('')));
+		$this->assertSame(array('characters æ é'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Cæli é æ'))));
+		$this->assertSame(array('characters ,'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Justi... Parasti, 2'))));
+		// Dots: "..." and abbreviations, not the end of a sentence
+		foreach(array('Amen a. d. vobis', 'Justi... Parasti', 'Alleluia T.P.', 'In sermonibus... Ps. Cantate', 'Kyrie IV.', 'Ecce sacerdos V. Non est', 'Ant. 5. x') as $ok) {
+			$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => $ok))), $ok);
+		}
+		$this->assertSame(array('dot after "Adoremus"'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Venite Adoremus.'))));
+		$this->assertSame(array('dot after "Alleluia"'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Alleluia. (Dixit Dominus)'))));
+		$this->assertSame(array('characters ,', 'dot after "ergo"'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Tantum ergo. II, Mozarab'))));
+		// Anything inside parentheses; only Latin
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Ave Maria (Dvořák, op. 19)'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Lạy Chúa', 'language' => 'vi'))));
+		$this->assertSame(array('characters ý'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kýrie', 'language' => 'la,en'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kýrie', 'language' => 'en,la'))));
+	}
+
+	public function testEuouae(): void {
+		$ant = '(c4) Al(g)le(h)lú(g){ia}.(f.) (::) ';
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'<eu>E(h) u(h) o(g) u(f) a(gh) e.</eu>(g.) (::)')));
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'<eu>E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)</eu>()')));
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'<eu>(::) E(h) u(h) o(g) u(f) a(gh) e.(g.) </eu>(::)')));
+		$this->assertSame(array('EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant.'E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)')));
+		$this->assertSame(array('EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant.'e(h) U(h) o,(g) u(f) A(gh) e(g.) (::)')));
+		$this->assertSame(array('EUOUAE without <eu> before it'), gb_quality_euouae($this->chant($ant.'E(h) u(h) o(g) u(f) a(gh) e</eu>(g.) (::)')));
+		$this->assertSame(array('EUOUAE without </eu> after it'), gb_quality_euouae($this->chant($ant.'<eu>E(h) u(h) o(g) u(f) a(gh) e(g.) (::)')));
+		// A double bar inside a group of notes
+		$this->assertSame(array('EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant('(c4) a(f.::) E(h) u(h) o(g) u(f) a(gh) e.(g.::)')));
+		// Not the last section, or other words
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'E(h) u(h) o(g) u(f) a(gh) e.(g.) (::) <i>T. P.</i> Al(g)le(h)lú(g){ia}.(f.) (::)')));
+		$this->assertSame(array(), gb_quality_euouae($this->chant($ant.'Sæ(h)cu(h)ló(g)rum(f) A(gh)men.(g.) (::)')));
+		$this->assertSame(array('verses: EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant, array('gabc_verses' => '(::) E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)'))));
+	}
+
+	public function testRunGivesEveryChantCheck(): void {
+		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
+		$this->assertSame(array_keys(array_filter(gb_quality_checks(), function($c) { return isset($c['chant']); })), array_keys($r));
+		$this->assertSame(array('clef', 'incipit-ascii'), array_keys(array_filter($r)));
+	}
+}

@@ -7,6 +7,7 @@ require_once('include/gregorio.php');
 require_once('include/gabc.php');
 require_once('include/render_queue.php');
 require_once('include/duplicates.php');
+require_once('include/quality.php');
 
 if(array_key_exists("id", $_GET)) {
 	$id = intval($_GET['id']);
@@ -156,8 +157,11 @@ foreach($c_p as $s) {
 				'href' => gb_source_page_url($urls, (int)$s[2] + $i),
 			);
 		}
+		// A new chant in this source (issue #14), on the page where this one ends: the form shows its image
+		$last_page = is_array($src['pages']) ? ($src['pages'][(int)$s[2] + max(1, $s[3]) - 1] ?? $s[1]) : $s[1];
 		$source_pages[] = array('label_html' => $source_label, 'anchor' => 'source_'.$cnt,
-			'prev' => $prev ? $prev[0] : null, 'next' => $next ? $next[0] : null, 'images' => $images);
+			'prev' => $prev ? $prev[0] : null, 'next' => $next ? $next[0] : null, 'images' => $images,
+			'add' => GB_READONLY ? null : u('chant/new', array('source' => $s[0], 'page' => $last_page)));
 	} else {
 		$source_list[] = array('label_html' => $source_label, 'anchor' => null);
 	}
@@ -249,6 +253,9 @@ template('chant', array(
 	'can_editorial' => $logged_in && !GB_READONLY && gb_can($current_user, 'editorial'),
 	'score' => $score,
 	'fixes' => $fixes,
+	// The data quality checks it fails, for the contributors
+	'quality' => $logged_in ? gb_quality_of_chant($id) : array(),
+	'can_waive_quality' => $logged_in && !GB_READONLY && gb_can($current_user, 'quality'),
 	'usage' => $c['office-part'] > '' ? ($txt['usage'][$c['office-part']] ?? $c['office-part']) : '',
 	'tags' => $tags,
 	'source_list' => $source_list,
