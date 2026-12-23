@@ -83,6 +83,7 @@ final class QualityTest extends TestCase {
 		// Anything inside parentheses; only Latin
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Ave Maria (Dvořák, op. 19)'))));
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kyrie-Gloria IV/V (Cunctipotens (Fons bonitatis), 1)'))));
+		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Venite exsultemus IV**'))));
 		$this->assertSame(array('characters ('), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kyrie (Orbis'))));
 		$this->assertSame(array(), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Lạy Chúa', 'language' => 'vi'))));
 		$this->assertSame(array('characters ý'), gb_quality_incipit_ascii($this->chant('', array('incipit' => 'Kýrie', 'language' => 'la,en'))));

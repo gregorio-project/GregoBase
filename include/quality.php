@@ -75,9 +75,9 @@ function gb_quality_all_checks() {
 		),
 		'incipit-ascii' => array(
 			'title' => 'Incipit in ASCII',
-			'description' => 'The incipit of a score in Latin has only ASCII letters, digits, spaces, dots, hyphens and slashes: no accents, ligatures (æ, œ), nor other punctuation (, ; !). A dot is for "..." or an abbreviation ("Amen a. d. vobis", "Ps.", "T.P."), not for the end of a sentence ("Venite adoremus."). Anything is allowed inside parentheses (an author, a book), even other parentheses.',
+			'description' => 'The incipit of a score in Latin has only ASCII letters, digits, spaces, dots, hyphens, slashes and asterisks: no accents, ligatures (æ, œ), nor other punctuation (, ; !). A dot is for "..." or an abbreviation ("Amen a. d. vobis", "Ps.", "T.P."), not for the end of a sentence ("Venite adoremus."). Anything is allowed inside parentheses (an author, a book), even other parentheses.',
 			'chant' => 'gb_quality_incipit_ascii',
-			'version' => 1,
+			'version' => 2,
 		),
 		'tags' => array(
 			'title' => 'Tags',
@@ -193,7 +193,7 @@ function gb_quality_incipit_ascii($c) {
 	if(gb_chant_languages($c)[0] !== 'la') return array();
 	$incipit = preg_replace('/\((?:[^()]|(?0))*\)/u', ' ', (string)$c['incipit']);
 	$problems = array();
-	if(preg_match_all('/[^A-Za-z0-9 .\/-]/u', $incipit, $m)) $problems[] = 'characters '.implode(' ', array_unique($m[0]));
+	if(preg_match_all('/[^A-Za-z0-9 .\/*-]/u', $incipit, $m)) $problems[] = 'characters '.implode(' ', array_unique($m[0]));
 	// A dot ends a sentence, unless it is part of "..." or ends an abbreviation: "Amen a. d. vobis", "T.P.", "Ps."
 	preg_match_all('/([A-Za-z0-9]*)\.(?!\.)/', preg_replace('/\.{3,}/', ' ', $incipit), $m);
 	$words = array();
