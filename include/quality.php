@@ -79,6 +79,12 @@ function gb_quality_all_checks() {
 			'chant' => 'gb_quality_incipit_ascii',
 			'version' => 1,
 		),
+		'tags' => array(
+			'title' => 'Tags',
+			'description' => 'Each tag opened in the text of the GABC is closed, <i>…</i>, and the tags are nested, not interlaced: <i><c>…</c></i>, not <i><c>…</i></c>. They are in the text, not in the notes, except <nlba>. <clear> has no closing tag.',
+			'chant' => 'gb_quality_tags',
+			'version' => 1,
+		),
 		'euouae' => array(
 			'title' => 'EUOUAE',
 			'description' => 'When the last section between two double bars (::) has EUOUAE for its text (any case, with or without dots or commas), it is between <eu> and </eu>.',
@@ -196,6 +202,50 @@ function gb_quality_incipit_ascii($c) {
 		$words[$w] = true;
 	}
 	if($words) $problems[] = 'dot after '.implode(', ', array_map(function($w) { return $w === '' ? 'nothing' : '"'.$w.'"'; }, array_keys($words)));
+	return $problems;
+}
+
+// Problems of the tags of a GABC: not closed, not opened, interlaced, or inside the notes. The headers and the comments
+// are left out, as is what is inside <v> and <sp>; <alt> may contain parentheses, which aren't notes.
+function gb_gabc_tag_problems($gabc) {
+	if(preg_match('/(?:^|\n)%%[ \t\r]*(?:\n|$)/', $gabc, $m, PREG_OFFSET_CAPTURE)) $gabc = substr($gabc, $m[0][1] + strlen($m[0][0]));
+	$problems = array();
+	$open = array();
+	preg_match_all('#<(v|sp)>.*?</\1>|<alt>(?<alt>.*?)</alt>|%[^\n]*|\((?<notes>[^()]*)\)|<(?<close>/?)(?<tag>[a-z]+)>#si', $gabc, $tokens, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+	foreach($tokens as $t) {
+		if(isset($t['alt'])) {
+			// In parentheses, a tag would be taken for one in the notes
+			$problems = array_merge($problems, gb_gabc_tag_problems(strtr($t['alt'], '()', '  ')));
+		} elseif(isset($t['notes'])) {
+			// <nlba> is allowed there (no line break inside a melisma). After a note, <b>, <c>, <e> and <i> may be notes:
+			// (f<i>) has two liquescents
+			preg_match_all('#</?(?:v|sp|alt|sc|tt|ul|eu|pr|clear)>|^\s*</?[bcei]>#i', $t['notes'], $m);
+			foreach($m[0] as $tag) $problems[] = trim($tag).' inside the notes';
+		} elseif(isset($t['tag']) && strtolower($t['tag']) != 'clear') {
+			$tag = $t['tag'];
+			if($t['close'] === '') {
+				$open[] = $tag;
+			} elseif(!in_array($tag, $open, true)) {
+				$problems[] = '</'.$tag.'> without <'.$tag.'> before it';
+			} else {
+				$k = max(array_keys($open, $tag, true));
+				if($k != count($open) - 1) $problems[] = '</'.$tag.'> before the end of <'.implode('>, <', array_slice($open, $k + 1)).'>';
+				array_splice($open, $k, 1);
+			}
+		}
+	}
+	foreach($open as $tag) $problems[] = '<'.$tag.'> not closed';
+	return $problems;
+}
+
+function gb_quality_tags($c) {
+	$texts = gb_quality_gabcs($c);
+	if(($c['gabc_verses'] ?? '') > '') $texts['verses'] = $c['gabc_verses'];
+	$problems = array();
+	foreach($texts as $k => $gabc) {
+		$where = $k === 'verses' ? 'verses: ' : gb_quality_element($k, $c);
+		foreach(array_count_values(gb_gabc_tag_problems($gabc)) as $p => $times) $problems[] = $where.$p.($times > 1 ? ' ×'.$times : '');
+	}
 	return $problems;
 }
 
