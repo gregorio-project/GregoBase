@@ -106,6 +106,25 @@ final class QualityTest extends TestCase {
 		$this->assertSame(array('verses: EUOUAE without <eu> </eu>'), gb_quality_euouae($this->chant($ant, array('gabc_verses' => '(::) E(h) u(h) o(g) u(f) a(gh) e.(g.) (::)'))));
 	}
 
+	public function testTags(): void {
+		foreach(array('(c4) <i><c>a</c></i>(f)', '<i>a(f) b</i>(g)', '(c4) <clear>*(,) <i>ij.</i>(f)', '<v>\textit{(</v>1<v>)}</v>(f) <v><i></v>()',
+			"<sp>'ae</sp>(f)", '<alt>(<i>bis</i>)</alt>(f)', 'a(f<) b(hw<i/j>) c(f<i>)', 'a(f<nlba>g</nlba>)', "name: <i>;\n%%\na(f) % <b>\nb(g)", '< id est >(f)', '') as $ok) {
+			$this->assertSame(array(), gb_quality_tags($this->chant($ok)), $ok);
+		}
+		$this->assertSame(array('<i> not closed'), gb_quality_tags($this->chant('<i>a(f)')));
+		$this->assertSame(array('<v> not closed'), gb_quality_tags($this->chant('<v>a(f)')));
+		$this->assertSame(array('</i> without <i> before it ×2'), gb_quality_tags($this->chant('a</i>(f) b</i>(f)')));
+		$this->assertSame(array('</i> without <i> before it', '<i> not closed'), gb_quality_tags($this->chant('</i>a<i>(f)')));
+		$this->assertSame(array('</i> before the end of <c>'), gb_quality_tags($this->chant('<i><c>a</i></c>(f)')));
+		$this->assertSame(array('</i> without <i> before it', '<i> not closed'), gb_quality_tags($this->chant('<i><alt>a</i></alt>(f)')));
+		$this->assertSame(array('<sc> inside the notes', '</sc> inside the notes'), gb_quality_tags($this->chant('a(f<sc>g</sc>)')));
+		$this->assertSame(array('<i> inside the notes', '</i> without <i> before it'), gb_quality_tags($this->chant('(<i>f)a</i>(g)')));
+		// A tag isn't closed in another element, nor in the verses
+		$mgabc = array(array('gabc', '<i>a(f)', array()), array('tex', '<b>', array()), array('gabc', 'b</i>(g)', array()));
+		$this->assertSame(array('element 1: <i> not closed', 'element 3: </i> without <i> before it', 'verses: <c> not closed'),
+			gb_quality_tags($this->chant($mgabc, array('gabc_verses' => '<c>a(f)'))));
+	}
+
 	public function testRunGivesEveryChantCheck(): void {
 		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
 		$this->assertSame(array_keys(array_filter(gb_quality_checks(), function($c) { return isset($c['chant']); })), array_keys($r));
