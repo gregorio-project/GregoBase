@@ -248,7 +248,7 @@ if [ "$CHANGED" -gt 0 ]; then
 		for id; do rm -f pdf/"$id".* png/"$id".* svg/"$id".* eps/"$id".*; done' "$PUBLIC/scores"
 fi
 # The results of the data quality checks aren't in the dump: a refresh of all of them, made by the worker
-# (unless one is already waiting)
+# (unless one is already waiting). It also fills the index of the search, empty after the migration
 if table_in "$DB" gregobase_quality_runs; then
 	sql "INSERT INTO \`$DB\`.gregobase_quality_runs (requested) SELECT UNIX_TIMESTAMP() FROM DUAL
 		WHERE NOT EXISTS (SELECT 1 FROM \`$DB\`.gregobase_quality_runs WHERE status != 'done')"

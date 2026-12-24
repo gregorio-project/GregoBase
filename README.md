@@ -79,6 +79,7 @@ The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older on
 
     /                      news            /chant/132             a chant
     /scores                lists           /chant/132/edit        its edit form (/chant/new: a new chant)
+    /search                advanced search
     /incipit/A, /usage/an, /tag/5, /source/3                      /chant/132/gabc, .../pdf, svg, eps, png
     /updates, /feed, /downloads, /pleasefix                       /chant/132/history/<time>/<user>
     /data-quality, /data-quality/<check> (/gregorio-errors: moved to /data-quality/gregorio)
@@ -236,6 +237,22 @@ per check and score, with what was found and whether it was marked as acceptable
 base, and the version of its rule then) and `gregobase_quality_runs` (the refreshes asked, and their progress).
 They hold results only, computed again by a refresh: they aren't in the public dump nor the open data exports, and
 a reset of a test instance asks for a refresh of all the checks.
+
+### Advanced search
+`/search` (`include/search.php`) searches the fields of `gregobase_chants`, the sources and the tags
+(`gb_search_fields()`), with criteria combined with AND, OR and parentheses, AND going before OR. A part of the text is enough, without regard to case, accents, I/J, U/V and
+æ/ae; the GABC is searched as it is written. The duplicates and soft-deleted scores are left out, unless there is a
+criterion on them. The scores under copyright are found by their content too, which isn't shown.
+
+The lyrics and the melody are taken from the GABC and kept in `gregobase_chant_search`
+(`deploy/schema/012-search.sql`). The melody is a sequence of intervals in semitones, one character each, computed with
+the clef and the flats: `(c4) h j j i j` and `(f3) f h h g h` give the same one. A flat, sharp or natural holds up to the
+next word or bar, or another sign on the same note.
+
+The row of a score is written when it is saved. The data quality worker writes those that are missing (after the
+migration, a reset or the import of a dump) or made with former rules: when the rules change, increase
+`GB_SEARCH_VERSION`. After a change of the GABC made in SQL, delete the rows of these scores: the worker makes them
+again. Without the service (development): `php deploy/quality-worker.php --once`.
 
 ### Sources
 The editors and administrators (right `sources` in `GB_RIGHTS`) add, edit and delete the sources at

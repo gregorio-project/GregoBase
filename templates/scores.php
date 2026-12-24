@@ -1,6 +1,7 @@
 <?php /* Entry points to the chants (scores.php) */ ?>
 <div class="scores-hub">
 <h2>Chants</h2>
+<p><a href="<?= u('search') ?>">Advanced search</a>: lyrics, melody, version, GABC…</p>
 
 <section>
 <h3>By incipit</h3>

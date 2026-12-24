@@ -16,6 +16,7 @@ require_once(__DIR__.'/pages.php');
 const GB_ROUTES = array(
 	'' => array('home'),
 	'scores' => array('scores'),
+	'search' => array('search'),
 	'chant/new' => array('chant_edit'),
 	'chant/(\d+)' => array('chant', 'id'),
 	'chant/(\d+)/edit' => array('chant_edit', 'id'),
@@ -28,7 +29,7 @@ const GB_ROUTES = array(
 	'usage/([a-z]+)' => array('usage', 'id'),
 	'tag/(\d+)' => array('tag', 'id'),
 	'tags' => array('tags'),
-	'tags/suggestions' => array('tag_suggestions'),
+	'(tags|versions)/suggestions' => array('suggestions', 'of'),
 	'source/(\d+|none)' => array('source', 'id'),
 	'source/new' => array('source_edit'),
 	'source/(\d+)/edit' => array('source_edit', 'id'),

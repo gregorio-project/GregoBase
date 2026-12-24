@@ -21,13 +21,14 @@ class RouterTest extends TestCase {
 		$this->assertSame(array('quality', array('check' => 'incipit-ascii')), gb_route('data-quality/incipit-ascii'));
 		$this->assertSame(array('source_edit', array('id' => '12')), gb_route('source/12/edit'));
 		$this->assertSame(array('source_import', array('id' => '12')), gb_route('source/12/import'));
-		$this->assertSame(array('tag_suggestions', array()), gb_route('tags/suggestions'));
+		$this->assertSame(array('suggestions', array('of' => 'tags')), gb_route('tags/suggestions'));
 		$this->assertSame(array('page', array('p' => 'about')), gb_route('about'));
 		$this->assertSame(array('feature', array('f' => 'nabc')), gb_route('feature/nabc'));
 		$this->assertSame(array('tags', array()), gb_route('tags'));
+		$this->assertSame(array('search', array()), gb_route('search'));
 		$this->assertSame(array('moved', array('to' => 'participate')), gb_route('todo'));
 		$this->assertSame('/participate', gb_legacy_url('page', array('p' => 'todo')));
-		$this->assertSame(array('tag_suggestions', array()), gb_route('tags/suggestions'));
+		$this->assertSame(array('suggestions', array('of' => 'versions')), gb_route('versions/suggestions'));
 		$this->assertSame(array('language', array('code' => 'fr')), gb_route('language/fr'));
 		$this->assertNull(gb_route('language/French'));
 		$this->assertNull(gb_route('nabc'));
