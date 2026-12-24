@@ -156,7 +156,7 @@ function gb_search_fields() {
 	$value = fn($column) => fn($q) => $q === 'none' ? array("COALESCE(c.`$column`, '') = ''", array()) : array("c.`$column` = ?", array($q));
 	return array(
 		'incipit' => array('label' => 'Incipit', 'sql' => $text('incipit')),
-		'lyrics' => array('label' => 'Lyrics', 'example' => 'quam spon', 'sql' => 'gb_search_lyrics_sql'),
+		'lyrics' => array('label' => 'Lyrics', 'sql' => 'gb_search_lyrics_sql'),
 		'melody' => array('label' => 'Melody', 'example' => '(c4) h j j i j', 'sql' => 'gb_search_melody_sql'),
 		'usage' => array('label' => 'Usage', 'values' => $txt['usage'] + array('none' => 'No usage'), 'sql' => $value('office-part')),
 		'mode' => array('label' => 'Mode', 'values' => modes() + array('none' => 'No mode'), 'sql' => $value('mode')),
