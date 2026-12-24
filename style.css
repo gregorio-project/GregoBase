@@ -711,6 +711,27 @@ input.list-filter {
 	}
 }
 
+/* Advanced search (/search) */
+.criterion {
+	margin: .4em 0;
+}
+.criterion:first-child select[name="op[]"] {
+	visibility: hidden;
+}
+.criterion [name="q[]"] {
+	width: 25em;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.criterion .parentheses {
+	width: 3.5em;
+}
+.search-help {
+	max-width: 46em;
+	color: #666;
+	font-size: .85em;
+}
+
 /* /admin/accounts */
 table.accounts-list {
 	display: block;

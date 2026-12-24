@@ -121,6 +121,24 @@ jobs:
           [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE language = 'en'")" -gt 800 ]
           [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE language = 'vi'")" -gt 300 ]
           [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants WHERE language = 'la'")" -gt 18000 ]
+      - name: Advanced search (index written by deploy/quality-worker.php)
+        run: |
+          php deploy/quality-worker.php --once | tail -1
+          M="mariadb -h 127.0.0.1 -uroot -proot -N online"
+          [ "$($M -e "SELECT COUNT(*) FROM gregobase_chants c LEFT JOIN gregobase_chant_search s ON s.chant_id = c.id WHERE s.chant_id IS NULL")" = 0 ]
+          php -r "require 'include/db.php'; require 'include/sources.php'; require 'include/search.php';
+            foreach(gb_search_fields() as \$name => \$f) {
+              \$q = isset(\$f['values']) ? (string)array_key_first(\$f['values']) : (\$name == 'melody' ? '(c4) h j j i j' : '1');
+              list(\$where, \$params) = gb_search_where(array(array('op' => 'AND', 'open' => '', 'close' => '', 'field' => \$name, 'q' => \$q)));
+              echo \$name, ': ', gb_search(\$where, \$params)[1], PHP_EOL;
+            }"
+          count() { php -r "require 'include/db.php'; require 'include/sources.php'; require 'include/search.php';
+            list(\$where, \$params) = gb_search_where(array(array('op' => 'AND', 'open' => '', 'close' => '', 'field' => \$argv[1], 'q' => \$argv[2])));
+            echo gb_search(\$where, \$params)[1];" "$1" "$2"; }
+          [ "$(count lyrics 'quam spon')" -gt 10 ]
+          [ "$(count melody '(c4) h j j i j')" -gt 500 ]
+          [ "$(count melody '(c4) h j j i j')" = "$(count melody '(f3) f h h g h')" ]
+          [ "$(count gabc 'n(::)')" -lt 100 ]   # not the scores with a new line before (::), \n(::) in JSON
       - name: API and downloads
         run: |
           php -S 127.0.0.1:8080 index.php > /tmp/php.log 2>&1 &
@@ -145,7 +163,7 @@ jobs:
           check downloads
           # The pages of the site (database queries)
           for p in "" scores chant/132 incipit/A "incipit/K?mode=1" incipit usage/an "usage/ps?mode=none" tag/5 source/3 source/none \
-                   updates feed pleasefix gregorio-errors data-quality data-quality/gregorio data-quality/clef missing feature/mgabc feature/nabc feature/euouae tags language/en "language/fr?mode=1" chant/132/edit chant/new login register lost-password \
+                   updates feed pleasefix gregorio-errors data-quality data-quality/gregorio data-quality/clef missing feature/mgabc feature/nabc feature/euouae tags language/en "language/fr?mode=1" search "search?field%5B%5D=lyrics&q%5B%5D=quam+spon" "tags/suggestions?q=ad" "versions/suggestions?q=sol" chant/132/edit chant/new login register lost-password \
                    about privacy roles downloads; do
             curl -fsS "$B/$p" -o /tmp/out || { echo "FAILED: $p"; exit 1; }
             ! grep -q "Erreur SQL" /tmp/out || { echo "SQL error: $p"; exit 1; }

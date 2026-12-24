@@ -17,6 +17,7 @@
 
 require_once(__DIR__.'/render_queue.php');
 require_once(__DIR__.'/quality.php');
+require_once(__DIR__.'/search.php');
 
 // Fields of gregobase_chants a contributor can change (id, copyrighted and duplicateof aside)
 const GB_CHANT_FIELDS = array('incipit','cantusid','version','language','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
@@ -183,6 +184,7 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 	// that were marked as acceptable.
 	if(!$dry && $result['changed']) gb_quality_unwaive_chant($result['id']);
 	if(!$dry) $result['quality'] = gb_quality_check_chant($result['id']);
+	if(!$dry && $result['changed']) gb_search_index_chant($result['id']);
 	if(!$dry && $result['render'] && gb_render_worker_alive()) gb_render_request($result['id'], $user_id);
 	return $result;
 }

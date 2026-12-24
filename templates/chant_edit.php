@@ -71,10 +71,10 @@ $remove = ' <a class="remove" href="#"><img src="'.u('list-remove.png').'" alt="
 
 <h4>Tags</h4>
 <?php foreach($tags as $i => $t): ?>
-<p class="clone3"><input name="tags[]" value="<?= h($t) ?>" aria-label="Tag" list="tag-suggestions" autocomplete="off" /><?= $i > 0 ? $remove : '' ?></p>
+<p class="clone3"><input name="tags[]" value="<?= h($t) ?>" aria-label="Tag" list="tags-suggestions" autocomplete="off" /><?= $i > 0 ? $remove : '' ?></p>
 <?php endforeach; ?>
 <a href="#" class="add" data-clone=".clone3"><img src="<?= u('list-add.png') ?>" alt="Add more" /></a>
-<datalist id="tag-suggestions" data-src="<?= u('tags/suggestions') ?>"></datalist>
+<datalist id="tags-suggestions" data-src="<?= u('tags/suggestions') ?>"></datalist>
 
 <h4><label for="remarks">Remarks</label></h4>
 <textarea id="remarks" name="remarks" class="gabc"><?= h($c['remarks']) ?></textarea>

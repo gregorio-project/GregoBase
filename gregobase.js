@@ -192,6 +192,7 @@
 			copy.insertAdjacentHTML('beforeend', removeLink);
 			rows[rows.length - 1].after(copy);
 			copy.querySelectorAll('textarea').forEach(fit);
+			copy.querySelectorAll('select').forEach(function (s) { s.dispatchEvent(new Event('change', { bubbles: true })); });
 			var first = copy.querySelector('input, textarea, select');
 			if (first) first.focus();
 			return;
@@ -201,6 +202,35 @@
 			e.preventDefault();
 			remove.parentElement.remove();
 		}
+	});
+
+	// Advanced search: a field that takes a few values has a list of them (<template data-values="usage">),
+	// the others a text field with an example
+	document.addEventListener('change', function (e) {
+		if (!e.target.matches('.criterion select[name="field[]"]')) return;
+		var old = e.target.closest('.criterion').querySelector('[name="q[]"]');
+		var values = document.querySelector('template[data-values="' + e.target.value + '"]');
+		var field;
+		if (values) {
+			field = values.content.firstElementChild.cloneNode(true);
+		} else if (old.tagName === 'INPUT') {
+			field = old;
+		} else {
+			field = document.createElement('input');
+			field.type = 'text';
+			field.name = 'q[]';
+			field.setAttribute('aria-label', 'Text');
+		}
+		if (!values) {
+			var option = e.target.selectedOptions[0];
+			field.placeholder = option.getAttribute('data-example');
+			field.removeAttribute('list');
+			if (option.hasAttribute('data-list')) {
+				field.setAttribute('list', option.getAttribute('data-list'));
+				field.setAttribute('autocomplete', 'off');
+			}
+		}
+		if (field !== old) old.replaceWith(field);
 	});
 
 	// Text areas grow with their content (where CSS "field-sizing: content" isn't supported)
@@ -217,38 +247,41 @@
 		document.querySelectorAll('textarea').forEach(fit);
 	});
 
-	// Suggestions of existing tags in the tag fields of the edit form, through the
-	// <datalist id="tag-suggestions" data-src="..."> they share (copies keep the list attribute):
+	// Suggestions of existing names (tags of the edit form, tags and versions of the search), through the
+	// <datalist data-src="..."> that the fields share (copies keep the list attribute):
 	// the browser shows the list in its own style and handles the keyboard
-	var tagTimer = null;
-	var tagField = function (t) { return t.matches && t.matches('input[name="tags[]"]'); };
-	function setTags(list, tags) {
-		list.replaceChildren.apply(list, tags.map(function (tag) {
+	var suggestTimer = null;
+	var suggestList = function (t) {
+		var list = t.matches && t.matches('input[list]') && document.getElementById(t.getAttribute('list'));
+		return list && list.hasAttribute('data-src') ? list : null;
+	};
+	function setSuggestions(list, names) {
+		list.replaceChildren.apply(list, names.map(function (name) {
 			var o = document.createElement('option');
-			o.value = tag;
+			o.value = name;
 			return o;
 		}));
 	}
 	document.addEventListener('input', function (e) {
-		var input = e.target, list = document.getElementById('tag-suggestions');
-		if (!tagField(input) || !list) return;
-		clearTimeout(tagTimer);
+		var input = e.target, list = suggestList(input);
+		if (!list) return;
+		clearTimeout(suggestTimer);
 		var query = input.value.trim();
 		// A suggestion was chosen (inputType isn't set by every browser): no new search,
 		// which would open the list again
 		var chosen = e.inputType === 'insertReplacementText'
 			|| Array.prototype.some.call(list.options, function (o) { return o.value === input.value; });
 		if (!query || chosen) {
-			setTags(list, []);
+			setSuggestions(list, []);
 			return;
 		}
-		tagTimer = setTimeout(function () {
+		suggestTimer = setTimeout(function () {
 			fetch(list.getAttribute('data-src') + '?q=' + encodeURIComponent(query))
 				.then(function (r) { return r.ok ? r.json() : []; })
-				.then(function (tags) {
+				.then(function (names) {
 					// Too late: the field changed or was left meanwhile
 					if (input.value.trim() !== query || document.activeElement !== input) return;
-					setTags(list, tags);
+					setSuggestions(list, names);
 				})
 				.catch(function () {});
 		}, 200);
@@ -256,10 +289,10 @@
 	// Chrome opens the list on a click in a field: empty it when leaving a field,
 	// so that the next one doesn't show the suggestions of the previous one
 	document.addEventListener('focusout', function (e) {
-		var list = document.getElementById('tag-suggestions');
-		if (!tagField(e.target) || !list) return;
-		clearTimeout(tagTimer);
-		setTags(list, []);
+		var list = suggestList(e.target);
+		if (!list) return;
+		clearTimeout(suggestTimer);
+		setSuggestions(list, []);
 	});
 
 	// Filter fields of long lists: <input class="list-filter" data-filter="#list"> hides the items

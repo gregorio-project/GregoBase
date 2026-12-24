@@ -15,7 +15,7 @@ They serve three cases: the public test instance, a reinstallation after a disas
 | `export.php` | site user | Nightly export of the open data to `public/downloads/` (`gregobase-export@<site>.timer`) |
 | `render-worker.php` | site user | Renders the queued scores in the background (`gregobase-render@<site>.service`) |
 | `pdf-worker.php` | site user | Splits the PDFs uploaded into page images of the sources (`gregobase-pdf@<site>.service`, low priority) |
-| `quality-worker.php` | site user | Refreshes the data quality checks on the whole base asked on `/data-quality` (`gregobase-quality@<site>.service`, lowest priority) |
+| `quality-worker.php` | site user | Refreshes the data quality checks on the whole base asked on `/data-quality`, and fills the index of the search (`gregobase-quality@<site>.service`, lowest priority) |
 | `quality.php` | site user | The same refresh, in the foreground |
 | `add-maintainer.sh <login> --github <name>` | root | Gives a co-administrator SSH, `gregobase-maint` through sudo and MariaDB, without root (`--remove` takes it back) |
 | `maint.sh` (installed as `gregobase-maint`) | maintainers | Update, rollback, read-only mode, backup, restore, reload, logs |
@@ -270,6 +270,10 @@ quality" in the README), 100 scores at a time, with the lowest priority (`Nice=1
 existing installation, `update.sh` sets it up (with `install.sh --quality-only`) and restarts it after each update;
 the migration `011-quality` (its tables) is applied by `migrate.php` as any other. While the site is read-only, the
 worker waits; if it is stopped, the refresh waits (the page says so) and goes on where it was when it is back.
+
+It also writes the lyrics and melodies missing from `gregobase_chant_search` (see "Advanced search" in the README),
+before any refresh: for the whole base after the migration `012-search` and after each reset, a minute or so
+during which the search by lyrics and melody finds only part of the scores.
 
     sudo systemctl status gregobase-quality@gregobase
     sudo journalctl -u gregobase-quality@gregobase -n 50

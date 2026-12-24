@@ -5,6 +5,8 @@
  * gregobase-quality@<site> (deploy/install.sh --quality-only), with the lowest priority (Nice=19, idle CPU
  * and I/O): it only uses what the site and the other workers leave.
  *
+ * It also writes the lyrics and the melody of the chants missing from the search (include/search.php).
+ *
  *   php deploy/quality-worker.php [--once] [--quiet]
  *
  * --once: runs the refresh asked, if any, then stops (development, tests). Without it, waits for a refresh
@@ -21,6 +23,7 @@ chdir($root);
 require($root.'/include/db.php');
 require_once($root.'/include/readonly.php');
 require_once($root.'/include/quality.php');
+require_once($root.'/include/search.php');
 
 $start = time();
 $current = null;
@@ -30,6 +33,12 @@ while(true) {
 		// Read-only site (maintenance, migration): nothing is written, the refresh waits
 		if($once) break;
 		sleep(10);
+		continue;
+	}
+	// The chants the search doesn't have yet: new table, dump imported, rules changed
+	$n = gb_search_index_missing(200);
+	if($n) {
+		say($n.' chants added to the search');
 		continue;
 	}
 	$run = gb_quality_current_run();
