@@ -52,7 +52,7 @@ while ($s = $req->fetch()) {
 	$c_s[] = $s;
 }
 if($id == 0 && array_key_exists('source', $_GET) && array_key_exists('page', $_GET)) {
-	$c_s[] = ['source' => intval($_GET['source']), 'page' => trim((string)$_GET['page']), 'sequence' => 0, 'extent' => 1];
+	$c_s[] = ['source' => intval($_GET['source']), 'page' => trim((string)$_GET['page']), 'sequence' => 1, 'extent' => 1];
 }
 $tags = array();
 $sql = 'SELECT * FROM '.db('chant_tags').' WHERE chant_id = ?';
@@ -144,7 +144,7 @@ if(GB_READONLY) {
 		'c' => $c,
 		'gabc' => $gabc,
 		'tags' => $tags ? $tags : array(''),
-		'chant_sources' => $c_s ? $c_s : array(array('source' => '0', 'page' => '', 'sequence' => '', 'extent' => '')),
+		'chant_sources' => $c_s ? $c_s : array(array('source' => '0', 'page' => '', 'sequence' => '1', 'extent' => '1')),
 		'source_options' => $source_options,
 		'source_pages' => $source_pages,
 		'usages' => $txt['usage'],
