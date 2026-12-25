@@ -187,7 +187,7 @@
 			if (!rows.length) return;
 			var copy = rows[0].cloneNode(true);
 			copy.querySelectorAll('a.remove').forEach(function (a) { a.remove(); });
-			copy.querySelectorAll('input:not([type=hidden]), textarea').forEach(function (f) { f.value = ''; });
+			copy.querySelectorAll('input:not([type=hidden]), textarea').forEach(function (f) { f.value = f.getAttribute('data-default') || ''; });
 			copy.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
 			copy.insertAdjacentHTML('beforeend', removeLink);
 			rows[rows.length - 1].after(copy);

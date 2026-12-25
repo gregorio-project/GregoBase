@@ -90,7 +90,7 @@ foreach($files as $name => $text) {
 	unset($fields['book']);
 	if(!$book_sources && $source) {
 		$page = isset($opts['page-from-name']) && preg_match('/\d+/', basename($name), $m) ? (string)intval($m[0]) : '';
-		$book_sources[] = array('source' => $source, 'page' => $page, 'sequence' => 0, 'extent' => 1);
+		$book_sources[] = array('source' => $source, 'page' => $page, 'sequence' => 1, 'extent' => 1);
 	}
 	$notes = array();
 	foreach($book_unknown as $b) $notes[] = 'book "'.$b.'" is no GregoBase source: left out';

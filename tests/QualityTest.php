@@ -128,7 +128,20 @@ final class QualityTest extends TestCase {
 
 	public function testRunGivesEveryChantCheck(): void {
 		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
-		$this->assertSame(array_keys(array_filter(gb_quality_checks(), function($c) { return isset($c['chant']); })), array_keys($r));
+		// 'sources' reads the database, which the tests don't load: it fails to run, and is left out
+		$this->assertSame(array_values(array_diff(array_keys(array_filter(gb_quality_checks(), function($c) { return isset($c['chant']); })), array('sources'))), array_keys($r));
 		$this->assertSame(array('clef', 'incipit-ascii'), array_keys(array_filter($r)));
+	}
+
+	public function testSources(): void {
+		$row = function($seq, $ext, $page = '12') { return array('source' => '3', 'title' => 'Liber', 'page' => $page, 'sequence' => $seq, 'extent' => $ext); };
+		$this->assertSame(array(), gb_quality_sources_problems(array($row('1', '2'), $row('3', '1', '13')), array()));
+		$this->assertSame(array('Liber, p. 12: sequence 0, not a whole number from 1 up', 'Liber, p. 12: extent 0, not a whole number from 1 up'),
+			gb_quality_sources_problems(array($row('0', '0')), array('3|12|0' => array(5))));
+		$this->assertSame(array('Liber, p. 12: extent -1, not a whole number from 1 up'), gb_quality_sources_problems(array($row('2', '-1')), array()));
+		$this->assertSame(array('Liber, p. 12: sequence 2 also that of the score 7'), gb_quality_sources_problems(array($row('2', '1')), array('3|12|2' => array(7))));
+		$this->assertSame(array('Liber, p. 12: sequence 2 also that of the scores 5, 9'), gb_quality_sources_problems(array($row('2', '1')), array('3|12|2' => array(9, 5))));
+		// another page or another sequence: no problem
+		$this->assertSame(array(), gb_quality_sources_problems(array($row('2', '1')), array('3|13|2' => array(7), '3|12|1' => array(8))));
 	}
 }

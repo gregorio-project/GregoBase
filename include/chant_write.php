@@ -91,13 +91,14 @@ function tag_ids($names) {
 	return $ids;
 }
 
-// Sources of a chant as given: rows with a source, as the form sends them
+// Sources of a chant as given: rows with a source, as the form sends them; an empty sequence or extent is 1
 function gb_chant_sources_input($id, $sources) {
 	$s_p = array();
 	foreach($sources as $s) {
 		if(intval($s['source'] ?? 0) != 0) {
 			$s_p[] = array('chant_id' => (string)$id, 'source' => (string)intval($s['source']), 'page' => (string)($s['page'] ?? ''),
-				'sequence' => (string)($s['sequence'] ?? ''), 'extent' => (string)($s['extent'] ?? ''));
+				'sequence' => trim((string)($s['sequence'] ?? '')) === '' ? '1' : (string)$s['sequence'],
+				'extent' => trim((string)($s['extent'] ?? '')) === '' ? '1' : (string)$s['extent']);
 		}
 	}
 	return $s_p;
@@ -185,6 +186,11 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 	if(!$dry && $result['changed']) gb_quality_unwaive_chant($result['id']);
 	if(!$dry) $result['quality'] = gb_quality_check_chant($result['id']);
 	if(!$dry && $result['changed']) gb_search_index_chant($result['id']);
+	// The check of the sources also concerns the scores on the same pages, before and after the change
+	if(!$dry && isset($result['changes']['sources'])) {
+		$rows = array_merge($result['changes']['sources']['old'], $result['changes']['sources']['new']);
+		foreach(gb_quality_sources_neighbours($result['id'], $rows) as $n) gb_quality_recheck('sources', $n);
+	}
 	if(!$dry && $result['render'] && gb_render_worker_alive()) gb_render_request($result['id'], $user_id);
 	return $result;
 }

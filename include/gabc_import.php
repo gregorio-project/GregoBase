@@ -63,7 +63,7 @@ function gb_gabc_book_sources($book) {
 		if(preg_match('/^(.+?),\s*(\d{3,4})?\s*,\s*p\.\s*(.*)$/u', $part, $m)) {
 			$id = db_value('SELECT id FROM '.db('sources').' WHERE title = ? AND IFNULL(year, \'\') = ? ORDER BY id LIMIT 1', [trim($m[1]), (string)($m[2] ?? '')]);
 			if($id) {
-				$found[] = array('source' => (int)$id, 'page' => trim($m[3]), 'sequence' => 0, 'extent' => 1);
+				$found[] = array('source' => (int)$id, 'page' => trim($m[3]), 'sequence' => 1, 'extent' => 1);
 				continue;
 			}
 		}
