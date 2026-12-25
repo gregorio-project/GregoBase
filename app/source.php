@@ -37,7 +37,7 @@ if($s !== 'none' && array_key_exists($s, $sources) && gb_can_edit_sources($curre
 $zip = gb_download_link('gabc/source-'.$s.'.zip', 'Download all the GABC files of this source');
 if($zip) echo '<p>'.$zip."</p>\n";
 if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
-	$ipp = 25;
+	$ipp = GB_SOURCE_IMAGES_PER_PAGE;
 	if(is_array($sources[$s]['pages'] ?? null)) {
 		$urls = $sources[$s]['urls'];
 		$np = count($sources[$s]['pages']);
@@ -54,21 +54,24 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 		echo "<table>\n<tr><th>Page</th><th>Incipit</th></tr>";
 		for($i = $start; $i < min($start+$ipp, $np); $i++) {
 			$p = $sources[$s]['pages'][$i];
-			echo "<tr><td>".h($p)."</td><td>";
+			echo '<tr id="page_'.$i.'"><td>'.h($p)."</td><td>";
 			echo "<ul class=\"incipit\">\n";
-			if(array_key_exists($p,$chants)) {
-				$ch = $chants[$p];
-				foreach($ch as $c) {
-					$t = chant_from_id($c[0]);
-					if($t) {
-						echo '<li class="usage-marker '.h($t[0]).'">';
-						if($t[2]) {
-							echo '<a href="'.u('chant/'.$c[0]).'">'.format_incipit($t[1])."</a>";
-						} else {
-							echo '<span class="todo">'.format_incipit($t[1]).'</span>'.(GB_READONLY ? '' : ' (<a href="'.u('chant/'.$c[0].'/edit').'">TODO</a>)');
-						}
-						echo "</li>\n";
+			// Each chant with its sequence and its extent (issue #95), also on the pages where it goes on
+			foreach(gb_source_page_chants($sources[$s]['pages'], $chants, $i) as $c) {
+				$t = chant_from_id($c['id']);
+				if($t) {
+					echo '<li class="usage-marker '.h($t[0]).'">';
+					if(!$c['continued'] && $c['sequence'] > 0) echo '<span class="sequence" title="Sequence on the page">'.$c['sequence'].'.</span> ';
+					if($c['continued']) echo '<span class="continued" title="Begins on an earlier page">…</span> ';
+					if($t[2]) {
+						echo '<a href="'.u('chant/'.$c['id']).'">'.format_incipit($t[1])."</a>";
+					} else {
+						echo '<span class="todo">'.format_incipit($t[1]).'</span>'.(GB_READONLY || $c['continued'] ? '' : ' (<a href="'.u('chant/'.$c['id'].'/edit').'">TODO</a>)');
 					}
+					if($c['continues']) echo ' <span class="continued" title="Goes on to the next page">…</span>';
+					if($c['extent'] > 1) echo ' <span class="extent" title="Page '.$c['part'].' of the '.$c['extent'].' pages of this chant">('.$c['part'].'/'.$c['extent'].')</span>';
+					if($c['extent'] < 1) echo ' <span class="extent-missing" title="The extent (number of pages) of this chant is not set">(extent?)</span>';
+					echo "</li>\n";
 				}
 			}
 			if(!GB_READONLY) echo '<li class="add-chant"><a href="'.h(u('chant/new', array('source' => $s, 'page' => $p))).'">Add chant</a></li>'."\n";
@@ -82,6 +85,7 @@ if(array_key_exists('images', $_GET) && $_GET['images'] == '1') {
 				if($url) echo '</a>';
 				echo '</td>';
 			}
+			echo "</tr>\n";
 		}
 		echo "</table>\n";
 		echo "<p><b>Pages</b> ".implode(' | ', $n)."</p>\n";

@@ -77,4 +77,21 @@ class SourcesEditTest extends TestCase {
 		}
 		$this->assertSame(1961, $row['year']);
 	}
+
+	public function testPageChants() {
+		// issue #95: the chants of a page, with those begun on an earlier page that go on here
+		$pages = array('1', '2', '3', '3', '4');
+		$chants = array('1' => array(array(10, 1, 3), array(11, 2, 0)), '3' => array(array(12, 0, 1)));
+		$ids = function($i) use($pages, $chants) {
+			return array_map(function($c) { return array($c['id'], $c['part'], $c['continued'], $c['continues']); },
+				gb_source_page_chants($pages, $chants, $i));
+		};
+		$this->assertSame(array(array(10, 1, false, true), array(11, 1, false, false)), $ids(0));
+		$this->assertSame(array(array(10, 2, true, true)), $ids(1));
+		$this->assertSame(array(array(10, 3, true, false), array(12, 1, false, false)), $ids(2));
+		// the second page labelled 3: its chants begin there again, chant 10 is over
+		$this->assertSame(array(array(12, 1, false, false)), $ids(3));
+		$this->assertSame(array(), $ids(4));
+		$this->assertSame(0, gb_source_page_chants($pages, $chants, 0)[1]['extent']);
+	}
 }

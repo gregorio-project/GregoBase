@@ -429,6 +429,11 @@ a.prevnext {
 	text-decoration: none;
 }
 
+/* Sequence and extent of the chants on the pages of a source (app/source.php, issue #95) */
+.sequence, .extent { color: #999; }
+.continued { color: #999; font-weight: bold; }
+.extent-missing { color: #b00; }
+
 .sources {
 	display: inline-block;
 	width: 290px;
