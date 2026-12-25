@@ -161,7 +161,8 @@ foreach($c_p as $s) {
 		$last_page = is_array($src['pages']) ? ($src['pages'][(int)$s[2] + max(1, $s[3]) - 1] ?? $s[1]) : $s[1];
 		$source_pages[] = array('label_html' => $source_label, 'anchor' => 'source_'.$cnt,
 			'prev' => $prev ? $prev[0] : null, 'next' => $next ? $next[0] : null, 'images' => $images,
-			'add' => GB_READONLY ? null : u('chant/new', array('source' => $s[0], 'page' => $last_page)));
+			'add' => GB_READONLY ? null : u('chant/new', array('source' => $s[0], 'page' => $last_page)),
+			'context' => is_array($src['pages']) ? gb_source_images_url($s[0], (int)$s[2]) : null);
 	} else {
 		$source_list[] = array('label_html' => $source_label, 'anchor' => null);
 	}

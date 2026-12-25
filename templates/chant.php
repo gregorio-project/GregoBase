@@ -178,6 +178,7 @@ Please log-in or register if you would like to do it.
 <?php foreach($s['images'] as $img): ?>
 <?php if($img['href']): ?><a target="_blank" href="<?= h($img['href']) ?>"><?php endif; ?><img class="source-page" src="<?= h($img['src']) ?>" alt="" /><?php if($img['href']): ?></a><?php endif; ?><br />
 <?php endforeach; ?>
+<?php if($s['context']): ?><a href="<?= h($s['context']) ?>">Show in context</a><?php endif; ?>
 </p>
 <hr />
 <?php endforeach; ?>
