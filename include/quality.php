@@ -85,6 +85,12 @@ function gb_quality_all_checks() {
 			'chant' => 'gb_quality_tags',
 			'version' => 1,
 		),
+		'sources' => array(
+			'title' => 'Sequence and extent in the sources',
+			'description' => 'In each source of a score, the sequence (its order on the page) and the extent (its number of pages) are whole numbers from 1 up, and no other score has the same sequence on the same page of the same source.',
+			'chant' => 'gb_quality_sources',
+			'version' => 1,
+		),
 		'euouae' => array(
 			'title' => 'EUOUAE',
 			'description' => 'When the last section between two double bars (::) has EUOUAE for its text (any case, with or without dots or commas), it is between <eu> and </eu>.',
@@ -247,6 +253,56 @@ function gb_quality_tags($c) {
 		foreach(array_count_values(gb_gabc_tag_problems($gabc)) as $p => $times) $problems[] = $where.$p.($times > 1 ? ' ×'.$times : '');
 	}
 	return $problems;
+}
+
+// Problems of the sources of a score: $rows are its rows of gregobase_chant_sources, with 'title' (of the source),
+// $others the other scores (not duplicates nor soft-deleted) on the same pages: "source|page|sequence" => their ids
+function gb_quality_sources_problems($rows, $others) {
+	$problems = array();
+	foreach($rows as $r) {
+		$where = $r['title'].', p. '.$r['page'].': ';
+		foreach(array('sequence', 'extent') as $f) {
+			if(!preg_match('/^[1-9][0-9]*$/', (string)$r[$f])) $problems[] = $where.$f.' '.$r[$f].', not a whole number from 1 up';
+		}
+		$same = $others[$r['source'].'|'.$r['page'].'|'.$r['sequence']] ?? array();
+		if($same && (int)$r['sequence'] > 0) {
+			sort($same);
+			$problems[] = $where.'sequence '.$r['sequence'].' also that of '.(count($same) > 1 ? 'the scores ' : 'the score ').implode(', ', $same);
+		}
+	}
+	return $problems;
+}
+
+function gb_quality_sources($c) {
+	$rows = db_all('SELECT cs.*, s.title FROM '.db('chant_sources').' cs JOIN '.db('sources').' s ON s.id = cs.source
+		WHERE cs.chant_id = ? ORDER BY s.title, cs.page', [intval($c['id'])]);
+	$others = array();
+	foreach(db_all('SELECT o.source, o.page, o.sequence, o.chant_id FROM '.db('chant_sources').' cs
+		JOIN '.db('chant_sources').' o ON o.source = cs.source AND o.page = cs.page AND o.sequence = cs.sequence AND o.chant_id <> cs.chant_id
+		JOIN '.db('chants').' c ON c.id = o.chant_id
+		WHERE cs.chant_id = ? AND COALESCE(c.duplicateof, 0) = 0', [intval($c['id'])]) as $o) {
+		$others[$o['source'].'|'.$o['page'].'|'.$o['sequence']][] = (int)$o['chant_id'];
+	}
+	return gb_quality_sources_problems($rows, $others);
+}
+
+// The scores that share a page of a source with score $id (before or after a change of its sources: $rows),
+// whose check 'sources' may change with it
+function gb_quality_sources_neighbours($id, $rows) {
+	$ids = array();
+	foreach($rows as $r) {
+		$ids = array_merge($ids, db_column('SELECT chant_id FROM '.db('chant_sources').' WHERE source = ? AND page = ? AND chant_id <> ?',
+			[intval($r['source']), (string)$r['page'], intval($id)]));
+	}
+	return array_values(array_unique(array_map('intval', $ids)));
+}
+
+// Runs check $name again on score $id and keeps its result (the other checks are left as they are)
+function gb_quality_recheck($name, $id) {
+	$check = gb_quality_checks()[$name] ?? null;
+	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [intval($id)]);
+	if(!$check || !isset($check['chant']) || !$c) return;
+	gb_quality_store($id, array($name => array_values(call_user_func($check['chant'], $c))));
 }
 
 // The GABC of a score cut at its double bars, (::) or a group of notes that ends with :: such as (f.::)
