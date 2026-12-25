@@ -90,8 +90,8 @@ $remove = ' <a class="remove" href="#"><img src="'.u('list-remove.png').'" alt="
 <?php endforeach; ?>
 </select>
 <input class="sourcesi" name="page[]" value="<?= h($s['page']) ?>" aria-label="Page" placeholder="Page" />
-<input class="sourcesi" name="sequence[]" value="<?= h($s['sequence']) ?>" aria-label="Sequence" placeholder="Seq." />
-<input class="sourcesi" name="extent[]" value="<?= h($s['extent']) ?>" aria-label="Extent" placeholder="Ext." /><?= $i > 0 ? $remove : '' ?>
+<input class="sourcesi" name="sequence[]" value="<?= h($s['sequence']) ?>" data-default="1" aria-label="Sequence" placeholder="Seq." />
+<input class="sourcesi" name="extent[]" value="<?= h($s['extent']) ?>" data-default="1" aria-label="Extent" placeholder="Ext." /><?= $i > 0 ? $remove : '' ?>
 </p>
 <?php endforeach; ?>
 <a href="#" class="add" data-clone=".clone2"><img src="<?= u('list-add.png') ?>" alt="Add more" /></a>
