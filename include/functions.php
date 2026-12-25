@@ -13,6 +13,38 @@ function gb_source_page_url($urls, $i) {
 	return preg_match('#^https?://[^\s"<>]+$#', $url) ? $url : null;
 }
 
+// Pages of source images shown together on source/<id>?images=1
+const GB_SOURCE_IMAGES_PER_PAGE = 25;
+
+// Address of the page $i of a source among its images, in context (issue #95)
+function gb_source_images_url($source, $i) {
+	return u('source/'.$source, array('images' => 1, 'index' => intdiv((int)$i, GB_SOURCE_IMAGES_PER_PAGE))).'#page_'.(int)$i;
+}
+
+// Chants shown on the page $i of a source (issue #95): $pages are its page labels, $chants the chants of each
+// label (array(chant_id, sequence, extent), in sequence order). The chants begun on an earlier page and still
+// running come first, then those that begin here. Each one: array('id', 'sequence', 'extent', 'part' => which of
+// its pages this one is (1: it begins here), 'continued' => begun on an earlier page, 'continues' => goes on to
+// the next page); an extent of 0 (not set) counts as 1 page.
+function gb_source_page_chants($pages, $chants, $i) {
+	$max = 1;
+	foreach($chants as $ch) foreach($ch as $c) $max = max($max, intval($c[2]));
+	$seen = array();
+	$out = array();
+	for($j = max(0, $i - $max + 1); $j <= $i; $j++) {
+		// a label used twice (14 sources): its chants begin on each of these pages
+		if($j < $i && (string)$pages[$j] === (string)$pages[$i]) continue;
+		foreach($chants[(string)$pages[$j]] ?? array() as $c) {
+			$e = max(1, intval($c[2]));
+			if($j + $e - 1 < $i || isset($seen[$c[0]])) continue;
+			$seen[$c[0]] = true;
+			$out[] = array('id' => intval($c[0]), 'sequence' => intval($c[1]), 'extent' => intval($c[2]),
+				'part' => $i - $j + 1, 'continued' => $j < $i, 'continues' => $j + $e - 1 > $i);
+		}
+	}
+	return $out;
+}
+
 // Remarks may contain a few formatting tags (<i>, <b>, links...): escape everything,
 // then restore only these tags. Anything else (<script>, <eu>, <nlba>...) is shown as text.
 function safe_remarks($s) {
