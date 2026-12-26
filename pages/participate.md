@@ -18,6 +18,7 @@ In order to participate, you need to [register](register) or [log in](login).
 * **Mode**: should be a number or “p” for the “Tonus Peregrinus”. The “ending” field is used to put the ending according to Solesmes classification.
 * **Commentary**: will be placed at the top right of the score (see [Kyrie VIII](chant/1184) or [Tota pulchra es](chant/3008), for instance).
 * **Initial style**: choose whether to have a 1 or 2 lines initial or no initial at all. Warning: for 2-lines initial, you’ll need to specify the first 2 line breaks.
+* **First word**: the look of the first word in the book: one letter in capitals after the initial (D**O**minus), the whole word in capitals, or in small capitals. Type the word in lower case in the score, except its first letter: the style is applied to the rendered score and to the downloaded GABC. Keep the accents of a Latin word (*Dómine*): the letters put in capitals lose theirs (D**O**mine), as in the books. “One letter in capitals” needs an initial.
 * **Original transcriber**: use this field if you’re adding a file transcribed by somebody else.
 * **Sources**: “sequence” means the order on the page, “extent” on how many pages does it extend. If you want to add from a source that’s not in the list, just ask it to be added.
 

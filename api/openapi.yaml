@@ -80,12 +80,13 @@ paths:
           in: query
           schema: { type: string, example: "j,v,lig" }
           description: |
-            Comma-separated options, at most one of each pair; the file then starts with a "% options:" comment.
+            Comma-separated options, at most one of each pair or group; the file then starts with a "% options:" comment.
             The spelling options only change the text of the syllables
             (not the notes, <v>, <alt>, <sp>V/</sp>, translations or styles), and only for the chants whose text is in Latin alone (languages [la]).
               - nonabc: without the neumes (NABC, after "|" in the notes) and the nabc-lines header, for any language
               - noheights: without the forced heights of the horizontal episemata ([oh:h], [uh:l], [oh:m{] … [oh:}]) and the ledger line guesses ([hl:0], [ll:1]), so that gregorio places them itself; for any language
               - norhythm: without the rhythmic signs of Solesmes (punctum mora, vertical and horizontal episemata, and the forced heights), as in the Vatican edition; for any language. At most one of noheights / norhythm
+              - firstword-none, firstword-letter, firstword-caps, firstword-sc: style of the first word (see first_word in the chant), for any language, in the first GABC element. Without any of them, the file has the style of the chant
               - i: j → i (Jesus → Iesus), except ij. / iij.
               - j: consonant i → j (Iesus → Jesus, eius → ejus), not in allelúia, quia
               - u: v → u (vos → uos)
@@ -305,6 +306,13 @@ components:
         languages: { type: array, items: { type: string }, description: "ISO 639 codes of the languages of the text, the main one first (la: Latin)", example: ["la"] }
         cantus_id: { type: [string, "null"] }
         initial: { type: integer, description: "Lines of the initial: 0 (none), 1 or 2" }
+        first_word:
+          type: [string, "null"]
+          enum: [letter, caps, sc, null]
+          description: |
+            Style of the first word, that the rendered score and the GABC files (/chants/{id}/gabc) have, but not the "gabc" below, which is as typed:
+            letter (the letter after the initial in capitals), caps (the first word in capitals), sc (in small capitals), null (as typed).
+            In a Latin chant, the letters that get the style lose their accent (Dómine gives DOmine)
         transcriber: { type: [string, "null"] }
         commentary: { type: [string, "null"] }
         remarks: { type: [string, "null"] }

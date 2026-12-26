@@ -18,6 +18,7 @@ function chant_form_input($post, $c) {
 		if($f != 'gabc') $input[$f] = $post[$f] ?? '';
 	}
 	if(!isset($post['language'])) $input['language'] = $c['language'];
+	if(!isset($post['first_word'])) $input['first_word'] = $c['first_word'];
 	$elements = array();
 	foreach($post['type'] ?? array() as $i => $type) {
 		$elements[] = array($type, $post['content'][$i] ?? '');
@@ -43,7 +44,7 @@ if(!$c && $id != '0') {
 	die('Wrong id');
 }
 if(!$c) { // new score: empty fields
-	$c = array_fill_keys(array('id','cantusid','version','language','incipit','initial','office-part','mode','mode_var','transcriber','commentary','headers','gabc','gabc_verses','tex_verses','remarks','copyrighted','duplicateof'), null);
+	$c = array_fill_keys(array('id','cantusid','version','language','incipit','initial','first_word','office-part','mode','mode_var','transcriber','commentary','headers','gabc','gabc_verses','tex_verses','remarks','copyrighted','duplicateof'), null);
 }
 $c_s = array();
 $sql = 'SELECT * FROM '.db('chant_sources').' WHERE chant_id = ?';

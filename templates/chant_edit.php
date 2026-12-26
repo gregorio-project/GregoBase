@@ -66,6 +66,14 @@ $remove = ' <a class="remove" href="#"><img src="'.u('list-remove.png').'" alt="
 <option value="1"<?= selected($c['initial'] ?? '1', '1') ?>>1-line initial</option>
 <option value="2"<?= selected($c['initial'], '2') ?>>2-lines initial</option>
 </select>
+<h4><label for="first_word">First word</label></h4>
+<select id="first_word" name="first_word">
+<?php $no_initial = (string)($c['initial'] ?? '1') === '0'; // one letter in capitals: the one after the initial
+foreach(GB_FIRST_WORD_STYLES as $k => $label): ?>
+<option value="<?= h($k) ?>"<?= selected((string)($c['first_word'] ?? ''), (string)$k) ?><?= $k == 'letter' && $no_initial ? ' disabled="disabled" hidden="hidden"' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?>
+</select><br />
+<small>Type the first word in lower case, except its first letter: the score and the GABC files get this style.</small>
 <h4><label for="transcriber">Original transcriber</label></h4>
 <input id="transcriber" name="transcriber" value="<?= h($c['transcriber']) ?>" />
 

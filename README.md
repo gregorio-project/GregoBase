@@ -47,7 +47,9 @@ If you want to have a local copy of https://gregobase.net
   [api/openapi.yaml](api/openapi.yaml).
 * The GABC files (`/chant/<id>/gabc`, the API and the archives) are made by `include/gabc.php`: their headers come from the
   chant's metadata (usage and mode annotations as on the rendered score, `mode-differentia`, `book`, `nabc-lines`...).
-  `$GB_GABC_OPTIONS` there is the place for options of the download (none yet).
+  `$GB_GABC_OPTIONS` there is the place for the options of the download.
+* The style of the first word (one letter in capitals, capitals, small capitals) is a field of the chant, applied by
+  `include/first_word.php`: in TeX for the rendering, in the text for the GABC files.
 
 ### Updating
 `include/config.php` isn't versioned, so an installation made with `git clone` is updated with `git pull`,

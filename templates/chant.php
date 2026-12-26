@@ -115,16 +115,13 @@ Please log-in or register if you would like to do it.
 </ul></li>
 <?php endif; ?>
 <?php if($downloads['gabc'] && $downloads['spelling']):
-	$spelling_only = !array_diff(array_keys($downloads['spelling']), GB_GABC_SPELLING_GROUPS);
-	$has_spelling = (bool)array_intersect(array_keys($downloads['spelling']), GB_GABC_SPELLING_GROUPS);
-	$only = count($downloads['spelling']) == 1 ? array_key_first($downloads['spelling']) : null;
-	$summary = $spelling_only ? 'GABC with another spelling' : (array('nabc' => 'GABC without the neumes')[$only] ?? 'GABC with options'); ?>
-<li><details class="spelling"<?= $downloads['selected'] ? ' open="open"' : '' ?>><summary><?= h($summary) ?></summary>
+	$has_spelling = (bool)array_intersect(array_keys($downloads['spelling']), GB_GABC_SPELLING_GROUPS); ?>
+<li><details class="spelling"<?= $downloads['selected'] ? ' open="open"' : '' ?>><summary>GABC with options</summary>
 <form action="<?= h(u('chant/'.$c['id'].'/gabc')) ?>" method="get">
 <?php if($downloads['elements'] > 1): ?>
 <label>Element <select name="elem"><?php for($i = 1; $i <= $downloads['elements']; $i++): ?><option><?= $i ?></option><?php endfor; ?></select></label><br />
 <?php endif; ?>
-<?= gb_gabc_options_selects($downloads['selected'], $downloads['spelling']) ?>
+<?= gb_gabc_options_selects($downloads['preselected'], $downloads['spelling']) ?>
 <?php if($has_spelling): ?>
 <small>The spelling options only change the text of the syllables.</small><br />
 <?php endif; ?>

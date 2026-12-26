@@ -190,7 +190,8 @@ if(!$c['copyrighted']) {
 		$downloads['gabc'][] = array('label' => 'GABC', 'url' => u('chant/'.$c['id'].'/gabc'));
 	}
 	// Options of the GABC download (include/gabc.php), by group: the spelling ones for the chants in Latin,
-	// "without the neumes" for the scores with neumes, "let gregorio place the episemata" for those with forced heights
+	// "without the neumes" for the scores with neumes, "let gregorio place the episemata" for those with forced heights,
+	// the style of the first word for all
 	$downloads['spelling'] = array();
 	$downloads['elements'] = count($gabcs);
 	$latin = gb_chant_is_latin($c);
@@ -199,10 +200,16 @@ if(!$c['copyrighted']) {
 		if(!isset($o['group'])) continue;
 		if(!empty($o['latin']) && !$latin) continue;
 		if(isset($o['present']) && !($o['present'])($all_gabc)) continue;
+		if(isset($o['style']) && gb_first_word_value($o['style'], $c['initial']) !== $o['style']) continue;
 		$downloads['spelling'][$o['group']][$name] = $o['label'];
 	}
 	// Preselected: the options saved on /account
 	$downloads['selected'] = $logged_in ? gb_user_gabc_options(gb_user_by('id', $current_user->ID)) : array();
+	$first_word = gb_first_word_value($c['first_word'] ?? '', $c['initial']);
+	$downloads['preselected'] = $downloads['selected'];
+	if(!array_intersect($downloads['selected'], array_keys($downloads['spelling']['firstword']))) {
+		$downloads['preselected'][] = 'firstword-'.($first_word > '' ? $first_word : 'none');
+	}
 	if($c['gabc_verses'] || $c['tex_verses']) {
 		# The GABC without the verses: only when there is a single GABC element (the verses follow the last one)
 		$downloads['first_verse'] = ($c['gabc_verses'] && count($gabcs) == 1) ? array('gabc','pdf','svg','eps','png') : array('pdf','svg','eps','png');
@@ -226,10 +233,10 @@ if(!$c['copyrighted']) {
 	$pure_gabc = '';
 	$content = json_decode($c['gabc'] ?? '');
 	if(is_string($content)) {
-		$pure_gabc .= $content."\n";
+		$pure_gabc .= gb_first_word_gabc($content, $first_word, $c['initial'], $latin)."\n";
 	} elseif(is_array($content)) {
 		foreach($content as $e) {
-			if($e[0] == 'gabc') $pure_gabc .= $e[1]."\n";
+			if($e[0] == 'gabc') $pure_gabc .= ($pure_gabc === '' ? gb_first_word_gabc($e[1], $first_word, $c['initial'], $latin) : $e[1])."\n";
 		}
 	}
 	$gabc .= $pure_gabc;

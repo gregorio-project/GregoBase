@@ -20,9 +20,9 @@ require_once(__DIR__.'/quality.php');
 require_once(__DIR__.'/search.php');
 
 // Fields of gregobase_chants a contributor can change (id, copyrighted and duplicateof aside)
-const GB_CHANT_FIELDS = array('incipit','cantusid','version','language','office-part','mode','mode_var','commentary','initial','transcriber','gabc','gabc_verses','tex_verses','remarks');
+const GB_CHANT_FIELDS = array('incipit','cantusid','version','language','office-part','mode','mode_var','commentary','initial','first_word','transcriber','gabc','gabc_verses','tex_verses','remarks');
 // Fields whose change needs a new rendering of the score
-const GB_CHANT_RENDER_FIELDS = array('office-part','mode','mode_var','commentary','initial','gabc','gabc_verses','tex_verses');
+const GB_CHANT_RENDER_FIELDS = array('office-part','mode','mode_var','commentary','initial','first_word','gabc','gabc_verses','tex_verses');
 
 // The chant $id as stored: array('chant' => row, 'sources' => list of rows, 'tags' => sorted names), or null
 function gb_chant_load($id) {
@@ -158,6 +158,9 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 				throw new GbChantConflict(gb_chant_revision($current));
 			}
 			$input['language'] ??= $current['chant']['language'];
+			// Checked together: one letter in capitals needs an initial
+			$input['initial'] ??= $current['chant']['initial'];
+			$input['first_word'] ??= $current['chant']['first_word'];
 		}
 		$input = validate_chant_fields($input);
 		$result = $current ? gb_chant_update($current, $input, $user_id, $meta) : gb_chant_insert($input, $user_id, $meta);
