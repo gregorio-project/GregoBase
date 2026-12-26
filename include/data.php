@@ -69,6 +69,7 @@ function gb_chant_record($c, $chant_sources, $tags, $sources, $base_url, $last_c
 		'languages' => gb_chant_languages($c),
 		'cantus_id' => gb_str_or_null($c['cantusid']),
 		'initial' => (int)$c['initial'],
+		'first_word' => gb_str_or_null($c['first_word'] ?? null),
 		'transcriber' => gb_str_or_null($c['transcriber']),
 		'commentary' => gb_str_or_null($c['commentary']),
 		'remarks' => gb_str_or_null($c['remarks']),

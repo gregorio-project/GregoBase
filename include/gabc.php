@@ -11,6 +11,7 @@
 require_once(__DIR__.'/txt.php');
 require_once(__DIR__.'/gabc_spelling.php');
 require_once(__DIR__.'/language.php');
+require_once(__DIR__.'/first_word.php');
 
 // Annotation of the usage, above the initial: "Ant.", "R. br."... ('' when the usage has none)
 function gb_usage_annotation($c) {
@@ -154,9 +155,16 @@ $GB_GABC_OPTIONS = gb_spelling_options();
 $GB_GABC_OPTIONS['nonabc'] = array('present' => 'gb_has_nabc', 'group' => 'nabc', 'label' => 'Without the neumes (square notes only)', 'apply' => fn($g, $c) => gb_gabc_nonabc($g));
 $GB_GABC_OPTIONS['noheights'] = array('present' => 'gb_has_forced_heights', 'group' => 'rhythm', 'label' => 'Let gregorio place the episemata (without [oh:h], [uh:l], [ll:1]…)', 'apply' => fn($g, $c) => gb_gabc_noheights($g));
 $GB_GABC_OPTIONS['norhythm'] = array('present' => 'gb_has_rhythmic_signs', 'group' => 'rhythm', 'label' => 'Without the rhythmic signs (Vatican edition: no dots or episemata)', 'apply' => fn($g, $c) => gb_gabc_norhythm($g));
+// Style of the first word, on the first GABC element only: without any of them, the one of the chant (gb_gabc_file).
+// The last ones, so that the letters changed by the other options get it.
+foreach(GB_FIRST_WORD_STYLES as $style => $label) {
+	$GB_GABC_OPTIONS['firstword-'.($style == '' ? 'none' : $style)] = array('group' => 'firstword', 'label' => $label, 'style' => $style,
+		'apply' => fn($g, $c) => gb_first_word_gabc($g, $style, $c['initial'] ?? 1, gb_chant_is_latin($c)));
+}
+unset($style, $label);
 
 // Groups of options, in the order of the forms, with the name of their "as is" choice
-const GB_GABC_OPTION_GROUPS = array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents', 'nabc' => 'Neumes', 'rhythm' => 'Rhythmic signs');
+const GB_GABC_OPTION_GROUPS = array('ij' => 'I/J', 'uv' => 'U/V', 'lig' => 'Æ/AE', 'accents' => 'Accents', 'nabc' => 'Neumes', 'rhythm' => 'Rhythmic signs', 'firstword' => 'First word');
 const GB_GABC_SPELLING_GROUPS = array('ij', 'uv', 'lig', 'accents');
 
 /*
@@ -211,6 +219,7 @@ function gb_gabc_strip_outside_brackets($notes, $regex) {
  */
 function gb_gabc_options_selects($selected = array(), $offered = null) {
 	global $GB_GABC_OPTIONS;
+	$on_chant = $offered !== null;
 	if($offered === null) {
 		$offered = array();
 		foreach($GB_GABC_OPTIONS as $name => $o) {
@@ -219,8 +228,14 @@ function gb_gabc_options_selects($selected = array(), $offered = null) {
 	}
 	$out = '';
 	foreach($offered as $group => $options) {
-		$out .= '<select name="options[]" aria-label="'.h(GB_GABC_OPTION_GROUPS[$group] ?? $group).'">'."\n"
-			.'<option value="">'.h(GB_GABC_OPTION_GROUPS[$group] ?? $group).': as is</option>'."\n";
+		$name = GB_GABC_OPTION_GROUPS[$group] ?? $group;
+		if($group == 'firstword' && $on_chant) {
+			// The same choices as on the edit form: the style of the chant is preselected
+			$out .= '<label for="gabc-firstword">'.h($name).'</label> <select id="gabc-firstword" name="options[]">'."\n";
+		} else {
+			$out .= '<select name="options[]" aria-label="'.h($name).'">'."\n"
+				.'<option value="">'.h($name).': '.($group == 'firstword' ? 'as on the score' : 'as is').'</option>'."\n";
+		}
 		foreach($options as $name => $label) {
 			$out .= '<option value="'.h($name).'"'.(in_array($name, $selected, true) ? ' selected="selected"' : '').'>'.h($label).'</option>'."\n";
 		}
@@ -330,6 +345,13 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 		$gabc .= "\n".$c['gabc_verses'];
 	}
 	$skipped = array();
+	// The style of the first word: the one of the chant, unless an option gives another one
+	if(intval($c['initial'] ?? 1) == 0) $options = array_map(fn($o) => $o == 'firstword-letter' ? 'firstword-none' : $o, $options);
+	if($elem > 1) {
+		$options = array_values(array_filter($options, fn($o) => !isset($GB_GABC_OPTIONS[$o]['style'])));
+	} elseif(!array_filter($options, fn($o) => isset($GB_GABC_OPTIONS[$o]['style']))) {
+		$first_word = gb_first_word_value($c['first_word'] ?? '', $c['initial'] ?? 1);
+	}
 	foreach($options as $o) {
 		if(!empty($GB_GABC_OPTIONS[$o]['latin']) && !gb_chant_is_latin($c)) {
 			$skipped[] = $o;
@@ -337,6 +359,7 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 		}
 		$gabc = ($GB_GABC_OPTIONS[$o]['apply'])($gabc, $c);
 	}
+	if(isset($first_word)) $gabc = gb_first_word_gabc($gabc, $first_word, $c['initial'] ?? 1, gb_chant_is_latin($c));
 	$out = '';
 	if($url) $out .= '% '.$url."\n";
 	if($options) {

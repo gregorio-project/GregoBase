@@ -1,5 +1,6 @@
 <?php
 require_once(__DIR__.'/language.php');
+require_once(__DIR__.'/first_word.php');
 // HTML-escape a value coming from the database or the request
 function h($s) {
 	return htmlspecialchars((string)($s ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -70,6 +71,9 @@ function validate_chant_fields($post) {
 	}
 	if(isset($post['initial']) && !in_array((string)$post['initial'], array('0', '1', '2'), true)) {
 		$post['initial'] = '1';
+	}
+	if(isset($post['first_word'])) {
+		$post['first_word'] = gb_first_word_value($post['first_word'], $post['initial'] ?? 1);
 	}
 	return $post;
 }

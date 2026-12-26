@@ -87,7 +87,7 @@ function gb_new_chant_problems($fields) {
 // or null when gregorio can't be run here
 function gb_gregorio_check($row) {
 	$row += array('id' => 0, 'gabc' => null, 'gabc_verses' => '', 'tex_verses' => '', 'office-part' => '', 'mode' => '', 'mode_var' => '',
-		'commentary' => '', 'initial' => 1, 'incipit' => '', 'language' => 'la');
+		'commentary' => '', 'initial' => 1, 'first_word' => '', 'incipit' => '', 'language' => 'la');
 	$cwd = getcwd();
 	try {
 		$check = gb_check_chant($row);

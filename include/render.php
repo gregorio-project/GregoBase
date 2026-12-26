@@ -298,6 +298,11 @@ function gb_render_verses($c, $firstverse = false) {
 }
 
 function mgabc2tex($c, $firstverse = False) {
+	$c['initial'] = in_array((string)$c['initial'], array('0','1','2'), true) ? $c['initial'] : 1;
+	# Style of the first word, only for the first GABC element: the next ones are verses or other parts
+	$first_word = gb_first_word_tex(gb_first_word_value($c['first_word'] ?? '', $c['initial']), gb_chant_is_latin($c));
+	# œ́ is two characters (combining accent), and gregorio would only give the style to the first one
+	$first_word_chars = $first_word[1] > '' ? array("œ\u{301}" => "<sp>'oe</sp>") : array();
 	#
 	#  Document header
 	#
@@ -323,6 +328,7 @@ function mgabc2tex($c, $firstverse = False) {
 \usepackage{fontspec}
 \defaultfontfeatures{Ligatures=TeX}
 '.gb_main_font_tex($c).'
+'.$first_word[0].'
 
 \pagestyle{empty}
 \begin{document}
@@ -334,7 +340,6 @@ function mgabc2tex($c, $firstverse = False) {
 \gresetbracerendering{font}
 ';
 
-	$c['initial'] = in_array((string)$c['initial'], array('0','1','2'), true) ? $c['initial'] : 1;
 	if($c['initial'] == 1) $tex .= '\grechangestyle{initial}{\fontsize{38}{38}\selectfont}{}
 ';
 	if($c['initial'] == 2) $tex .= '\grechangestyle{initial}{\fontsize{120}{120}\selectfont}{}
@@ -364,13 +369,15 @@ function mgabc2tex($c, $firstverse = False) {
 		foreach($g as $k => $l) {
 			if(!is_array($l) || !isset($l[1])) continue;
 			if($l[0] == 'gabc') {
-				$tex .= gregorio($l[1].(($k == $last && $gabc_verses) ? "\n".$gabc_verses : ''));
+				$tex .= $first_word[1].gregorio(strtr($l[1], $first_word_chars).(($k == $last && $gabc_verses) ? "\n".$gabc_verses : '')).$first_word[2];
+				$first_word = array('', '', '');
+				$first_word_chars = array();
 			} elseif($l[0] == 'tex') {
 				$tex .= "\\vspace{10pt}\n".$l[1]."\\par\n";
 			}
 		}
 	} else {
-		$tex .= gregorio($g.($gabc_verses ? "\n".$gabc_verses : ''));
+		$tex .= $first_word[1].gregorio(strtr($g, $first_word_chars).($gabc_verses ? "\n".$gabc_verses : ''));
 	}
 	if($tex_verses) {
 		$tex .= "\\vspace{10pt}\n".$tex_verses."\\par\n";
