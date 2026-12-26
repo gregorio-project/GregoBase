@@ -1,0 +1,165 @@
+<?php
+/*
+ * First filling of gregobase_chants.first_word (deploy/schema/013-first-word.sql): the style that each score has by hand
+ * in its GABC (DOmine, EXALTABO, A<sc>l</sc>(f)<sc>le</sc>(g)…), the GABC getting its first word in lower case, with
+ * the accent it had lost (Dómine).
+ *
+ *   php deploy/first-word-style.php [--csv FILE] [--sql FILE] [--accents] [--user ID]
+ *
+ * A score is only changed when the style gives back the text typed by hand: its rendering stays the same, and none is
+ * asked for. The others are left as they are, with "No formatting", and listed (--csv) for a person to decide:
+ *   accents  capitals typed with their accent (ALLELÚIA), which the style doesn't have, nor the books;
+ *            changed too with --accents: they lose it in the score, which needs a new rendering
+ *   mixed    no style gives the typed text (CAElitum, QUA-si…)
+ * "letter" and "caps" are the same for a short word (ET, IN): the one of the other scores of its sources is taken.
+ *
+ * Nothing is written to the database. --sql writes the changes as one transaction, to apply after a backup:
+ *   mariadb DATABASE < FILE
+ * with a changeset per score by the user ID, the former values in the history. A score that has changed since, or that
+ * already has a style, is skipped: the file can be made on a copy of the database, and applied twice without harm.
+ */
+
+if(PHP_SAPI !== 'cli') exit(1);
+$opts = getopt('', array('csv:', 'sql:', 'accents', 'user:'));
+chdir(dirname(__DIR__));
+require('include/db.php');
+require_once('include/gabc.php');
+require_once('include/language.php');
+require_once('include/search.php');
+require_once('include/chant_write.php');
+require_once('include/first_word_unstyle.php');
+
+const COMMENT = 'First word in lower case, its style in the metadata';
+if(isset($opts['sql']) && intval($opts['user'] ?? 0) <= 0) {
+	fwrite(STDERR, "--sql needs --user ID, the author of the changesets\n");
+	exit(1);
+}
+
+$sql = 'SELECT id, incipit, version, language, initial, first_word, gabc, gabc_verses FROM '.db('chants').' WHERE gabc IS NOT NULL ORDER BY id';
+
+// The place of the accent in the words of the Latin scores
+$accents = array();
+foreach(db_query($sql) as $c) {
+	if(!gb_chant_is_latin($c)) continue;
+	foreach(gb_chant_gabcs($c) as $g) gb_first_word_accents_add($accents, $g);
+}
+
+$sources = array();
+foreach(db_query('SELECT chant_id, source FROM '.db('chant_sources')) as $s) $sources[$s['chant_id']][] = $s['source'];
+
+// First reading: the style of each score, and the ones of each source
+$found = array();
+$by_source = array();
+foreach(db_query($sql) as $c) {
+	if($c['first_word'] > '') continue;
+	$gabcs = gb_chant_gabcs($c);
+	if(!$gabcs) continue;
+	$r = gb_first_word_unstyle($gabcs[0], $c['initial'], gb_chant_is_latin($c), $accents);
+	if($r['class'] == 'plain') continue;
+	// A text without any accent, though some of its words should have one: its first word doesn't get one either
+	if(array_filter($r['notes'], fn($n) => strpos($n, 'accent put back') === 0) && gb_no_accents($gabcs[0], $accents)) {
+		$r = gb_first_word_unstyle($gabcs[0], $c['initial'], gb_chant_is_latin($c));
+		$r['notes'] = array('score without accents');
+	}
+	$found[$c['id']] = $r;
+	if(count($r['styles']) == 1) {
+		foreach($sources[$c['id']] ?? array() as $s) $by_source[$s][$r['styles'][0]] = ($by_source[$s][$r['styles'][0]] ?? 0) + 1;
+	}
+}
+
+$csv = isset($opts['csv']) ? fopen($opts['csv'], 'w') : null;
+if($csv) fputcsv($csv, array('id', 'incipit', 'version', 'initial', 'class', 'changed', 'style', 'typed', 'new', 'notes'), ',', '"', '');
+$out = isset($opts['sql']) ? fopen($opts['sql'], 'w') : null;
+if($out) sql_start($out);
+$count = array();
+foreach($found as $id => $r) {
+	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
+	$style = $r['styles'][0] ?? '';
+	if(count($r['styles']) > 1) {
+		$n = array_fill_keys($r['styles'], 0);
+		foreach($sources[$id] ?? array() as $s) foreach($n as $k => $v) $n[$k] += $by_source[$s][$k] ?? 0;
+		arsort($n); // the first style when there are as many of both
+		$style = array_key_first($n);
+	}
+	$changed = $r['class'] == 'styled' || ($r['class'] == 'accents' && isset($opts['accents']));
+	$typed = gb_chant_gabcs($c)[0];
+	if($changed) {
+		$value = gb_new_value($c['gabc'], $r['gabc']);
+		// Checked again on what is written
+		$new = array('gabc' => $value, 'first_word' => $style) + $c;
+		$back = gb_first_word_gabc(gb_chant_gabcs($new)[0], $style, $c['initial'], gb_chant_is_latin($c));
+		if(gb_first_word_look($back, $r['class'] == 'accents') !== gb_first_word_look($typed, $r['class'] == 'accents')) throw new RuntimeException('Chant '.$id.': not the same first word');
+		if(gb_search_melody($new) !== gb_search_melody($c)) throw new RuntimeException('Chant '.$id.': not the same notes');
+		if($out) sql_row($out, $c, $value, $style, $r['class'] == 'accents');
+	}
+	$key = array($r['class'], $changed ? $style : '(left as typed)');
+	$count[implode("\t", $key)] = ($count[implode("\t", $key)] ?? 0) + 1;
+	foreach($r['notes'] as $n) {
+		$n = 'note: '.preg_replace('/:.*/', '', $n);
+		$count[$n] = ($count[$n] ?? 0) + 1;
+	}
+	if(count($r['styles']) > 1) $count["note: letter or caps, from the sources: ".$style] = ($count["note: letter or caps, from the sources: ".$style] ?? 0) + 1;
+	if($csv) fputcsv($csv, array($id, $c['incipit'], $c['version'], $c['initial'], $r['class'], $changed ? 'yes' : 'no', $style, gb_start($typed), $r['gabc'] === null ? '' : gb_start($r['gabc']), implode('; ', $r['notes'])), ',', '"', '');
+}
+if($out) sql_end($out, intval($opts['user']));
+ksort($count);
+foreach($count as $k => $n) echo str_pad((string)$n, 7, ' ', STR_PAD_LEFT).'  '.$k."\n";
+
+// The first word and the next one of a GABC, for the list
+function gb_start($gabc) {
+	return mb_substr(preg_replace('/\s+/u', ' ', $gabc), 0, 90);
+}
+
+// Whether a score has no accent, though at least two of its words have one elsewhere
+function gb_no_accents($gabc, $accents) {
+	$missing = 0;
+	$seen = false;
+	$words = array();
+	gb_spelling_apply($gabc, function($chars) use (&$words) {
+		foreach($chars as $ch) if(gb_spelling_base($ch['c']) > '') $words[$ch['word']][] = $ch['c'];
+		return $chars;
+	});
+	foreach(array_slice($words, 1) as $w) {
+		if(array_filter($w, 'gb_spelling_is_accented')) return false;
+		if(gb_first_word_accent($w, $accents) > 0) $missing++;
+	}
+	return $missing > 1;
+}
+
+// The gabc column with $gabc as its first GABC element, the rest as it is
+function gb_new_value($stored, $gabc) {
+	$v = json_decode($stored);
+	if(is_string($v)) return gb_gabc_value(array(array('gabc', $gabc)));
+	foreach($v as $i => $e) {
+		if($e[0] == 'gabc') {
+			$v[$i][1] = $gabc;
+			break;
+		}
+	}
+	return gb_clean_field(json_encode($v, JSON_UNESCAPED_SLASHES));
+}
+
+function sql_start($out) {
+	fwrite($out, "-- Style of the first word (deploy/first-word-style.php), made on ".gmdate('Y-m-d H:i')." UTC\nSET NAMES utf8mb4;\nSTART TRANSACTION;\n"
+		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, render tinyint NOT NULL)\n"
+		."  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;\n");
+}
+
+function sql_row($out, $c, $value, $style, $render) {
+	global $pdo;
+	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($render).");\n");
+}
+
+// The same writes as gb_chant_update(), for all the scores that are still as they were
+function sql_end($out, $user) {
+	$chants = db('chants');
+	fwrite($out, "DELETE n FROM first_word_new n LEFT JOIN $chants c ON c.id = n.id\n"
+		."  WHERE c.id IS NULL OR c.first_word > '' OR MD5(CONCAT(c.gabc, '|', c.initial, '|', c.language)) <> n.old_md5;\n"
+		."SET @t = UNIX_TIMESTAMP();\n"
+		.'INSERT INTO '.db('changesets')." (user_id, chant_id, `time`, comment) SELECT $user, id, @t, '".COMMENT."' FROM first_word_new;\n"
+		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', c.id, '|$user'), 'gabc', c.gabc FROM first_word_new n JOIN $chants c ON c.id = n.id;\n"
+		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', id, '|$user'), 'first_word', '' FROM first_word_new;\n"
+		."UPDATE $chants c JOIN first_word_new n ON n.id = c.id SET c.gabc = n.gabc, c.first_word = n.first_word;\n"
+		."SELECT first_word, COUNT(*) AS changed FROM first_word_new GROUP BY first_word;\n"
+		."COMMIT;\n");
+}
