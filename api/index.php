@@ -23,18 +23,18 @@ chdir(dirname(__DIR__));
 require('include/db.php');
 require('include/sources.php');
 require_once('include/data.php');
+require_once('include/chant_write.php');
 require_once('include/duplicates.php');
 
 const GB_API_VERSION = '1.0';
 
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
+header('Access-Control-Allow-Methods: GET, OPTIONS'); // the writes (api/write.php) aren't open to other sites' pages
 header('Access-Control-Allow-Headers: Content-Type');
 if(($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 	http_response_code(204);
 	exit;
 }
-if(!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', array('GET', 'HEAD'), true)) api_error(405, 'Only GET is allowed');
 
 $base = gb_base_url();
 $api = $base.'api/';
@@ -104,6 +104,13 @@ $route = (string)($_GET['route'] ?? ($_SERVER['PATH_INFO'] ?? ''));
 $parts = array_values(array_filter(explode('/', trim($route, '/')), 'strlen'));
 $what = $parts[0] ?? '';
 $id = $parts[1] ?? null;
+
+// Writes, and what needs a token: api/write.php
+if(!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', array('GET', 'HEAD'), true) || in_array($what, array('me', 'batch', 'batches', 'proposals'), true)) {
+	if($id !== null && !preg_match('/^\d+$/', $id)) api_error(404, 'Unknown resource');
+	require(__DIR__.'/write.php');
+	exit;
+}
 if($id !== null && !preg_match('/^\d+$/', $id) && !($what === 'usages')) api_error(404, 'Unknown resource');
 if(count($parts) > 3 || (count($parts) == 3 && !($what === 'chants' && $parts[2] === 'gabc'))) api_error(404, 'Unknown resource');
 
@@ -205,6 +212,9 @@ case 'chants':
 	}
 	$r = gb_chant_record($c, $cs, api_chant_tags($id), $sources, $base, api_last_change($id));
 	$r['api'] = $api.'chants/'.$id;
+	// To give back with a change (PATCH): refused if the chant has changed since
+	$r['revision'] = gb_chant_revision(gb_chant_load($id));
+	header('ETag: "'.$r['revision'].'"');
 	if($r['gabc']) {
 		$n = count(gb_chant_gabcs($c));
 		$r['downloads']['gabc_api'] = $api.'chants/'.$id.'/gabc'.($n > 1 ? '?elem={1..'.$n.'}' : '');

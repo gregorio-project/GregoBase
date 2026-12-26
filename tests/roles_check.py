@@ -126,5 +126,18 @@ s, h, _ = get(admin, '/admin/accounts?user=' + uid)
 s, h, _ = get(admin, '/admin/accounts?user=' + uid, {'gb_nonce': nonce(h), 'role': 'contributor', 'active': '1', 'reason': 'End of the test of the roles'})
 check('back to an active contributor', 'Saved.' in h and 'let in again' in h and 'Editor → Contributor' in h, h)
 
+# Write API access for a contributor ("power user"), then taken back
+user = session(USER, USER_PW)  # logged out by the suspension
+s, h, _ = get(admin, '/admin/accounts?user=' + uid)
+s, h, _ = get(admin, '/admin/accounts?user=' + uid, {'gb_nonce': nonce(h), 'role': 'contributor', 'active': '1', 'api_access': '1', 'reason': 'Runs scripts, test of the roles'})
+check('the admin gives API access', 'Saved.' in h and 'API access given' in h, h)
+s, h, _ = get(user, '/account')
+check('the account can make tokens', 'id="api"' in h, h)
+s, h, _ = get(admin, '/admin/accounts?user=' + uid)
+s, h, _ = get(admin, '/admin/accounts?user=' + uid, {'gb_nonce': nonce(h), 'role': 'contributor', 'active': '1', 'reason': 'End of the test of the roles'})
+check('the admin takes it back', 'API access taken back' in h, h)
+s, h, _ = get(user, '/account')
+check('no more tokens', 'id="api"' not in h, h)
+
 print('%d failure(s)' % failures)
 sys.exit(1 if failures else 0)
