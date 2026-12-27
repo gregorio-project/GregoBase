@@ -17,25 +17,27 @@ class FirstWordUnstyleTest extends TestCase {
 		return array(
 			// typed, initial, class, styles, new GABC
 			'plain' => array('(c4) Dó(f)mi(g)ne(h) a(g)', 1, 'plain', array(), '(c4) Dó(f)mi(g)ne(h) a(g)'),
-			'letter, with its accent back' => array('(c4) DO(f)mi(g)ne(h) a(g)', 1, 'styled', array('letter'), '(c4) Dó(f)mi(g)ne(h) a(g)'),
+			'letter, with its accent back' => array('(c4) DO(f)mi(g)ne(h) a(g)', 1, 'styled', array('solesmes'), '(c4) Dó(f)mi(g)ne(h) a(g)'),
 			'capitals, with the accent back' => array('(c4) EX(f)AL(g)TA(h)BO(h) te(g)', 1, 'styled', array('caps'), '(c4) Ex(f)al(g)tá(h)bo(h) te(g)'),
-			'ligature' => array('(c4) QUǽ(f)ri(g)te(h) a(g)', 1, 'styled', array('letter'), '(c4) Quǽ(f)ri(g)te(h) a(g)'),
+			'ligature' => array('(c4) QUǽ(f)ri(g)te(h) a(g)', 1, 'styled', array('solesmes'), '(c4) Quǽ(f)ri(g)te(h) a(g)'),
 			// The initial has no accent in the books, and the style would keep it
-			'accent on the initial' => array('(c4) AN(f)ge(g)lus(h) a(g)', 1, 'styled', array('letter'), '(c4) An(f)ge(g)lus(h) a(g)'),
+			'accent on the initial' => array('(c4) AN(f)ge(g)lus(h) a(g)', 1, 'styled', array('solesmes'), '(c4) An(f)ge(g)lus(h) a(g)'),
 			// An accent that the style doesn't take away would change the score
-			'accent elsewhere' => array('(c4) MA(f)ri(g)a(h) a(g)', 1, 'styled', array('letter'), '(c4) Ma(f)ri(g)a(h) a(g)'),
-			'short word' => array('(c4) ET(f) a(g)', 1, 'styled', array('letter', 'caps'), '(c4) Et(f) a(g)'),
+			'accent elsewhere' => array('(c4) MA(f)ri(g)a(h) a(g)', 1, 'styled', array('solesmes'), '(c4) Ma(f)ri(g)a(h) a(g)'),
+			'short word' => array('(c4) ET(f) a(g)', 1, 'styled', array('solesmes', 'caps'), '(c4) Et(f) a(g)'),
+			'short word of three letters' => array('(c4) DUM(f) a(g)', 1, 'styled', array('solesmes', 'caps'), '(c4) Dum(f) a(g)'),
 			'A-VE' => array('(c4) A(f)VE(g) ma(g)', 1, 'styled', array('caps'), '(c4) A(f)ve(g) ma(g)'),
 			'small capitals' => array('(c4) A<sc>l</sc>(f)<sc>{ma}</sc>.(g) re(g)', 1, 'styled', array('sc'), '(c4) Al(f){ma}.(g) re(g)'),
 			'small capitals over the syllables' => array('(c4) <sc>Vir(f)tu(g)te(h)</sc> (::) ma(g)', 1, 'styled', array('sc'), '(c4) Vir(f)tu(g)te(h) (::) ma(g)'),
 			'accent on the capitals' => array('(c4) EX(f)AL(g)TÁ(h)BO(h) te(g)', 1, 'accents', array('caps'), '(c4) Ex(f)al(g)tá(h)bo(h) te(g)'),
-			'accent on the letter' => array('(c4) DÓ(f)mi(g)ne(h) a(g)', 1, 'accents', array('letter'), '(c4) Dó(f)mi(g)ne(h) a(g)'),
-			'two words before the space' => array('(c4) GLo(f)ria Pa(g)tri(h) et(g)', 1, 'styled', array('letter'), '(c4) Glo(f)ria Pa(g)tri(h) et(g)'),
+			'accent on the letter' => array('(c4) DÓ(f)mi(g)ne(h) a(g)', 1, 'accents', array('solesmes'), '(c4) Dó(f)mi(g)ne(h) a(g)'),
+			'two words before the space' => array('(c4) GLo(f)ria Pa(g)tri(h) et(g)', 1, 'styled', array('solesmes'), '(c4) Glo(f)ria Pa(g)tri(h) et(g)'),
 			// Other first letters
-			'E-Go' => array('(c4) E(f)Go(g) sum(h)', 1, 'part', array('letter'), '(c4) E(f)go(g) sum(h)'),
-			'QUA-si' => array('(c4) QUA(f)si(g) a(h)', 1, 'part', array('letter'), '(c4) Qua(f)si(g) a(h)'),
-			'EX-AL-ta-bo' => array('(c4) EX(f)AL(g)ta(h)bo(h) te(g)', 1, 'part', array('letter'), '(c4) Ex(f)al(g)ta(h)bo(h) te(g)'),
-			'accent on a letter that is no longer a capital' => array('(c4) QUÆ(f)ri(g)te(h) a(g)', 1, 'part', array('letter'), '(c4) Quǽ(f)ri(g)te(h) a(g)'),
+			'E-Go' => array('(c4) E(f)Go(g) sum(h)', 1, 'part', array('solesmes'), '(c4) E(f)go(g) sum(h)'),
+			'QUA-si' => array('(c4) QUA(f)si(g) a(h)', 1, 'part', array('solesmes'), '(c4) Qua(f)si(g) a(h)'),
+			'EX-AL-ta-bo' => array('(c4) EX(f)AL(g)ta(h)bo(h) te(g)', 1, 'part', array('solesmes'), '(c4) Ex(f)al(g)ta(h)bo(h) te(g)'),
+			'DUm' => array('(c4) DUm(f) a(g)', 1, 'part', array('solesmes'), '(c4) Dum(f) a(g)'),
+			'accent on a letter that is no longer a capital' => array('(c4) QUÆ(f)ri(g)te(h) a(g)', 1, 'part', array('solesmes'), '(c4) Quǽ(f)ri(g)te(h) a(g)'),
 			// No style gives these
 			'E-gO' => array('(c4) E(f)gO(g) sum(h)', 1, 'mixed', array(), null),
 			'one letter without initial' => array('(c4) DO(f)mi(g)ne(h) a(g)', 0, 'mixed', array(), null),

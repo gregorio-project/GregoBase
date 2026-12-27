@@ -68,11 +68,11 @@ $remove = ' <a class="remove" href="#"><img src="'.u('list-remove.png').'" alt="
 </select>
 <h4><label for="first_word">First word</label></h4>
 <select id="first_word" name="first_word">
-<?php $no_initial = (string)($c['initial'] ?? '1') === '0'; // one letter in capitals: the one after the initial
+<?php $no_initial = (string)($c['initial'] ?? '1') === '0'; // Solesmes style: the letter after the initial
 foreach(GB_FIRST_WORD_STYLES as $k => $label): ?>
-<option value="<?= h($k) ?>"<?= selected((string)($c['first_word'] ?? ''), (string)$k) ?><?= $k == 'letter' && $no_initial ? ' disabled="disabled" hidden="hidden"' : '' ?>><?= h($label) ?></option>
+<option value="<?= h($k) ?>"<?= selected((string)($c['first_word'] ?? ''), (string)$k) ?><?= $k == 'solesmes' && $no_initial ? ' disabled="disabled" hidden="hidden"' : '' ?>><?= h($label) ?></option>
 <?php endforeach; ?>
-</select><br />
+</select> <?= gb_first_word_help_html() ?><br />
 <small>Type the first word in lower case, except its first letter: the score and the GABC files get this style.</small>
 <h4><label for="transcriber">Original transcriber</label></h4>
 <input id="transcriber" name="transcriber" value="<?= h($c['transcriber']) ?>" />

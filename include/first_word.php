@@ -3,11 +3,12 @@
  * Style of the first word of a chant (gregobase_chants.first_word), chosen on the edit form: the contributors type
  * the first word in lower case (except its initial), and the style gives it the look it has in the books.
  *
- *   ''      no formatting: as typed
- *   letter  one letter in capitals: the one after the initial, in the same syllable (KYrie, DOminus, but Ego);
- *           only with an initial
- *   caps    the first word in capitals (KYRIE)
- *   sc      the first word in small capitals
+ *   ''        no formatting: as typed
+ *   solesmes  as in the books of Solesmes: the letter after the initial in capitals, in the same syllable (KYrie, DOminus,
+ *             NUnc, but Ego), or the whole word when it has one syllable of three letters at most (DUM, QUI, HÆC):
+ *             see gb_first_word_effective; only with an initial
+ *   caps      the first word in capitals (KYRIE)
+ *   sc        the first word in small capitals
  *
  * It is made twice, with the same result:
  *   - in TeX for the rendering (PDF, SVG, PNG): the styles firstsyllableinitial and firstword of GregorioTeX
@@ -20,24 +21,49 @@
 
 require_once(__DIR__.'/gabc_spelling.php');
 
-// Styles, with their label on the forms ('letter' only with an initial)
+// Styles, with their label on the forms ('solesmes' only with an initial)
 const GB_FIRST_WORD_STYLES = array(
 	'' => 'No formatting',
-	'letter' => 'One letter in capitals',
+	'solesmes' => 'Solesmes style',
 	'caps' => 'First word in capitals',
 	'sc' => 'First word in small capitals',
 );
+// Tooltip of the forms
+const GB_FIRST_WORD_HELP = 'Solesmes style: the letter after the initial in capitals (DOminus, NUnc), or the whole word if it has only one syllable of up to three letters, æ and œ counting as one (DUM, QUI, HÆC).';
 
 // A style as it is stored, for a chant with $initial lines of initial: '' for an unknown style,
-// and for one letter in capitals without initial
+// and for the one of Solesmes without initial
 function gb_first_word_value($style, $initial) {
 	$style = (string)$style;
 	if(!isset(GB_FIRST_WORD_STYLES[$style])) return '';
-	return ($style == 'letter' && intval($initial) == 0) ? '' : $style;
+	return ($style == 'solesmes' && intval($initial) == 0) ? '' : $style;
+}
+
+// The style to make on the first word of a GABC: '', 'caps', 'sc', or 'letter' (one letter in capitals, the one after the initial).
+// 'solesmes' is 'caps' for a word of one syllable and three letters at most (æ and œ, or ae and oe, are one), else 'letter'
+function gb_first_word_effective($gabc, $style, $initial) {
+	$style = gb_first_word_value($style, $initial);
+	if($style != 'solesmes') return $style;
+	$parts = gb_spelling_split(strtr($gabc, GB_SPELLING_SP));
+	$words = array();
+	foreach(gb_first_word_syllables($parts) as $syllable) {
+		$text = '';
+		foreach(gb_first_word_pieces($parts, $syllable) as $p) {
+			$text .= $p[0] == 'c' ? (gb_spelling_base($p[1]) ?: ' ') : ($p[0] == 'p' ? ' ' : '');
+		}
+		// Several words may be in one syllable
+		$words = array_merge($words, preg_split('/ +/', $text, -1, PREG_SPLIT_NO_EMPTY));
+	}
+	return count($words) == 1 && mb_strlen(strtr($words[0], array('ae' => 'æ', 'oe' => 'œ'))) <= 3 ? 'caps' : 'letter';
+}
+
+// The "?" after the list of the styles, with its tooltip
+function gb_first_word_help_html() {
+	return '<span class="help" role="note" tabindex="0" title="'.h(GB_FIRST_WORD_HELP).'" aria-label="'.h(GB_FIRST_WORD_HELP).'">?</span>';
 }
 
 /*
- * TeX of a style, for a Latin text or not: array(for the preamble, before the first GABC element, after it).
+ * TeX of a style (as gb_first_word_effective gives it), for a Latin text or not: array(for the preamble, before the first GABC element, after it).
  * The capitals and small capitals come from the font, not from \MakeUppercase, which fails on what the first word
  * may contain (<c>, <sp>V/</sp>), nor from \scshape, where the font has no ℣.
  */
@@ -123,7 +149,7 @@ function gb_first_word_pieces($parts, $syllable) {
 
 // The GABC with the style in the text of its first word
 function gb_first_word_gabc($gabc, $style, $initial, $latin = true) {
-	$style = gb_first_word_value($style, $initial);
+	$style = gb_first_word_effective($gabc, $style, $initial);
 	if($style == '') return $gabc;
 	$parts = gb_spelling_split(strtr($gabc, GB_SPELLING_SP));
 	$sc = false; // in a <sc> of the contributor, which may go on over several syllables

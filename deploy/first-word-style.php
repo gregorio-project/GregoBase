@@ -8,13 +8,13 @@
  *
  * The style gives back the text typed by hand: the rendering stays the same, and none is asked for. Except for:
  *   accents  capitals typed with their accent (ALLELÚIA), which the style doesn't have, nor the books
- *   part     other first letters in capitals (E-Go, QUA-si, O-CU-lus): one letter in capitals, in the first syllable only
+ *   part     other first letters in capitals (E-Go, QUA-si, O-CU-lus, DUm): Solesmes style
  *   the scores whose only source is one of SMALL_CAPS_SOURCES: small capitals, as in these books, whatever was typed
  *   the scores of DECIDED, looked at one by one
  * These need a new rendering when they look different: --sql asks for it, after the ones that the contributors ask for.
  * The rest is left as it is, with "No formatting", and listed (--csv), to be corrected by hand:
  *   mixed    no style gives the typed text
- * "letter" and "caps" are the same for a short word (ET, IN): the one of the other scores of its sources is taken.
+ * "solesmes" and "caps" are the same for a short word (ET, DUM): the one of the other scores of its sources is taken.
  *
  * Nothing is written to the database. --sql writes the changes as one transaction, to apply after a backup:
  *   mariadb DATABASE < FILE
@@ -36,10 +36,10 @@ require_once('include/first_word_unstyle.php');
 const SMALL_CAPS_SOURCES = array(1, 9);
 // Style of the scores that the rules don't read right, with the initial when it changes too
 const DECIDED = array(
-	1851 => array('letter'), 11798 => array('letter'), // A<sc>l</sc>ma
-	8665 => array('letter'), // Domine Jesu Christe
+	1851 => array('solesmes'), 11798 => array('solesmes'), // A<sc>l</sc>ma
+	8665 => array('solesmes'), // Domine Jesu Christe
 	15233 => array('sc'), 17235 => array('sc'), // LA<sc>med.</sc>
-	19510 => array('letter', 1), 19511 => array('letter', 1), 19512 => array('letter', 1), // ALleluia, without initial
+	19510 => array('solesmes', 1), 19511 => array('solesmes', 1), 19512 => array('solesmes', 1), // ALleluia, without initial
 );
 // How long the new renderings let the ones of the contributors go first, in seconds
 const RENDER_AFTER = 10 * 86400;
@@ -127,7 +127,7 @@ foreach($found as $id => $r) {
 		$n = 'note: '.preg_replace('/:.*/', '', $n);
 		$count[$n] = ($count[$n] ?? 0) + 1;
 	}
-	if(count($r['styles']) > 1) $count["note: letter or caps, from the sources: ".$style] = ($count["note: letter or caps, from the sources: ".$style] ?? 0) + 1;
+	if(count($r['styles']) > 1) $count["note: solesmes or caps, from the sources: ".$style] = ($count["note: solesmes or caps, from the sources: ".$style] ?? 0) + 1;
 	if($csv) fputcsv($csv, array($id, $c['incipit'], $c['version'], $r['initial'], $r['class'], $changed ? 'yes' : 'no', $style, $r['render'] ? 'yes' : '', gb_start($typed), $r['gabc'] === null ? '' : gb_start($r['gabc']), implode('; ', $r['notes'])), ',', '"', '');
 }
 if($out) sql_end($out, intval($opts['user']));

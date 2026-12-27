@@ -48,7 +48,7 @@ If you want to have a local copy of https://gregobase.net
 * The GABC files (`/chant/<id>/gabc`, the API and the archives) are made by `include/gabc.php`: their headers come from the
   chant's metadata (usage and mode annotations as on the rendered score, `mode-differentia`, `book`, `nabc-lines`...).
   `$GB_GABC_OPTIONS` there is the place for the options of the download.
-* The style of the first word (one letter in capitals, capitals, small capitals) is a field of the chant, applied by
+* The style of the first word (Solesmes style, capitals, small capitals) is a field of the chant, applied by
   `include/first_word.php`: in TeX for the rendering, in the text for the GABC files.
   `deploy/first-word-style.php` fills it once, from the scores that have the style typed in their GABC.
 

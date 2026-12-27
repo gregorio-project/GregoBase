@@ -4,7 +4,7 @@
  * a word in lower case and its style (include/first_word.php), for deploy/first-word-style.php.
  *
  * The style, put on the new GABC, gives back the text that was typed, except for what the books don't have: accents
- * on the capitals (ALLELÚIA), and capitals on a part of the word only (E-Go, QUA-si). The accent the word lost in its capitals
+ * on the capitals (ALLELÚIA), and capitals on a part of the word only (E-Go, QUA-si, DUm). The accent the word lost in its capitals
  * (DOmine for Dómine) is put back from the other places where it is written, in $accents (gb_first_word_accents_add).
  */
 
@@ -14,9 +14,9 @@ require_once(__DIR__.'/first_word.php');
  * array('class' => …, 'styles' => the styles that give the typed text, 'gabc' => the new GABC, 'notes' => list,
  * 'render' => whether the score looks different), where class is
  *   plain    nothing styled by hand
- *   styled   'gabc' with any of 'styles' gives back the typed text ('letter' and 'caps' are the same for "ET")
+ *   styled   'gabc' with any of 'styles' gives back the typed text ('solesmes' and 'caps' are the same for "ET" and "DUM")
  *   accents  the same, but for the accents typed on the capitals (ALLELÚIA), which the style doesn't have
- *   part     the first letters in capitals, but not the ones of a style (E-Go, QUA-si, O-CU-lus): 'letter'
+ *   part     the first letters in capitals, but not the ones of a style (E-Go, QUA-si, O-CU-lus, DUm): 'solesmes'
  *   mixed    something else (ALLElúIA, a <sc> on a part of the word…): 'gabc' is null
  * With $style, the word gets this one, whatever the one typed by hand ('gabc' is null only for a <sc> beyond the word).
  */
@@ -81,7 +81,7 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 		$class = 'plain';
 	} elseif(!$styles) {
 		$class = $part ? 'part' : 'mixed';
-		if($part) $styles = array('letter');
+		if($part) $styles = array('solesmes');
 	}
 	if($style > '') $styles = array($style);
 	if(!$styles) return $mixed;
