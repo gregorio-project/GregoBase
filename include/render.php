@@ -300,7 +300,7 @@ function gb_render_verses($c, $firstverse = false) {
 function mgabc2tex($c, $firstverse = False) {
 	$c['initial'] = in_array((string)$c['initial'], array('0','1','2'), true) ? $c['initial'] : 1;
 	# Style of the first word, only for the first GABC element: the next ones are verses or other parts
-	$first_word = gb_first_word_tex(gb_first_word_value($c['first_word'] ?? '', $c['initial']), gb_chant_is_latin($c));
+	$first_word = gb_first_word_tex(gb_first_word_effective(gb_chant_gabcs($c)[0] ?? '', $c['first_word'] ?? '', $c['initial']), gb_chant_is_latin($c));
 	# œ́ is two characters (combining accent), and gregorio would only give the style to the first one
 	$first_word_chars = $first_word[1] > '' ? array("œ\u{301}" => "<sp>'oe</sp>") : array();
 	#

@@ -158,7 +158,7 @@ $GB_GABC_OPTIONS['norhythm'] = array('present' => 'gb_has_rhythmic_signs', 'grou
 // Style of the first word, on the first GABC element only: without any of them, the one of the chant (gb_gabc_file).
 // The last ones, so that the letters changed by the other options get it.
 foreach(GB_FIRST_WORD_STYLES as $style => $label) {
-	$label = 'First word: '.lcfirst(str_replace('First word ', '', $label)); // "First word: in capitals"
+	$label = 'First word: '.($style == 'solesmes' ? $label : lcfirst(str_replace('First word ', '', $label))); // "First word: in capitals"
 	$GB_GABC_OPTIONS['firstword-'.($style == '' ? 'none' : $style)] = array('group' => 'firstword', 'label' => $label, 'style' => $style,
 		'apply' => fn($g, $c) => gb_first_word_gabc($g, $style, $c['initial'] ?? 1, gb_chant_is_latin($c)));
 }
@@ -236,7 +236,7 @@ function gb_gabc_options_selects($selected = array(), $offered = null) {
 		foreach($options as $name => $label) {
 			$out .= '<option value="'.h($name).'"'.(in_array($name, $selected, true) ? ' selected="selected"' : '').'>'.h($label).'</option>'."\n";
 		}
-		$out .= "</select><br />\n";
+		$out .= '</select>'.(isset($options['firstword-solesmes']) ? ' '.gb_first_word_help_html() : '')."<br />\n";
 	}
 	return $out;
 }
@@ -343,7 +343,7 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 	}
 	$skipped = array();
 	// The style of the first word: the one of the chant, unless an option gives another one
-	if(intval($c['initial'] ?? 1) == 0) $options = array_map(fn($o) => $o == 'firstword-letter' ? 'firstword-none' : $o, $options);
+	if(intval($c['initial'] ?? 1) == 0) $options = array_map(fn($o) => $o == 'firstword-solesmes' ? 'firstword-none' : $o, $options);
 	if($elem > 1) {
 		$options = array_values(array_filter($options, fn($o) => !isset($GB_GABC_OPTIONS[$o]['style'])));
 	} elseif(!array_filter($options, fn($o) => isset($GB_GABC_OPTIONS[$o]['style']))) {

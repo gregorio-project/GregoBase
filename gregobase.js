@@ -204,15 +204,15 @@
 		}
 	});
 
-	// Edit form: without initial, the first word can't have one letter in capitals (the one after the initial)
+	// Edit form: without initial, the first word can't have the style of Solesmes (the letter after the initial)
 	(function () {
 		var initial = document.getElementById('initial'), firstWord = document.getElementById('first_word');
 		if (!initial || !firstWord) return;
-		var letter = firstWord.querySelector('option[value="letter"]');
+		var solesmes = firstWord.querySelector('option[value="solesmes"]');
 		var sync = function () {
 			var none = initial.value === '0';
-			if (none && firstWord.value === 'letter') firstWord.value = '';
-			letter.disabled = letter.hidden = none;
+			if (none && firstWord.value === 'solesmes') firstWord.value = '';
+			solesmes.disabled = solesmes.hidden = none;
 		};
 		initial.addEventListener('change', sync);
 		sync(); // the browser may have kept the former values of the form
