@@ -8,11 +8,12 @@
  *
  * The style gives back the text typed by hand: the rendering stays the same, and none is asked for. Except for:
  *   accents  capitals typed with their accent (ALLELÚIA), which the style doesn't have, nor the books
- *   second   the letter after the initial in capitals, though it is in the second syllable (E-Go): it loses its capital
+ *   part     other first letters in capitals (E-Go, QUA-si, O-CU-lus): one letter in capitals, in the first syllable only
  *   the scores whose only source is one of SMALL_CAPS_SOURCES: small capitals, as in these books, whatever was typed
+ *   the scores of DECIDED, looked at one by one
  * These need a new rendering when they look different: --sql asks for it, after the ones that the contributors ask for.
  * The rest is left as it is, with "No formatting", and listed (--csv), to be corrected by hand:
- *   mixed    no style gives the typed text (CAElitum, QUA-si…)
+ *   mixed    no style gives the typed text
  * "letter" and "caps" are the same for a short word (ET, IN): the one of the other scores of its sources is taken.
  *
  * Nothing is written to the database. --sql writes the changes as one transaction, to apply after a backup:
@@ -33,6 +34,13 @@ require_once('include/first_word_unstyle.php');
 
 // Graduale Romanum 1908, Antiphonale Romanum 1912
 const SMALL_CAPS_SOURCES = array(1, 9);
+// Style of the scores that the rules don't read right, with the initial when it changes too
+const DECIDED = array(
+	1851 => array('letter'), 11798 => array('letter'), // A<sc>l</sc>ma
+	8665 => array('letter'), // Domine Jesu Christe
+	15233 => array('sc'), 17235 => array('sc'), // LA<sc>med.</sc>
+	19510 => array('letter', 1), 19511 => array('letter', 1), 19512 => array('letter', 1), // ALleluia, without initial
+);
 // How long the new renderings let the ones of the contributors go first, in seconds
 const RENDER_AFTER = 10 * 86400;
 const COMMENT = 'First word in lower case, its style in the metadata';
@@ -62,14 +70,24 @@ foreach(db_query($sql) as $c) {
 	if(!$gabcs) continue;
 	$from = array_unique($sources[$c['id']] ?? array());
 	$style = count($from) == 1 && in_array(intval(reset($from)), SMALL_CAPS_SOURCES, true) ? 'sc' : '';
-	$r = gb_first_word_unstyle($gabcs[0], $c['initial'], gb_chant_is_latin($c), $accents, $style);
+	$note = 'small capitals from the source';
+	$initial = $c['initial'];
+	if(isset(DECIDED[$c['id']])) {
+		$style = DECIDED[$c['id']][0];
+		$note = 'decided for this score';
+		$initial = DECIDED[$c['id']][1] ?? $initial;
+	}
+	$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), $accents, $style);
+	// Its space before Jesu was missing until December 2026: not in one word
+	if($c['id'] == 8665 && $r['class'] == 'mixed') $r = gb_first_word_unstyle($gabcs[0], $initial);
 	if($r['class'] == 'plain' && !$r['styles']) continue;
 	// A text without any accent, though some of its words should have one: its first word doesn't get one either
 	if(array_filter($r['notes'], fn($n) => strpos($n, 'accent put back') === 0) && gb_no_accents($gabcs[0], $accents)) {
-		$r = gb_first_word_unstyle($gabcs[0], $c['initial'], gb_chant_is_latin($c), array(), $style);
+		$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), array(), $style);
 		$r['notes'] = array('score without accents');
 	}
-	if($style > '' && $r['styles']) $r['notes'][] = 'small capitals from the source';
+	if($style > '' && $r['styles']) $r['notes'][] = $note;
+	$r['initial'] = $initial;
 	$found[$c['id']] = $r;
 	if(count($r['styles']) == 1 && $style == '') {
 		foreach($sources[$c['id']] ?? array() as $s) $by_source[$s][$r['styles'][0]] = ($by_source[$s][$r['styles'][0]] ?? 0) + 1;
@@ -95,12 +113,13 @@ foreach($found as $id => $r) {
 	if($changed) {
 		$value = $r['gabc'] === $typed ? $c['gabc'] : gb_new_value($c['gabc'], $r['gabc']);
 		// Checked again on what is written
-		$new = array('gabc' => $value, 'first_word' => $style) + $c;
-		$back = gb_first_word_gabc(gb_chant_gabcs($new)[0], $style, $c['initial'], gb_chant_is_latin($c));
+		$new = array('gabc' => $value, 'first_word' => $style, 'initial' => $r['initial']) + $c;
+		$back = gb_first_word_gabc(gb_chant_gabcs($new)[0], $style, $r['initial'], gb_chant_is_latin($c));
 		if((gb_first_word_look($back) !== gb_first_word_look($typed)) !== $r['render']) throw new RuntimeException('Chant '.$id.': not the first word expected');
 		if(gb_letters($back) !== gb_letters($typed)) throw new RuntimeException('Chant '.$id.': not the same text');
 		if(gb_search_melody($new) !== gb_search_melody($c)) throw new RuntimeException('Chant '.$id.': not the same notes');
-		if($out) sql_row($out, $c, $value, $style, $r['render'], gb_search_lyrics($new) !== gb_search_lyrics($c));
+		if($r['initial'] != $c['initial']) $r['render'] = true;
+		if($out) sql_row($out, $c, $value, $style, $r['initial'], $r['render'], gb_search_lyrics($new) !== gb_search_lyrics($c));
 	}
 	$key = array($r['class'], $changed ? $style : '(left as typed)', $r['render'] ? 'new rendering' : '');
 	$count[implode("\t", $key)] = ($count[implode("\t", $key)] ?? 0) + 1;
@@ -109,7 +128,7 @@ foreach($found as $id => $r) {
 		$count[$n] = ($count[$n] ?? 0) + 1;
 	}
 	if(count($r['styles']) > 1) $count["note: letter or caps, from the sources: ".$style] = ($count["note: letter or caps, from the sources: ".$style] ?? 0) + 1;
-	if($csv) fputcsv($csv, array($id, $c['incipit'], $c['version'], $c['initial'], $r['class'], $changed ? 'yes' : 'no', $style, $r['render'] ? 'yes' : '', gb_start($typed), $r['gabc'] === null ? '' : gb_start($r['gabc']), implode('; ', $r['notes'])), ',', '"', '');
+	if($csv) fputcsv($csv, array($id, $c['incipit'], $c['version'], $r['initial'], $r['class'], $changed ? 'yes' : 'no', $style, $r['render'] ? 'yes' : '', gb_start($typed), $r['gabc'] === null ? '' : gb_start($r['gabc']), implode('; ', $r['notes'])), ',', '"', '');
 }
 if($out) sql_end($out, intval($opts['user']));
 ksort($count);
@@ -163,13 +182,13 @@ function gb_new_value($stored, $gabc) {
 
 function sql_start($out) {
 	fwrite($out, "-- Style of the first word (deploy/first-word-style.php), made on ".gmdate('Y-m-d H:i')." UTC\nSET NAMES utf8mb4;\nSTART TRANSACTION;\n"
-		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, render tinyint NOT NULL, search tinyint NOT NULL)\n"
+		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, initial int NOT NULL, render tinyint NOT NULL, search tinyint NOT NULL)\n"
 		."  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;\n");
 }
 
-function sql_row($out, $c, $value, $style, $render, $search) {
+function sql_row($out, $c, $value, $style, $initial, $render, $search) {
 	global $pdo;
-	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($render).", ".intval($search).");\n");
+	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($initial).", ".intval($render).", ".intval($search).");\n");
 }
 
 // The same writes as gb_chant_update(), for all the scores that are still as they were
@@ -181,7 +200,8 @@ function sql_end($out, $user) {
 		.'INSERT INTO '.db('changesets')." (user_id, chant_id, `time`, comment) SELECT $user, id, @t, '".COMMENT."' FROM first_word_new;\n"
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', c.id, '|$user'), 'gabc', c.gabc FROM first_word_new n JOIN $chants c ON c.id = n.id WHERE BINARY c.gabc <> BINARY n.gabc;\n"
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', id, '|$user'), 'first_word', '' FROM first_word_new;\n"
-		."UPDATE $chants c JOIN first_word_new n ON n.id = c.id SET c.gabc = n.gabc, c.first_word = n.first_word;\n"
+		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', c.id, '|$user'), 'initial', c.initial FROM first_word_new n JOIN $chants c ON c.id = n.id WHERE c.initial <> n.initial;\n"
+		."UPDATE $chants c JOIN first_word_new n ON n.id = c.id SET c.gabc = n.gabc, c.first_word = n.first_word, c.initial = n.initial;\n"
 		// Written again by the quality worker
 		.'DELETE FROM '.db('chant_search')." WHERE chant_id IN (SELECT id FROM first_word_new WHERE search = 1);\n"
 		// As gb_render_request(), for the scores that have an image: the others are rendered when they are shown
