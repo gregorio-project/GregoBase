@@ -100,7 +100,7 @@ foreach($found as $id => $r) {
 		if((gb_first_word_look($back) !== gb_first_word_look($typed)) !== $r['render']) throw new RuntimeException('Chant '.$id.': not the first word expected');
 		if(gb_letters($back) !== gb_letters($typed)) throw new RuntimeException('Chant '.$id.': not the same text');
 		if(gb_search_melody($new) !== gb_search_melody($c)) throw new RuntimeException('Chant '.$id.': not the same notes');
-		if($out) sql_row($out, $c, $value, $style, $r['render']);
+		if($out) sql_row($out, $c, $value, $style, $r['render'], gb_search_lyrics($new) !== gb_search_lyrics($c));
 	}
 	$key = array($r['class'], $changed ? $style : '(left as typed)', $r['render'] ? 'new rendering' : '');
 	$count[implode("\t", $key)] = ($count[implode("\t", $key)] ?? 0) + 1;
@@ -163,13 +163,13 @@ function gb_new_value($stored, $gabc) {
 
 function sql_start($out) {
 	fwrite($out, "-- Style of the first word (deploy/first-word-style.php), made on ".gmdate('Y-m-d H:i')." UTC\nSET NAMES utf8mb4;\nSTART TRANSACTION;\n"
-		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, render tinyint NOT NULL)\n"
+		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, render tinyint NOT NULL, search tinyint NOT NULL)\n"
 		."  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;\n");
 }
 
-function sql_row($out, $c, $value, $style, $render) {
+function sql_row($out, $c, $value, $style, $render, $search) {
 	global $pdo;
-	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($render).");\n");
+	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($render).", ".intval($search).");\n");
 }
 
 // The same writes as gb_chant_update(), for all the scores that are still as they were
@@ -182,6 +182,8 @@ function sql_end($out, $user) {
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', c.id, '|$user'), 'gabc', c.gabc FROM first_word_new n JOIN $chants c ON c.id = n.id WHERE BINARY c.gabc <> BINARY n.gabc;\n"
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', id, '|$user'), 'first_word', '' FROM first_word_new;\n"
 		."UPDATE $chants c JOIN first_word_new n ON n.id = c.id SET c.gabc = n.gabc, c.first_word = n.first_word;\n"
+		// Written again by the quality worker
+		.'DELETE FROM '.db('chant_search')." WHERE chant_id IN (SELECT id FROM first_word_new WHERE search = 1);\n"
 		// As gb_render_request(), for the scores that have an image: the others are rendered when they are shown
 		.'UPDATE '.db('renderings')." SET again = (status = 'running'), requested = IF(status = 'queued', requested, @t + ".RENDER_AFTER."),\n"
 		."    requested_by = IF(status = 'queued', requested_by, NULL), status = IF(status = 'running', status, 'queued')\n"
