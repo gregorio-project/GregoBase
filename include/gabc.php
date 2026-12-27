@@ -158,6 +158,7 @@ $GB_GABC_OPTIONS['norhythm'] = array('present' => 'gb_has_rhythmic_signs', 'grou
 // Style of the first word, on the first GABC element only: without any of them, the one of the chant (gb_gabc_file).
 // The last ones, so that the letters changed by the other options get it.
 foreach(GB_FIRST_WORD_STYLES as $style => $label) {
+	$label = 'First word: '.lcfirst(str_replace('First word ', '', $label)); // "First word: in capitals"
 	$GB_GABC_OPTIONS['firstword-'.($style == '' ? 'none' : $style)] = array('group' => 'firstword', 'label' => $label, 'style' => $style,
 		'apply' => fn($g, $c) => gb_first_word_gabc($g, $style, $c['initial'] ?? 1, gb_chant_is_latin($c)));
 }
@@ -229,13 +230,9 @@ function gb_gabc_options_selects($selected = array(), $offered = null) {
 	$out = '';
 	foreach($offered as $group => $options) {
 		$name = GB_GABC_OPTION_GROUPS[$group] ?? $group;
-		if($group == 'firstword' && $on_chant) {
-			// The same choices as on the edit form: the style of the chant is preselected
-			$out .= '<label for="gabc-firstword">'.h($name).'</label> <select id="gabc-firstword" name="options[]">'."\n";
-		} else {
-			$out .= '<select name="options[]" aria-label="'.h($name).'">'."\n"
-				.'<option value="">'.h($name).': '.($group == 'firstword' ? 'as on the score' : 'as is').'</option>'."\n";
-		}
+		$out .= '<select name="options[]" aria-label="'.h($name).'">'."\n";
+		// On the page of a chant, the style of its first word is preselected
+		if($group != 'firstword' || !$on_chant) $out .= '<option value="">'.h($name).': '.($group == 'firstword' ? 'as on the score' : 'as is').'</option>'."\n";
 		foreach($options as $name => $label) {
 			$out .= '<option value="'.h($name).'"'.(in_array($name, $selected, true) ? ' selected="selected"' : '').'>'.h($label).'</option>'."\n";
 		}
