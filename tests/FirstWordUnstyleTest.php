@@ -31,8 +31,10 @@ class FirstWordUnstyleTest extends TestCase {
 			'accent on the capitals' => array('(c4) EX(f)AL(g)TÁ(h)BO(h) te(g)', 1, 'accents', array('caps'), '(c4) Ex(f)al(g)tá(h)bo(h) te(g)'),
 			'accent on the letter' => array('(c4) DÓ(f)mi(g)ne(h) a(g)', 1, 'accents', array('letter'), '(c4) Dó(f)mi(g)ne(h) a(g)'),
 			'two words before the space' => array('(c4) GLo(f)ria Pa(g)tri(h) et(g)', 1, 'styled', array('letter'), '(c4) Glo(f)ria Pa(g)tri(h) et(g)'),
+			// The letter after the initial, though it is in the second syllable
+			'E-Go' => array('(c4) E(f)Go(g) sum(h)', 1, 'second', array('letter'), '(c4) E(f)go(g) sum(h)'),
 			// No style gives these
-			'E-Go' => array('(c4) E(f)Go(g) sum(h)', 1, 'mixed', array(), null),
+			'E-GOo' => array('(c4) E(f)GOo(g) sum(h)', 1, 'mixed', array(), null),
 			'QUA-si' => array('(c4) QUA(f)si(g) a(h)', 1, 'mixed', array(), null),
 			'one letter without initial' => array('(c4) DO(f)mi(g)ne(h) a(g)', 0, 'mixed', array(), null),
 			'<sc> beyond the word' => array('(c4) V<sc>ir(f)go(g) ma(h)ter</sc>(g)', 1, 'mixed', array(), null),
@@ -43,9 +45,29 @@ class FirstWordUnstyleTest extends TestCase {
 	public function testUnstyle(string $typed, int $initial, string $class, array $styles, ?string $new): void {
 		$r = gb_first_word_unstyle($typed, $initial, true, self::accents());
 		$this->assertSame(array($class, $styles, $new), array($r['class'], $r['styles'], $r['gabc']));
-		foreach($styles as $s) {
+		$this->assertSame(in_array($class, array('accents', 'second')), $r['render']);
+		foreach($class == 'second' ? array() : $styles as $s) {
 			$this->assertSame(gb_first_word_look($typed, $class == 'accents'), gb_first_word_look(gb_first_word_gabc($new, $s, $initial), $class == 'accents'));
 		}
+	}
+
+	/** @return array<string, array<int, mixed>> */
+	public static function smallCapitals(): array {
+		return array(
+			// typed, class, new GABC, new rendering
+			'plain, with its accent back' => array('(c4) Do(f)mi(g)ne(h) a(g)', 'plain', '(c4) Dó(f)mi(g)ne(h) a(g)', true),
+			'capitals' => array('(c4) EX(f)AL(g)TA(h)BO(h) te(g)', 'styled', '(c4) Ex(f)al(g)tá(h)bo(h) te(g)', true),
+			'one letter' => array('(c4) DO(f)mi(g)ne(h) a(g)', 'styled', '(c4) Dó(f)mi(g)ne(h) a(g)', true),
+			'small capitals already' => array('(c4) A<sc>l</sc>(f)<sc>ma</sc>(g) re(g)', 'styled', '(c4) Al(f)ma(g) re(g)', false),
+			'part of the word' => array('(c4) CON(f)FI(g)TÉ(h)bor(h) a(g)', 'mixed', '(c4) Con(f)fi(g)té(h)bor(h) a(g)', true),
+			'<sc> beyond the word' => array('(c4) V<sc>ir(f)go(g) ma(h)ter</sc>(g)', 'mixed', null, false),
+		);
+	}
+
+	#[PHPUnit\Framework\Attributes\DataProvider('smallCapitals')]
+	public function testStyleGiven(string $typed, string $class, ?string $new, bool $render): void {
+		$r = gb_first_word_unstyle($typed, 1, true, self::accents(), 'sc');
+		$this->assertSame(array($class, $new === null ? array() : array('sc'), $new, $render), array($r['class'], $r['styles'], $r['gabc'], $r['render']));
 	}
 
 	public function testAccentUnknown(): void {
