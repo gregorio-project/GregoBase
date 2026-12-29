@@ -74,12 +74,21 @@ class FirstWordUnstyleTest extends TestCase {
 		$this->assertSame(array($class, $new === null ? array() : array('sc'), $new, $render), array($r['class'], $r['styles'], $r['gabc'], $r['render']));
 	}
 
-	// The first two letters in capitals, whatever the syllables (Nocturnale Romanum 2002, Wantage)
-	public function testSecondLetter(): void {
-		foreach(array('(c4) E(f)Go(g) sum(h)' => true, '(c4) THe(f) Lord(g)' => true, '(c4) QUA(f)si(g) a(h)' => false, '(c4) O(f)CU(g)lus(h) a(h)' => false,
-			'(c4) DO(f)mi(g)ne(h) a(g)' => false, '(c4) DUM(f) a(g)' => false, '(c4) Dó(f)mi(g)ne(h) a(g)' => false) as $typed => $second) {
-			$this->assertSame($second, gb_first_word_unstyle($typed, 1)['second'], $typed);
+	// A book with the letter after the initial in capitals wherever it is (Nocturnale Romanum 2002, Wantage)
+	public function testLetter(): void {
+		foreach(array(
+			'(c4) E(f)Go(g) sum(h)' => '(c4) E(f)go(g) sum(h)', '(c4) THe(f) lord(g)' => '(c4) The(f) lord(g)', '(c4) DO(f)mus(g) a(h)' => '(c4) Do(f)mus(g) a(h)',
+			'(c4) O(f) Sing(g) un(h)to(g)' => '(c4) O(f) sing(g) un(h)to(g)', '(c4) O(f) Lord,(g) my(h)' => '(c4) O(f) Lord,(g) my(h)',
+			'(c4) I(f) (,) Am(g) the(h)' => '(c4) I(f) (,) am(g) the(h)', '(c4) ET(f) a(g)' => '(c4) Et(f) a(g)',
+		) as $typed => $gabc) {
+			$r = gb_first_word_unstyle($typed, 1, false, array(), '', true);
+			$this->assertSame(array('styled', array('letter'), $gabc, false), array($r['class'], $r['styles'], $r['gabc'], $r['render']), $typed);
+			$this->assertSame($typed, gb_first_word_gabc($gabc, 'letter', 1, false));
+			$this->assertNotContains('letter', gb_first_word_unstyle($typed, 1, false)['styles'], $typed);
 		}
+		$this->assertSame('plain', gb_first_word_unstyle('(c4) O(f) quam(g) pul(h)', 1, true, array(), '', true)['class']);
+		$this->assertSame(array('caps'), gb_first_word_unstyle('(c4) DUM(f) a(g)', 1, true, array(), '', true)['styles']);
+		$this->assertSame(array('letter'), gb_first_word_unstyle('(c4) GLO(f)ri(g)a(h) a(g)', 1, true, array(), '', true)['styles']);
 	}
 
 	public function testAccentUnknown(): void {

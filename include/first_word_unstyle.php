@@ -4,27 +4,34 @@
  * a word in lower case and its style (include/first_word.php), for deploy/first-word-style.php.
  *
  * The style, put on the new GABC, gives back the text that was typed, except for what the books don't have: accents
- * on the capitals (ALLELÚIA), and capitals on a part of the word only (E-Go, QUA-si, DUm). The accent the word lost in its capitals
+ * on the capitals (ALLELÚIA), and capitals on a part of the word only (QUA-si, or E-Go and DUm in a book that doesn't
+ * have the style 'letter'). The accent the word lost in its capitals
  * (DOmine for Dómine) is put back from the other places where it is written, in $accents (gb_first_word_accents_add).
  */
 
 require_once(__DIR__.'/first_word.php');
 
+// Words that keep their capital after an initial alone (O Lord), as gb_first_word_key writes them
+const GB_FIRST_WORD_NAMES = array('lord', 'god', 'sauiour', 'lamb', 'daniel', 'hippolyte', 'crux', 'crucis');
+
 /*
  * array('class' => …, 'styles' => the styles that give the typed text, 'gabc' => the new GABC, 'notes' => list,
- * 'render' => whether the score looks different, 'second' => class 'part' with the first two letters only), where class is
+ * 'render' => whether the score looks different), where class is
  *   plain    nothing styled by hand
  *   styled   'gabc' with any of 'styles' gives back the typed text ('solesmes' and 'caps' are the same for "ET" and "DUM")
  *   accents  the same, but for the accents typed on the capitals (ALLELÚIA), which the style doesn't have
- *   part     the first letters in capitals, but not the ones of a style (E-Go, QUA-si, O-CU-lus, DUm): 'solesmes'
+ *   part     the first letters in capitals, but not the ones of a style (E-Go, QUA-si, O-CU-lus, DUm): 'solesmes', or 'letter'
  *   mixed    something else (ALLElúIA, a <sc> on a part of the word…): 'gabc' is null
  * With $style, the word gets this one, whatever the one typed by hand ('gabc' is null only for a <sc> beyond the word).
+ * $letter: whether the book has the style 'letter' instead of 'solesmes'. DOmine doesn't tell them apart; the word after an
+ * initial alone (O Sing) is then read too.
  */
-function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(), $style = '') {
+function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(), $style = '', $letter = false) {
 	$typed = $gabc;
 	$gabc = gb_first_word_close_sc($gabc);
 	$parts = gb_spelling_split(strtr($gabc, GB_SPELLING_SP));
-	$syllables = gb_first_word_syllables($parts);
+	$letter = $letter && intval($initial) > 0;
+	$syllables = gb_first_word_syllables($parts, $letter);
 	$pieces = array();
 	foreach($syllables as $i => $syllable) {
 		foreach(gb_first_word_pieces($parts, $syllable) as $p) $pieces[] = $p;
@@ -33,7 +40,7 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 	$words = array();
 	$new = true;
 	foreach($pieces as $n => $p) {
-		if($p[0] == 'c' && (gb_spelling_base($p[1]) > '')) {
+		if(gb_first_word_is_letter($p)) {
 			if($new) $words[] = array();
 			$words[count($words) - 1][] = $n;
 			$new = false;
@@ -46,19 +53,22 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 	foreach($words as $w) {
 		foreach(array_slice($w, 1) as $n) $styled = $styled || gb_spelling_is_upper($pieces[$n][1]);
 	}
-	if(!$styled && $style == '') return array('class' => 'plain', 'styles' => array(), 'gabc' => $gabc, 'notes' => array(), 'render' => false, 'second' => false);
-	$mixed = array('class' => 'mixed', 'styles' => array(), 'gabc' => null, 'notes' => array(), 'render' => false, 'second' => false);
+	// O Sing: the letter is in the next word; O Lord has its capital anyway
+	$next = $letter && count($words) > 1 && count($words[0]) == 1 && gb_spelling_is_upper($pieces[$words[1][0]][1]);
+	$next_name = $next && in_array(gb_first_word_key(array_map(fn($n) => $pieces[$n][1], $words[1]))[0], GB_FIRST_WORD_NAMES, true);
+	$styled = $styled || $next;
+	if(!$styled && $style == '') return array('class' => 'plain', 'styles' => array(), 'gabc' => $gabc, 'notes' => array(), 'render' => false);
+	$mixed = array('class' => 'mixed', 'styles' => array(), 'gabc' => null, 'notes' => array(), 'render' => false);
 	// <sc> opened and closed in the word
 	foreach($tags as $i => $t) if($t != ($i % 2 ? '</sc>' : '<sc>')) return $mixed;
 	if(count($tags) % 2) return $mixed;
 
 	$part = intval($initial) > 0 && !$tags && gb_first_word_is_part($pieces, $words);
-	$capitals = count(array_filter($words[0] ?? array(), fn($n) => gb_spelling_is_upper($pieces[$n][1])));
 	// In lower case, except the first letter, and the capital of another word typed with only this one
 	$were_upper = array();
 	foreach($words as $i => $w) {
 		$upper = array_filter($w, fn($n) => gb_spelling_is_upper($pieces[$n][1]));
-		if($i > 0 && $upper === array(0 => $w[0]) && count($w) > 1) continue;
+		if($i > 0 && $upper === array(0 => $w[0]) && count($w) > 1 && !($i == 1 && $next && !$next_name)) continue;
 		foreach($i == 0 ? array_slice($w, 1) : $w as $n) {
 			if(gb_spelling_is_upper($pieces[$n][1])) $were_upper[$n] = true;
 			$pieces[$n][1] = mb_strtolower($pieces[$n][1]);
@@ -67,22 +77,23 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 	$pieces = array_filter($pieces, fn($p) => $p[1] != '<sc>' && $p[1] != '</sc>');
 	$lower = gb_first_word_join($parts, $syllables, $pieces);
 
-	$look = gb_first_word_look($gabc);
-	$fold = gb_first_word_look($gabc, true);
+	$look = gb_first_word_look($gabc, false, $letter);
+	$fold = gb_first_word_look($gabc, true, $letter);
 	foreach($styled ? array('styled', 'accents') : array() as $class) {
 		$styles = array();
 		foreach(array_keys(GB_FIRST_WORD_STYLES) as $s) {
-			if(gb_first_word_value($s, $initial) !== $s || $s === '') continue;
-			$l = gb_first_word_look(gb_first_word_gabc($lower, $s, $initial, $latin), $class == 'accents');
+			if(gb_first_word_value($s, $initial) !== $s || $s === '' || $s == ($letter ? 'solesmes' : 'letter')) continue;
+			$l = gb_first_word_look(gb_first_word_gabc($lower, $s, $initial, $latin), $class == 'accents', $letter);
 			if($l === ($class == 'accents' ? $fold : $look)) $styles[] = $s;
 		}
+		if(in_array('letter', $styles, true)) $styles = array('letter');
 		if($styles) break;
 	}
 	if(!$styled) {
 		$class = 'plain';
 	} elseif(!$styles) {
 		$class = $part ? 'part' : 'mixed';
-		if($part) $styles = array('solesmes');
+		if($part) $styles = array($letter ? 'letter' : 'solesmes');
 	}
 	if($style > '') $styles = array($style);
 	if(!$styles) return $mixed;
@@ -104,7 +115,7 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 		$word = $letters;
 		$word[$at] = $with[$w[$at]][1];
 		$same = array_filter($styles, fn($s) => ($class == 'part' && isset($were_upper[$w[$at]]))
-			|| gb_first_word_look(gb_first_word_gabc($try, $s, $initial, $latin)) === gb_first_word_look(gb_first_word_gabc($lower, $s, $initial, $latin)));
+			|| gb_first_word_look(gb_first_word_gabc($try, $s, $initial, $latin), false, $letter) === gb_first_word_look(gb_first_word_gabc($lower, $s, $initial, $latin), false, $letter));
 		if($same) {
 			$pieces = $with;
 			$lower = $try;
@@ -115,8 +126,7 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 		}
 	}
 	return array('class' => $class, 'styles' => $styles, 'gabc' => $lower, 'notes' => $notes,
-		'render' => gb_first_word_look(gb_first_word_gabc($lower, $styles[0], $initial, $latin)) !== gb_first_word_look($typed),
-		'second' => $class == 'part' && $capitals == 2);
+		'render' => gb_first_word_look(gb_first_word_gabc($lower, $styles[0], $initial, $latin), false, $letter) !== gb_first_word_look($typed, false, $letter));
 }
 
 // Whether the capitals of the first word are its first letters, two at least, and not all of them
@@ -155,12 +165,12 @@ function gb_first_word_join($parts, $syllables, $pieces) {
 }
 
 // What the first word looks like in the score, whatever the place of its <sc>: a ° after each letter in small capitals.
-// $fold: without the accents of the capitals
-function gb_first_word_look($gabc, $fold = false) {
+// $fold: without the accents of the capitals; $next: as for gb_first_word_syllables
+function gb_first_word_look($gabc, $fold = false, $next = false) {
 	$parts = gb_spelling_split(strtr(gb_first_word_close_sc($gabc), GB_SPELLING_SP));
 	$look = '';
 	$sc = false;
-	foreach(gb_first_word_syllables($parts) as $syllable) {
+	foreach(gb_first_word_syllables($parts, $next) as $syllable) {
 		foreach(gb_first_word_pieces($parts, $syllable) as $p) {
 			if($p[1] == '<sc>' || $p[1] == '</sc>') {
 				$sc = $p[1] == '<sc>';
