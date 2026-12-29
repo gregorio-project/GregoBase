@@ -9,14 +9,14 @@
  * The style gives back the text typed by hand: the rendering stays the same, and none is asked for. Except for:
  *   accents  capitals typed with their accent (ALLELÚIA), which the style doesn't have, nor the books
  *   part     other first letters in capitals (E-Go, QUA-si, O-CU-lus, DUm): Solesmes style
+ *   the scores whose only source is one of LETTER_SOURCES: "one letter after initial" (DOmine, E-Go, THe, O Sing), as in these
+ *            books, when the text was typed so. Elsewhere, DOmine is Solesmes style, and so is E-Go (above)
  *   the scores whose only source is one of SMALL_CAPS_SOURCES: small capitals, as in these books, whatever was typed
  *   the scores of DECIDED, looked at one by one
  * No new rendering is asked for: the scores that look different keep their present image until they are changed or
  * rendered again.
- * The rest is left as it is, with "No formatting", and listed (--csv):
- *   second   the first two letters in capitals whatever the syllables (E-Go, THe), in the books of SECOND_LETTER_SOURCES,
- *            printed so: no style does it
- *   mixed    no style gives the typed text: to be corrected by hand
+ * The rest is left as it is, with "No formatting", and listed (--csv), to be corrected by hand:
+ *   mixed    no style gives the typed text
  * "solesmes" and "caps" are the same for a short word (ET, DUM): the one of the other scores of its sources is taken.
  *
  * Nothing is written to the database. --sql writes the changes as one transaction, to apply after a backup:
@@ -39,11 +39,12 @@ require_once('include/first_word_unstyle.php');
 // Graduale Romanum 1908, Antiphonale Romanum 1912
 const SMALL_CAPS_SOURCES = array(1, 9);
 // Nocturnale Romanum 2002, The plainchant gradual (Wantage) I & II, III & IV
-const SECOND_LETTER_SOURCES = array(23, 50, 51);
+const LETTER_SOURCES = array(23, 50, 51);
 // Style of the scores that the rules don't read right, with the initial when it changes too
 const DECIDED = array(
 	1851 => array('solesmes'), 11798 => array('solesmes'), // A<sc>l</sc>ma
 	8665 => array('solesmes'), // Domine Jesu Christe
+	4115 => array('solesmes'), 14736 => array('solesmes'), // put in lower case in December 2026
 	15233 => array('sc'), 17235 => array('sc'), // LA<sc>med.</sc>
 	19510 => array('solesmes', 1), 19511 => array('solesmes', 1), 19512 => array('solesmes', 1), // ALleluia, without initial
 );
@@ -73,6 +74,7 @@ foreach(db_query($sql) as $c) {
 	$gabcs = gb_chant_gabcs($c);
 	if(!$gabcs) continue;
 	$from = array_unique($sources[$c['id']] ?? array());
+	$letter = $from && !array_diff($from, LETTER_SOURCES);
 	$style = count($from) == 1 && in_array(intval(reset($from)), SMALL_CAPS_SOURCES, true) ? 'sc' : '';
 	$note = 'small capitals from the source';
 	$initial = $c['initial'];
@@ -81,20 +83,18 @@ foreach(db_query($sql) as $c) {
 		$note = 'decided for this score';
 		$initial = DECIDED[$c['id']][1] ?? $initial;
 	}
-	$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), $accents, $style);
+	$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), $accents, $style, $letter);
 	// Its space before Jesu was missing until December 2026: not in one word
 	if($c['id'] == 8665 && $r['class'] == 'mixed') $r = gb_first_word_unstyle($gabcs[0], $initial);
 	if($r['class'] == 'plain' && !$r['styles']) continue;
-	if($r['second'] && $style == '' && array_intersect($from, SECOND_LETTER_SOURCES)) {
-		$r = array('class' => 'second', 'styles' => array(), 'gabc' => null, 'notes' => array(), 'render' => false, 'second' => true);
-	}
 	// A text without any accent, though some of its words should have one: its first word doesn't get one either
 	if(array_filter($r['notes'], fn($n) => strpos($n, 'accent put back') === 0) && gb_no_accents($gabcs[0], $accents)) {
-		$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), array(), $style);
+		$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), array(), $style, $letter);
 		$r['notes'] = array('score without accents');
 	}
 	if($style > '' && $r['styles']) $r['notes'][] = $note;
 	$r['initial'] = $initial;
+	$r['letter'] = $letter && intval($initial) > 0;
 	$found[$c['id']] = $r;
 	if(count($r['styles']) == 1 && $style == '') {
 		foreach($sources[$c['id']] ?? array() as $s) $by_source[$s][$r['styles'][0]] = ($by_source[$s][$r['styles'][0]] ?? 0) + 1;
@@ -122,7 +122,7 @@ foreach($found as $id => $r) {
 		// Checked again on what is written
 		$new = array('gabc' => $value, 'first_word' => $style, 'initial' => $r['initial']) + $c;
 		$back = gb_first_word_gabc(gb_chant_gabcs($new)[0], $style, $r['initial'], gb_chant_is_latin($c));
-		if((gb_first_word_look($back) !== gb_first_word_look($typed)) !== $r['render']) throw new RuntimeException('Chant '.$id.': not the first word expected');
+		if((gb_first_word_look($back, false, $r['letter']) !== gb_first_word_look($typed, false, $r['letter'])) !== $r['render']) throw new RuntimeException('Chant '.$id.': not the first word expected');
 		if(gb_letters($back) !== gb_letters($typed)) throw new RuntimeException('Chant '.$id.': not the same text');
 		if(gb_search_melody($new) !== gb_search_melody($c)) throw new RuntimeException('Chant '.$id.': not the same notes');
 		if($r['initial'] != $c['initial']) $r['render'] = true;
