@@ -88,6 +88,9 @@ The tables are in utf8mb4 (`deploy/schema/002-utf8mb4.php` converts the older on
     /data-quality, /data-quality/<check> (/gregorio-errors: moved to /data-quality/gregorio)
     /about, /participate, /gabc, /privacy, /login, /register, /lost-password, /account
 
+`/updates` and `/feed` leave out the technical updates, made on many scores at once by a script
+(`gregobase_changesets.technical`), unless `technical=1` is given; the history of each score and `/api/changes` have them.
+
 Links are written with `u()`: `u('chant/'.$id)` gives the path from the root of the site (also when it is installed in
 a subdirectory). The former addresses (`chant.php?id=132`, `page.php?p=about`, `wp-login.php`...) are redirected (301).
 The API stays in `api/`. Development server: `php -S localhost:8000 index.php`.

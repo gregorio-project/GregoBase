@@ -272,13 +272,14 @@ case 'changes':
 	// Who made the change isn't given (no personal data); the chant pages show it
 	// Next page: ?since=<time of the last change>&after=<its chant id> (several changes can have the same time)
 	$after = api_int_param('after', -1, -1, PHP_INT_MAX);
-	$rows = api_rows('SELECT chant_id, time, comment FROM '.db('changesets').' WHERE (time > ? OR (time = ? AND chant_id > ?))'
+	$rows = api_rows('SELECT chant_id, time, comment, technical FROM '.db('changesets').' WHERE (time > ? OR (time = ? AND chant_id > ?))'
 		.' ORDER BY time, chant_id LIMIT ?', array($since, $since, $after, $limit + 1));
 	$more = count($rows) > $limit;
 	$rows = array_slice($rows, 0, $limit);
 	$items = array();
 	foreach($rows as $r) {
 		$items[] = array('chant_id' => (int)$r['chant_id'], 'time' => gb_iso_time($r['time']), 'comment' => gb_str_or_null($r['comment']),
+			'technical' => (bool)$r['technical'],
 			'api' => $api.'chants/'.(int)$r['chant_id']);
 	}
 	$last = end($rows);
