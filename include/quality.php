@@ -89,7 +89,7 @@ function gb_quality_all_checks() {
 			'title' => 'Sequence and extent in the sources',
 			'description' => 'In each source of a score, the sequence (its order on the page) and the extent (its number of pages) are whole numbers from 1 up, and no other score has the same sequence on the same page of the same source.',
 			'chant' => 'gb_quality_sources',
-			'version' => 1,
+			'version' => 2,
 		),
 		'euouae' => array(
 			'title' => 'EUOUAE',
@@ -260,11 +260,14 @@ function gb_quality_tags($c) {
 function gb_quality_sources_problems($rows, $others) {
 	$problems = array();
 	foreach($rows as $r) {
-		$where = $r['title'].', p. '.$r['page'].': ';
+		$page = trim((string)$r['page']);
+		$where = $r['title'].($page === '' ? '' : ', p. '.$page).': ';
 		foreach(array('sequence', 'extent') as $f) {
-			if(!preg_match('/^[1-9][0-9]*$/', (string)$r[$f])) $problems[] = $where.$f.' '.$r[$f].', not a whole number from 1 up';
+			if($f == 'sequence' && (string)$r[$f] === '0') $problems[] = $where.'sequence not given';
+			elseif(!preg_match('/^[1-9][0-9]*$/', (string)$r[$f])) $problems[] = $where.$f.' '.$r[$f].', not a whole number from 1 up';
 		}
-		$same = $others[$r['source'].'|'.$r['page'].'|'.$r['sequence']] ?? array();
+		// Two scores without a page aren't on the same page
+		$same = $page === '' ? array() : $others[$r['source'].'|'.$r['page'].'|'.$r['sequence']] ?? array();
 		if($same && (int)$r['sequence'] > 0) {
 			sort($same);
 			$problems[] = $where.'sequence '.$r['sequence'].' also that of '.(count($same) > 1 ? 'the scores ' : 'the score ').implode(', ', $same);
@@ -291,6 +294,7 @@ function gb_quality_sources($c) {
 function gb_quality_sources_neighbours($id, $rows) {
 	$ids = array();
 	foreach($rows as $r) {
+		if(trim((string)$r['page']) === '') continue;
 		$ids = array_merge($ids, db_column('SELECT chant_id FROM '.db('chant_sources').' WHERE source = ? AND page = ? AND chant_id <> ?',
 			[intval($r['source']), (string)$r['page'], intval($id)]));
 	}
@@ -303,6 +307,13 @@ function gb_quality_recheck($name, $id) {
 	$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [intval($id)]);
 	if(!$check || !isset($check['chant']) || !$c) return;
 	gb_quality_store($id, array($name => array_values(call_user_func($check['chant'], $c))));
+}
+
+// Score $id is now a duplicate or soft-deleted, or no longer: checks its sources again, and those of the scores on
+// the same pages. (The ones that follow it to its new score, gb_duplicate_cascade(), were duplicates already.)
+function gb_quality_recheck_sources($id) {
+	$rows = db_all('SELECT source, page FROM '.db('chant_sources').' WHERE chant_id = ?', [intval($id)]);
+	foreach(array_merge(array(intval($id)), gb_quality_sources_neighbours($id, $rows)) as $n) gb_quality_recheck('sources', $n);
 }
 
 // The GABC of a score cut at its double bars, (::) or a group of notes that ends with :: such as (f.::)

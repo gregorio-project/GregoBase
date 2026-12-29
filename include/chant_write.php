@@ -91,13 +91,13 @@ function tag_ids($names) {
 	return $ids;
 }
 
-// Sources of a chant as given: rows with a source, as the form sends them; an empty sequence or extent is 1
+// Sources of a chant as given: rows with a source, as the form sends them; an empty sequence is 0 (not given), an empty extent 1
 function gb_chant_sources_input($id, $sources) {
 	$s_p = array();
 	foreach($sources as $s) {
 		if(intval($s['source'] ?? 0) != 0) {
 			$s_p[] = array('chant_id' => (string)$id, 'source' => (string)intval($s['source']), 'page' => (string)($s['page'] ?? ''),
-				'sequence' => trim((string)($s['sequence'] ?? '')) === '' ? '1' : (string)$s['sequence'],
+				'sequence' => trim((string)($s['sequence'] ?? '')) === '' ? '0' : (string)$s['sequence'],
 				'extent' => trim((string)($s['extent'] ?? '')) === '' ? '1' : (string)$s['extent']);
 		}
 	}

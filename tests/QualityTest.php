@@ -136,11 +136,14 @@ final class QualityTest extends TestCase {
 	public function testSources(): void {
 		$row = function($seq, $ext, $page = '12') { return array('source' => '3', 'title' => 'Liber', 'page' => $page, 'sequence' => $seq, 'extent' => $ext); };
 		$this->assertSame(array(), gb_quality_sources_problems(array($row('1', '2'), $row('3', '1', '13')), array()));
-		$this->assertSame(array('Liber, p. 12: sequence 0, not a whole number from 1 up', 'Liber, p. 12: extent 0, not a whole number from 1 up'),
+		$this->assertSame(array('Liber, p. 12: sequence not given', 'Liber, p. 12: extent 0, not a whole number from 1 up'),
 			gb_quality_sources_problems(array($row('0', '0')), array('3|12|0' => array(5))));
 		$this->assertSame(array('Liber, p. 12: extent -1, not a whole number from 1 up'), gb_quality_sources_problems(array($row('2', '-1')), array()));
 		$this->assertSame(array('Liber, p. 12: sequence 2 also that of the score 7'), gb_quality_sources_problems(array($row('2', '1')), array('3|12|2' => array(7))));
 		$this->assertSame(array('Liber, p. 12: sequence 2 also that of the scores 5, 9'), gb_quality_sources_problems(array($row('2', '1')), array('3|12|2' => array(9, 5))));
+		// Without a page, nothing tells that they are on the same one
+		$this->assertSame(array(), gb_quality_sources_problems(array($row('1', '1', '')), array('3||1' => array(7))));
+		$this->assertSame(array('Liber: sequence not given'), gb_quality_sources_problems(array($row('0', '1', '')), array()));
 		// another page or another sequence: no problem
 		$this->assertSame(array(), gb_quality_sources_problems(array($row('2', '1')), array('3|13|2' => array(7), '3|12|1' => array(8))));
 	}

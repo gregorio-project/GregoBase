@@ -98,7 +98,7 @@ foreach(GB_FIRST_WORD_STYLES as $k => $label): ?>
 <?php endforeach; ?>
 </select>
 <input class="sourcesi" name="page[]" value="<?= h($s['page']) ?>" aria-label="Page" placeholder="Page" />
-<input class="sourcesi" name="sequence[]" value="<?= h($s['sequence']) ?>" data-default="1" aria-label="Sequence" placeholder="Seq." />
+<input class="sourcesi" name="sequence[]" value="<?= h($s['sequence']) ?>" aria-label="Sequence" placeholder="Seq." />
 <input class="sourcesi" name="extent[]" value="<?= h($s['extent']) ?>" data-default="1" aria-label="Extent" placeholder="Ext." /><?= $i > 0 ? $remove : '' ?>
 </p>
 <?php endforeach; ?>

@@ -17,6 +17,7 @@
 include('include/db.php');
 require_once('include/readonly.php');
 require_once('include/duplicates.php');
+require_once('include/quality.php');
 
 $id = intval($_GET['id'] ?? 0);
 $c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
@@ -94,6 +95,7 @@ if($can && !GB_READONLY && $_SERVER['REQUEST_METHOD'] === 'POST') {
 				$followers = gb_duplicate_cascade($id, $dup, $uid, 'Score '.$id.' became a duplicate of score '.$dup.': '.$comment);
 			}
 			$pdo->commit();
+			if(isset($old['duplicateof'])) gb_quality_recheck_sources($id);
 			$c = db_row('SELECT * FROM '.db('chants').' WHERE id = ?', [$id]);
 			$message = 'Saved, in the <a href="'.h(u('chant/'.$id.'/history/'.$t.'/'.$uid)).'">history of the score</a>.'.$notice;
 			if($followers) {

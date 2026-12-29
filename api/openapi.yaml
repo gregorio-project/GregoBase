@@ -149,7 +149,7 @@ paths:
                             - type: object
                               properties:
                                 page: { type: string }
-                                sequence: { type: integer }
+                                sequence: { type: integer, description: "Order on the page, 0 when it isn't given" }
                                 extent: { type: integer }
                             - $ref: "#/components/schemas/ChantSummary"
         "404": { $ref: "#/components/responses/Error" }
@@ -330,7 +330,7 @@ components:
               title: { type: [string, "null"] }
               year: { type: [integer, "null"] }
               page: { type: string }
-              sequence: { type: integer }
+              sequence: { type: integer, description: "Order on the page, 0 when it isn't given" }
               extent: { type: integer }
         tags:
           type: array
