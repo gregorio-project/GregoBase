@@ -74,6 +74,14 @@ class FirstWordUnstyleTest extends TestCase {
 		$this->assertSame(array($class, $new === null ? array() : array('sc'), $new, $render), array($r['class'], $r['styles'], $r['gabc'], $r['render']));
 	}
 
+	// The first two letters in capitals, whatever the syllables (Nocturnale Romanum 2002, Wantage)
+	public function testSecondLetter(): void {
+		foreach(array('(c4) E(f)Go(g) sum(h)' => true, '(c4) THe(f) Lord(g)' => true, '(c4) QUA(f)si(g) a(h)' => false, '(c4) O(f)CU(g)lus(h) a(h)' => false,
+			'(c4) DO(f)mi(g)ne(h) a(g)' => false, '(c4) DUM(f) a(g)' => false, '(c4) Dó(f)mi(g)ne(h) a(g)' => false) as $typed => $second) {
+			$this->assertSame($second, gb_first_word_unstyle($typed, 1)['second'], $typed);
+		}
+	}
+
 	public function testAccentUnknown(): void {
 		$accents = array();
 		foreach(array('ínvenit', 'invénit') as $w) for($i = 0; $i < 3; $i++) gb_first_word_accents_add($accents, 'Et(f) '.$w.'(g)');

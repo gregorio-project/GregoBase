@@ -12,7 +12,7 @@ require_once(__DIR__.'/first_word.php');
 
 /*
  * array('class' => …, 'styles' => the styles that give the typed text, 'gabc' => the new GABC, 'notes' => list,
- * 'render' => whether the score looks different), where class is
+ * 'render' => whether the score looks different, 'second' => class 'part' with the first two letters only), where class is
  *   plain    nothing styled by hand
  *   styled   'gabc' with any of 'styles' gives back the typed text ('solesmes' and 'caps' are the same for "ET" and "DUM")
  *   accents  the same, but for the accents typed on the capitals (ALLELÚIA), which the style doesn't have
@@ -46,13 +46,14 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 	foreach($words as $w) {
 		foreach(array_slice($w, 1) as $n) $styled = $styled || gb_spelling_is_upper($pieces[$n][1]);
 	}
-	if(!$styled && $style == '') return array('class' => 'plain', 'styles' => array(), 'gabc' => $gabc, 'notes' => array(), 'render' => false);
-	$mixed = array('class' => 'mixed', 'styles' => array(), 'gabc' => null, 'notes' => array(), 'render' => false);
+	if(!$styled && $style == '') return array('class' => 'plain', 'styles' => array(), 'gabc' => $gabc, 'notes' => array(), 'render' => false, 'second' => false);
+	$mixed = array('class' => 'mixed', 'styles' => array(), 'gabc' => null, 'notes' => array(), 'render' => false, 'second' => false);
 	// <sc> opened and closed in the word
 	foreach($tags as $i => $t) if($t != ($i % 2 ? '</sc>' : '<sc>')) return $mixed;
 	if(count($tags) % 2) return $mixed;
 
 	$part = intval($initial) > 0 && !$tags && gb_first_word_is_part($pieces, $words);
+	$capitals = count(array_filter($words[0] ?? array(), fn($n) => gb_spelling_is_upper($pieces[$n][1])));
 	// In lower case, except the first letter, and the capital of another word typed with only this one
 	$were_upper = array();
 	foreach($words as $i => $w) {
@@ -114,7 +115,8 @@ function gb_first_word_unstyle($gabc, $initial, $latin = true, $accents = array(
 		}
 	}
 	return array('class' => $class, 'styles' => $styles, 'gabc' => $lower, 'notes' => $notes,
-		'render' => gb_first_word_look(gb_first_word_gabc($lower, $styles[0], $initial, $latin)) !== gb_first_word_look($typed));
+		'render' => gb_first_word_look(gb_first_word_gabc($lower, $styles[0], $initial, $latin)) !== gb_first_word_look($typed),
+		'second' => $class == 'part' && $capitals == 2);
 }
 
 // Whether the capitals of the first word are its first letters, two at least, and not all of them

@@ -11,15 +11,19 @@
  *   part     other first letters in capitals (E-Go, QUA-si, O-CU-lus, DUm): Solesmes style
  *   the scores whose only source is one of SMALL_CAPS_SOURCES: small capitals, as in these books, whatever was typed
  *   the scores of DECIDED, looked at one by one
- * These need a new rendering when they look different: --sql asks for it, after the ones that the contributors ask for.
- * The rest is left as it is, with "No formatting", and listed (--csv), to be corrected by hand:
- *   mixed    no style gives the typed text
+ * No new rendering is asked for: the scores that look different keep their present image until they are changed or
+ * rendered again.
+ * The rest is left as it is, with "No formatting", and listed (--csv):
+ *   second   the first two letters in capitals whatever the syllables (E-Go, THe), in the books of SECOND_LETTER_SOURCES,
+ *            printed so: no style does it
+ *   mixed    no style gives the typed text: to be corrected by hand
  * "solesmes" and "caps" are the same for a short word (ET, DUM): the one of the other scores of its sources is taken.
  *
  * Nothing is written to the database. --sql writes the changes as one transaction, to apply after a backup:
  *   mariadb DATABASE < FILE
- * with a changeset per score by the user ID, the former values in the history. A score that has changed since, or that
- * already has a style, is skipped: the file can be made on a copy of the database, and applied twice without harm.
+ * with a changeset per score by the user ID (a technical update: deploy/schema/015-technical-changesets.sql), the former
+ * values in the history. A score that has changed since, or that already has a style, is skipped: the file can be made on
+ * a copy of the database, and applied twice without harm.
  */
 
 if(PHP_SAPI !== 'cli') exit(1);
@@ -34,6 +38,8 @@ require_once('include/first_word_unstyle.php');
 
 // Graduale Romanum 1908, Antiphonale Romanum 1912
 const SMALL_CAPS_SOURCES = array(1, 9);
+// Nocturnale Romanum 2002, The plainchant gradual (Wantage) I & II, III & IV
+const SECOND_LETTER_SOURCES = array(23, 50, 51);
 // Style of the scores that the rules don't read right, with the initial when it changes too
 const DECIDED = array(
 	1851 => array('solesmes'), 11798 => array('solesmes'), // A<sc>l</sc>ma
@@ -41,8 +47,6 @@ const DECIDED = array(
 	15233 => array('sc'), 17235 => array('sc'), // LA<sc>med.</sc>
 	19510 => array('solesmes', 1), 19511 => array('solesmes', 1), 19512 => array('solesmes', 1), // ALleluia, without initial
 );
-// How long the new renderings let the ones of the contributors go first, in seconds
-const RENDER_AFTER = 10 * 86400;
 const COMMENT = 'First word in lower case, its style in the metadata';
 if(isset($opts['sql']) && intval($opts['user'] ?? 0) <= 0) {
 	fwrite(STDERR, "--sql needs --user ID, the author of the changesets\n");
@@ -81,6 +85,9 @@ foreach(db_query($sql) as $c) {
 	// Its space before Jesu was missing until December 2026: not in one word
 	if($c['id'] == 8665 && $r['class'] == 'mixed') $r = gb_first_word_unstyle($gabcs[0], $initial);
 	if($r['class'] == 'plain' && !$r['styles']) continue;
+	if($r['second'] && $style == '' && array_intersect($from, SECOND_LETTER_SOURCES)) {
+		$r = array('class' => 'second', 'styles' => array(), 'gabc' => null, 'notes' => array(), 'render' => false, 'second' => true);
+	}
 	// A text without any accent, though some of its words should have one: its first word doesn't get one either
 	if(array_filter($r['notes'], fn($n) => strpos($n, 'accent put back') === 0) && gb_no_accents($gabcs[0], $accents)) {
 		$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), array(), $style);
@@ -95,7 +102,7 @@ foreach(db_query($sql) as $c) {
 }
 
 $csv = isset($opts['csv']) ? fopen($opts['csv'], 'w') : null;
-if($csv) fputcsv($csv, array('id', 'incipit', 'version', 'initial', 'class', 'changed', 'style', 'new rendering', 'typed', 'new', 'notes'), ',', '"', '');
+if($csv) fputcsv($csv, array('id', 'incipit', 'version', 'initial', 'class', 'changed', 'style', 'looks different', 'typed', 'new', 'notes'), ',', '"', '');
 $out = isset($opts['sql']) ? fopen($opts['sql'], 'w') : null;
 if($out) sql_start($out);
 $count = array();
@@ -119,9 +126,9 @@ foreach($found as $id => $r) {
 		if(gb_letters($back) !== gb_letters($typed)) throw new RuntimeException('Chant '.$id.': not the same text');
 		if(gb_search_melody($new) !== gb_search_melody($c)) throw new RuntimeException('Chant '.$id.': not the same notes');
 		if($r['initial'] != $c['initial']) $r['render'] = true;
-		if($out) sql_row($out, $c, $value, $style, $r['initial'], $r['render'], gb_search_lyrics($new) !== gb_search_lyrics($c));
+		if($out) sql_row($out, $c, $value, $style, $r['initial'], gb_search_lyrics($new) !== gb_search_lyrics($c));
 	}
-	$key = array($r['class'], $changed ? $style : '(left as typed)', $r['render'] ? 'new rendering' : '');
+	$key = array($r['class'], $changed ? $style : '(left as typed)', $r['render'] ? 'looks different' : '');
 	$count[implode("\t", $key)] = ($count[implode("\t", $key)] ?? 0) + 1;
 	foreach($r['notes'] as $n) {
 		$n = 'note: '.preg_replace('/:.*/', '', $n);
@@ -182,13 +189,13 @@ function gb_new_value($stored, $gabc) {
 
 function sql_start($out) {
 	fwrite($out, "-- Style of the first word (deploy/first-word-style.php), made on ".gmdate('Y-m-d H:i')." UTC\nSET NAMES utf8mb4;\nSTART TRANSACTION;\n"
-		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, initial int NOT NULL, render tinyint NOT NULL, search tinyint NOT NULL)\n"
+		."CREATE TEMPORARY TABLE first_word_new (id int NOT NULL PRIMARY KEY, old_md5 char(32) NOT NULL, gabc mediumtext NOT NULL, first_word varchar(8) NOT NULL, initial int NOT NULL, search tinyint NOT NULL)\n"
 		."  DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;\n");
 }
 
-function sql_row($out, $c, $value, $style, $initial, $render, $search) {
+function sql_row($out, $c, $value, $style, $initial, $search) {
 	global $pdo;
-	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($initial).", ".intval($render).", ".intval($search).");\n");
+	fwrite($out, 'INSERT INTO first_word_new VALUES ('.intval($c['id']).", '".md5($c['gabc'].'|'.$c['initial'].'|'.$c['language'])."', ".$pdo->quote($value).", '".$style."', ".intval($initial).", ".intval($search).");\n");
 }
 
 // The same writes as gb_chant_update(), for all the scores that are still as they were
@@ -197,18 +204,13 @@ function sql_end($out, $user) {
 	fwrite($out, "DELETE n FROM first_word_new n LEFT JOIN $chants c ON c.id = n.id\n"
 		."  WHERE c.id IS NULL OR c.first_word > '' OR MD5(CONCAT(c.gabc, '|', c.initial, '|', c.language)) <> n.old_md5;\n"
 		."SET @t = UNIX_TIMESTAMP();\n"
-		.'INSERT INTO '.db('changesets')." (user_id, chant_id, `time`, comment) SELECT $user, id, @t, '".COMMENT."' FROM first_word_new;\n"
+		.'INSERT INTO '.db('changesets')." (user_id, chant_id, `time`, comment, technical) SELECT $user, id, @t, '".COMMENT."', 1 FROM first_word_new;\n"
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', c.id, '|$user'), 'gabc', c.gabc FROM first_word_new n JOIN $chants c ON c.id = n.id WHERE BINARY c.gabc <> BINARY n.gabc;\n"
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', id, '|$user'), 'first_word', '' FROM first_word_new;\n"
 		.'INSERT INTO '.db('changes')." SELECT CONCAT(@t, '|', c.id, '|$user'), 'initial', c.initial FROM first_word_new n JOIN $chants c ON c.id = n.id WHERE c.initial <> n.initial;\n"
 		."UPDATE $chants c JOIN first_word_new n ON n.id = c.id SET c.gabc = n.gabc, c.first_word = n.first_word, c.initial = n.initial;\n"
 		// Written again by the quality worker
 		.'DELETE FROM '.db('chant_search')." WHERE chant_id IN (SELECT id FROM first_word_new WHERE search = 1);\n"
-		// As gb_render_request(), for the scores that have an image: the others are rendered when they are shown
-		.'UPDATE '.db('renderings')." SET again = (status = 'running'), requested = IF(status = 'queued', requested, @t + ".RENDER_AFTER."),\n"
-		."    requested_by = IF(status = 'queued', requested_by, NULL), status = IF(status = 'running', status, 'queued')\n"
-		."  WHERE chant_id IN (SELECT id FROM first_word_new WHERE render = 1) AND (gregorio_version IS NOT NULL OR status IN ('running', 'queued'));\n"
-		."SELECT ROW_COUNT() AS renderings;\n"
-		."SELECT first_word, COUNT(*) AS changed, SUM(render) AS look_different FROM first_word_new GROUP BY first_word;\n"
+		."SELECT first_word, COUNT(*) AS changed FROM first_word_new GROUP BY first_word;\n"
 		."COMMIT;\n");
 }
