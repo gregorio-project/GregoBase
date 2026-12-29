@@ -239,6 +239,7 @@ paths:
                         chant_id: { type: integer }
                         time: { type: string, format: date-time }
                         comment: { type: [string, "null"] }
+                        technical: { type: boolean, description: "Technical update, made on many scores at once" }
                         api: { type: string, format: uri }
         "400": { $ref: "#/components/responses/Error" }
 components:

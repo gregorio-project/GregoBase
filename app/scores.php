@@ -47,9 +47,9 @@ foreach($sources as $id => $s) {
 }
 $no_source = (bool)db_value('SELECT 1 FROM '.db('chants').' c WHERE NOT EXISTS (SELECT * FROM '.db('chant_sources').' cs WHERE c.id = cs.chant_id) LIMIT 1');
 
-// The 10 latest changes, by day
+// The 10 latest changes, by day, without the technical updates (made on many scores at once by a script)
 $updates = array();
-foreach(db_all('SELECT * FROM '.db('changesets').' ORDER BY `time` DESC LIMIT 10') as $m) {
+foreach(db_all('SELECT * FROM '.db('changesets').' WHERE technical = 0 ORDER BY `time` DESC LIMIT 10') as $m) {
 	$t = chant_from_id($m['chant_id']);
 	if($t) {
 		$updates[date("Y-m-d",$m['time'])][] = array('id' => $m['chant_id'], 'incipit' => $t[1], 'comment' => $m['comment'] ?? '');
