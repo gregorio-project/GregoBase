@@ -343,7 +343,7 @@ function gb_gabc_file($c, $chant_sources, $sources, $elem = null, $firstverse = 
 	}
 	$skipped = array();
 	// The style of the first word: the one of the chant, unless an option gives another one
-	if(intval($c['initial'] ?? 1) == 0) $options = array_map(fn($o) => $o == 'firstword-solesmes' ? 'firstword-none' : $o, $options);
+	if(intval($c['initial'] ?? 1) == 0) $options = array_map(fn($o) => in_array($GB_GABC_OPTIONS[$o]['style'] ?? '', GB_FIRST_WORD_WITH_INITIAL, true) ? 'firstword-none' : $o, $options);
 	if($elem > 1) {
 		$options = array_values(array_filter($options, fn($o) => !isset($GB_GABC_OPTIONS[$o]['style'])));
 	} elseif(!array_filter($options, fn($o) => isset($GB_GABC_OPTIONS[$o]['style']))) {

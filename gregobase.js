@@ -204,15 +204,17 @@
 		}
 	});
 
-	// Edit form: without initial, the first word can't have the style of Solesmes (the letter after the initial)
+	// Edit form: without initial, the first word can't have the styles that put the letter after it in capitals
 	(function () {
 		var initial = document.getElementById('initial'), firstWord = document.getElementById('first_word');
 		if (!initial || !firstWord) return;
-		var solesmes = firstWord.querySelector('option[value="solesmes"]');
+		var options = firstWord.querySelectorAll('option[value="solesmes"], option[value="letter"]');
 		var sync = function () {
 			var none = initial.value === '0';
-			if (none && firstWord.value === 'solesmes') firstWord.value = '';
-			solesmes.disabled = solesmes.hidden = none;
+			options.forEach(function (o) {
+				if (none && o.selected) firstWord.value = '';
+				o.disabled = o.hidden = none;
+			});
 		};
 		initial.addEventListener('change', sync);
 		sync(); // the browser may have kept the former values of the form
