@@ -10,7 +10,8 @@
  *   accents  capitals typed with their accent (ALLELÚIA), which the style doesn't have, nor the books
  *   part     other first letters in capitals (E-Go, QUA-si, O-CU-lus, DUm): Solesmes style
  *   the scores whose only source is one of LETTER_SOURCES: "one letter after initial" (DOmine, E-Go, THe, O Sing), as in these
- *            books, when the text was typed so. Elsewhere, DOmine is Solesmes style, and so is E-Go (above)
+ *            books, when the text was typed so. Elsewhere, DOmine is Solesmes style, and so is E-Go (above), except in the
+ *            scores without any source, where E-Go and THe are "one letter after initial" too
  *   the scores whose only source is one of SMALL_CAPS_SOURCES: small capitals, as in these books, whatever was typed
  *   the scores of DECIDED, looked at one by one
  * No new rendering is asked for: the scores that look different keep their present image until they are changed or
@@ -87,6 +88,14 @@ foreach(db_query($sql) as $c) {
 	// Its space before Jesu was missing until December 2026: not in one word
 	if($c['id'] == 8665 && $r['class'] == 'mixed') $r = gb_first_word_unstyle($gabcs[0], $initial);
 	if($r['class'] == 'plain' && !$r['styles']) continue;
+	// Without a source to tell, the style that gives the typed text
+	if(!$from && $style == '' && $r['class'] == 'part') {
+		$as_letter = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), $accents, '', true);
+		if($as_letter['class'] != 'part' && $as_letter['styles'] == array('letter')) {
+			$r = $as_letter;
+			$letter = true;
+		}
+	}
 	// A text without any accent, though some of its words should have one: its first word doesn't get one either
 	if(array_filter($r['notes'], fn($n) => strpos($n, 'accent put back') === 0) && gb_no_accents($gabcs[0], $accents)) {
 		$r = gb_first_word_unstyle($gabcs[0], $initial, gb_chant_is_latin($c), array(), $style, $letter);
