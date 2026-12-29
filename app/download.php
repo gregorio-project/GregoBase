@@ -6,7 +6,7 @@
  *   &view=1     show the GABC in the browser instead of downloading it (issue #3)
  *   &sep=-      words of the file name joined by - instead of _
  *   &options=j,lig  spelling of the GABC text: i|j, u|v, lig|nolig, noaccents|accents3 (include/gabc_spelling.php); nonabc: without the neumes; noheights: without the forced heights of the episemata; norhythm: without the rhythmic signs (Vatican edition);
- *                   firstword-none|solesmes|caps|sc: style of the first word, instead of the one of the chant (include/first_word.php)
+ *                   firstword-none|solesmes|letter|caps|sc: style of the first word, instead of the one of the chant (include/first_word.php)
  */
 include('include/db.php');
 include('include/txt.php');
@@ -40,7 +40,7 @@ if($f == 'gabc') {
 	$elem = array_key_exists('elem', $_GET) ? (int)$_GET['elem'] : null;
 	if($elem === null && count($gabcs) > 1) download_error(400, 'This chant has '.count($gabcs).' GABC elements: choose one with &elem=1 to '.count($gabcs));
 	$options = gb_parse_gabc_options($_GET['options'] ?? '');
-	if($options === false) download_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3, nonabc, noheights/norhythm, firstword-none/firstword-solesmes/firstword-caps/firstword-sc)');
+	if($options === false) download_error(400, 'Unknown or incompatible options (one of i/j, u/v, lig/nolig, noaccents/accents3, nonabc, noheights/norhythm, firstword-none/firstword-solesmes/firstword-letter/firstword-caps/firstword-sc)');
 	$gabc = gb_gabc_file($c, gb_chant_sources($id), $sources, $elem, $firstverse, $options, gb_base_url().'chant/'.$id);
 	if($gabc === null) download_error(404, 'No GABC');
 	if($elem !== null && count($gabcs) > 1) $suffix = '.'.$elem.$suffix;

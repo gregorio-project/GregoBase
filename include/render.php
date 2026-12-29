@@ -300,9 +300,16 @@ function gb_render_verses($c, $firstverse = false) {
 function mgabc2tex($c, $firstverse = False) {
 	$c['initial'] = in_array((string)$c['initial'], array('0','1','2'), true) ? $c['initial'] : 1;
 	# Style of the first word, only for the first GABC element: the next ones are verses or other parts
-	$first_word = gb_first_word_tex(gb_first_word_effective(gb_chant_gabcs($c)[0] ?? '', $c['first_word'] ?? '', $c['initial']), gb_chant_is_latin($c));
-	# œ́ is two characters (combining accent), and gregorio would only give the style to the first one
-	$first_word_chars = $first_word[1] > '' ? array("œ\u{301}" => "<sp>'oe</sp>") : array();
+	$style = gb_first_word_effective(gb_chant_gabcs($c)[0] ?? '', $c['first_word'] ?? '', $c['initial']);
+	$latin = gb_chant_is_latin($c);
+	$first_word = gb_first_word_tex($style, $latin);
+	if($style == 'letter') {
+		$first_gabc = fn($gabc) => gb_first_word_gabc($gabc, $style, $c['initial'], $latin);
+	} else {
+		# œ́ is two characters (combining accent), and gregorio would only give the style to the first one
+		$first_gabc = fn($gabc) => $first_word[1] > '' ? strtr($gabc, array("œ\u{301}" => "<sp>'oe</sp>")) : $gabc;
+	}
+	$first = true;
 	#
 	#  Document header
 	#
@@ -369,15 +376,15 @@ function mgabc2tex($c, $firstverse = False) {
 		foreach($g as $k => $l) {
 			if(!is_array($l) || !isset($l[1])) continue;
 			if($l[0] == 'gabc') {
-				$tex .= $first_word[1].gregorio(strtr($l[1], $first_word_chars).(($k == $last && $gabc_verses) ? "\n".$gabc_verses : '')).$first_word[2];
-				$first_word = array('', '', '');
-				$first_word_chars = array();
+				$score = gregorio(($first ? $first_gabc($l[1]) : $l[1]).(($k == $last && $gabc_verses) ? "\n".$gabc_verses : ''));
+				$tex .= $first ? $first_word[1].$score.$first_word[2] : $score;
+				$first = false;
 			} elseif($l[0] == 'tex') {
 				$tex .= "\\vspace{10pt}\n".$l[1]."\\par\n";
 			}
 		}
 	} else {
-		$tex .= $first_word[1].gregorio(strtr($g, $first_word_chars).($gabc_verses ? "\n".$gabc_verses : ''));
+		$tex .= $first_word[1].gregorio($first_gabc((string)$g).($gabc_verses ? "\n".$gabc_verses : ''));
 	}
 	if($tex_verses) {
 		$tex .= "\\vspace{10pt}\n".$tex_verses."\\par\n";

@@ -34,6 +34,16 @@ class FirstWordTest extends TestCase {
 			'solesmes, two syllables' => array('(c4) De(f)o(g) gra(h)', 'solesmes', 1, '(c4) DE(f)o(g) gra(h)'),
 			'solesmes, two words in a syllable' => array('(c4) Et a(f) me(g)', 'solesmes', 1, '(c4) ET a(f) me(g)'),
 			'solesmes, short word without initial' => array('(c4) Dum(f) me(g)', 'solesmes', 0, '(c4) Dum(f) me(g)'),
+			// The letter after the initial, wherever it is
+			'letter' => array($g, 'letter', 1, '(c4) DO(f)mi(g)nus,(h) me(g)us(f) (::)'),
+			'letter without initial' => array($g, 'letter', 0, $g),
+			'letter, E-go' => array('(c4) E(f)go(g) sum(h)', 'letter', 1, '(c4) E(f)Go(g) sum(h)'),
+			'letter, short word' => array('(c4) Dum(f) me(g)', 'letter', 1, '(c4) DUm(f) me(g)'),
+			'letter, Hæc' => array("(c4) H<sp>'ae</sp>c(f) di(g)", 'letter', 1, '(c4) HÆc(f) di(g)'),
+			'letter, accent' => array('(c4) E(f)ó(g)dem(h) a(g)', 'letter', 1, '(c4) E(f)O(g)dem(h) a(g)'),
+			'letter in the next word' => array('(c4) O,(f) (,) quam(g) pul(h)chra(g)', 'letter', 1, '(c4) O,(f) (,) Quam(g) pul(h)chra(g)'),
+			'letter, already in capitals' => array('(c4) O(f) Lord(g) my(h)', 'letter', 1, '(c4) O(f) Lord(g) my(h)'),
+			'letter, only one' => array('(c4) O(f) (::)', 'letter', 1, '(c4) O(f) (::)'),
 			'initial typed in lower case' => array('(c4) a(f)men(g)', 'caps', 1, '(c4) a(f)MEN(g)'),
 			'no initial' => array('(c4) a(f)men(g)', 'caps', 0, '(c4) A(f)MEN(g)'),
 			'already in capitals' => array('(c4) KY(f)RI(g)E(h) e(f)', 'sc', 1, '(c4) KY(f)RI(g)E(h) e(f)'),
@@ -108,7 +118,9 @@ class FirstWordTest extends TestCase {
 	// The rendering has the same style as the GABC
 	public function testEffective(): void {
 		$this->assertSame('caps', gb_first_word_effective('(c4) Qui(f) me(g)', 'solesmes', 1));
-		$this->assertSame('letter', gb_first_word_effective('(c4) Laus(f) ti(g)bi(h)', 'solesmes', 1));
+		$this->assertSame('letter', gb_first_word_effective('(c4) Qui(f) me(g)', 'letter', 1));
+		$this->assertSame('', gb_first_word_effective('(c4) Qui(f) me(g)', 'letter', 0));
+		$this->assertSame('syllable', gb_first_word_effective('(c4) Laus(f) ti(g)bi(h)', 'solesmes', 1));
 		$this->assertSame('', gb_first_word_effective('(c4) Qui(f) me(g)', 'solesmes', 0));
 		$this->assertSame('sc', gb_first_word_effective('(c4) Qui(f) me(g)', 'sc', 0));
 	}
@@ -116,6 +128,7 @@ class FirstWordTest extends TestCase {
 	public function testForm(): void {
 		global $GB_GABC_OPTIONS;
 		$this->assertSame('First word: Solesmes style', $GB_GABC_OPTIONS['firstword-solesmes']['label']);
+		$this->assertSame('First word: one letter after initial', $GB_GABC_OPTIONS['firstword-letter']['label']);
 		$this->assertSame('First word: in small capitals', $GB_GABC_OPTIONS['firstword-sc']['label']);
 		$this->assertStringContainsString('class="help"', gb_gabc_options_selects());
 		$this->assertStringNotContainsString('class="help"', gb_gabc_options_selects(array(), array('firstword' => array('firstword-caps' => 'X'))));
@@ -123,7 +136,8 @@ class FirstWordTest extends TestCase {
 
 	public function testTex(): void {
 		$this->assertSame(array('', '', ''), gb_first_word_tex(''));
-		$this->assertStringContainsString('{firstsyllableinitial}{\addfontfeature{RawFeature={+gbnoacute;+gbcaps}}}', gb_first_word_tex('letter')[1]);
+		$this->assertStringContainsString('{firstsyllableinitial}{\addfontfeature{RawFeature={+gbnoacute;+gbcaps}}}', gb_first_word_tex('syllable')[1]);
+		$this->assertSame(array('', '', ''), gb_first_word_tex('letter'));
 		$this->assertStringContainsString('gbcaps', gb_first_word_tex('caps')[0]);
 		$this->assertSame(array('', "\\grechangestyle{firstword}{\\addfontfeature{RawFeature={+smcp}}}\n", "\\grechangestyle{firstword}{}\n"), gb_first_word_tex('sc', false));
 	}

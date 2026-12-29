@@ -158,7 +158,7 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 				throw new GbChantConflict(gb_chant_revision($current));
 			}
 			$input['language'] ??= $current['chant']['language'];
-			// Checked together: the style of Solesmes needs an initial
+			// Checked together: some styles of the first word need an initial
 			$input['initial'] ??= $current['chant']['initial'];
 			$input['first_word'] ??= $current['chant']['first_word'];
 		}
