@@ -189,9 +189,11 @@ function gb_chant_save($id, $input, $user_id, $meta = array()) {
 	if(!$dry && $result['changed']) gb_quality_unwaive_chant($result['id']);
 	if(!$dry) $result['quality'] = gb_quality_check_chant($result['id']);
 	if(!$dry && $result['changed']) gb_search_index_chant($result['id']);
-	// The check of the sources also concerns the scores on the same pages, before and after the change
-	if(!$dry && isset($result['changes']['sources'])) {
-		$rows = array_merge($result['changes']['sources']['old'], $result['changes']['sources']['new']);
+	// The check of the sources also concerns the scores on the same pages, before and after a change
+	// of its sources or of its incipit
+	if(!$dry && (isset($result['changes']['sources']) || isset($result['changes']['incipit']))) {
+		$s = $result['changes']['sources'] ?? array('old' => array(), 'new' => gb_chant_load($result['id'])['sources']);
+		$rows = array_merge($s['old'], $s['new']);
 		foreach(gb_quality_sources_neighbours($result['id'], $rows) as $n) gb_quality_recheck('sources', $n);
 	}
 	if(!$dry && $result['render'] && gb_render_worker_alive()) gb_render_request($result['id'], $user_id);

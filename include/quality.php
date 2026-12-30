@@ -87,9 +87,9 @@ function gb_quality_all_checks() {
 		),
 		'sources' => array(
 			'title' => 'Sequence and extent in the sources',
-			'description' => 'In each source of a score, the sequence (its order on the page) and the extent (its number of pages) are whole numbers from 1 up, and no other score has the same sequence on the same page of the same source.',
+			'description' => 'In each source of a score, the sequence (its order on the page) and the extent (its number of pages) are whole numbers from 1 up, and no other score has the same sequence on the same page of the same source, unless both have the same incipit up to its first punctuation mark or parenthesis: "Haec dies... Dextera" and "Haec dies... Lapidem", "Te Deum" and "Te Deum (tonus monasticus)".',
 			'chant' => 'gb_quality_sources',
-			'version' => 2,
+			'version' => 3,
 		),
 		'euouae' => array(
 			'title' => 'EUOUAE',
@@ -255,8 +255,16 @@ function gb_quality_tags($c) {
 	return $problems;
 }
 
+// Whether two incipits are the same up to their first punctuation mark or parenthesis (any case): what follows is there
+// to tell apart the versions of a chant, "Te Deum" and "Te Deum (tonus monasticus)", which may be in the same place of a book
+function gb_quality_same_incipit($a, $b) {
+	list($a, $b) = array_map(function($i) { return mb_strtolower(trim(preg_replace('/\s+/u', ' ', preg_replace('/\p{P}.*/su', '', (string)$i)))); }, array($a, $b));
+	return $a !== '' && $a === $b;
+}
+
 // Problems of the sources of a score: $rows are its rows of gregobase_chant_sources, with 'title' (of the source),
-// $others the other scores (not duplicates nor soft-deleted) on the same pages: "source|page|sequence" => their ids
+// $others the other scores (not duplicates nor soft-deleted, nor with the same incipit) on the same pages:
+// "source|page|sequence" => their ids
 function gb_quality_sources_problems($rows, $others) {
 	$problems = array();
 	foreach($rows as $r) {
@@ -280,16 +288,16 @@ function gb_quality_sources($c) {
 	$rows = db_all('SELECT cs.*, s.title FROM '.db('chant_sources').' cs JOIN '.db('sources').' s ON s.id = cs.source
 		WHERE cs.chant_id = ? ORDER BY s.title, cs.page', [intval($c['id'])]);
 	$others = array();
-	foreach(db_all('SELECT o.source, o.page, o.sequence, o.chant_id FROM '.db('chant_sources').' cs
+	foreach(db_all('SELECT o.source, o.page, o.sequence, o.chant_id, c.incipit FROM '.db('chant_sources').' cs
 		JOIN '.db('chant_sources').' o ON o.source = cs.source AND o.page = cs.page AND o.sequence = cs.sequence AND o.chant_id <> cs.chant_id
 		JOIN '.db('chants').' c ON c.id = o.chant_id
 		WHERE cs.chant_id = ? AND COALESCE(c.duplicateof, 0) = 0', [intval($c['id'])]) as $o) {
-		$others[$o['source'].'|'.$o['page'].'|'.$o['sequence']][] = (int)$o['chant_id'];
+		if(!gb_quality_same_incipit($c['incipit'], $o['incipit'])) $others[$o['source'].'|'.$o['page'].'|'.$o['sequence']][] = (int)$o['chant_id'];
 	}
 	return gb_quality_sources_problems($rows, $others);
 }
 
-// The scores that share a page of a source with score $id (before or after a change of its sources: $rows),
+// The scores that share a page of a source with score $id (before or after a change of its sources or incipit: $rows),
 // whose check 'sources' may change with it
 function gb_quality_sources_neighbours($id, $rows) {
 	$ids = array();
