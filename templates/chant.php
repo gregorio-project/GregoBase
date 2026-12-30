@@ -158,7 +158,7 @@ Please log-in or register if you would like to do it.
 <h4>History</h4>
 <ul>
 <?php foreach($history as $m): ?>
-<li><?= date('M d, Y', $m['time']) ?>: <?= h($m['comment']) ?> (<?= h($m['name']) ?>) <a href="<?= h($m['url']) ?>">?</a></li>
+<li><?= date('M d, Y', $m['time']) ?>: <?= $m['technical'] ? '(technical) ' : '' ?><?= h($m['comment']) ?> (<?= h($m['name']) ?>) <a href="<?= h($m['url']) ?>">?</a></li>
 <?php endforeach; ?>
 <?php if($c['transcriber'] > ''): ?>
 <li>Original transcriber: <?= h($c['transcriber']) ?></li>

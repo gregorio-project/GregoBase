@@ -250,7 +250,7 @@ if(!$c['copyrighted']) {
 $history = array();
 foreach(db_all('SELECT * FROM '.db('changesets').' WHERE chant_id = ? ORDER BY time DESC', [intval($c['id'])]) as $m) {
 	$history[] = array('time' => $m['time'], 'comment' => $m['comment'] ?? '', 'name' => user_display_name($m['user_id']),
-		'url' => u('chant/'.$id.'/history/'.intval($m['time']).'/'.intval($m['user_id'])));
+		'technical' => (bool)$m['technical'], 'url' => u('chant/'.$id.'/history/'.intval($m['time']).'/'.intval($m['user_id'])));
 }
 
 include('include/header.php');
