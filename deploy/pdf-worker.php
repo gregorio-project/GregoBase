@@ -22,10 +22,13 @@ require_once($root.'/include/readonly.php');
 require_once($root.'/include/source_pdf.php');
 
 if(!$once) gb_pdf_recover();
+// Read-only: set in include/config.php, or the READONLY file (checked again before each import): the worker may start
+// while the file is there, as after an update
+$readonly_forced = GB_READONLY && !is_file($root.'/READONLY');
 $start = time();
 while(true) {
 	@touch(gb_pdf_heartbeat_file());
-	if(GB_READONLY || is_file($root.'/READONLY')) {
+	if($readonly_forced || is_file($root.'/READONLY')) {
 		// Read-only site (maintenance, migration): nothing is written, the imports wait
 		if($once) break;
 		sleep(10);
