@@ -147,4 +147,15 @@ final class QualityTest extends TestCase {
 		// another page or another sequence: no problem
 		$this->assertSame(array(), gb_quality_sources_problems(array($row('2', '1')), array('3|13|2' => array(7), '3|12|1' => array(8))));
 	}
+
+	public function testSameIncipit(): void {
+		$this->assertTrue(gb_quality_same_incipit('Haec dies... Dextera', 'Haec dies... Lapidem'));
+		$this->assertTrue(gb_quality_same_incipit('Te Deum (tonus monasticus)', 'Te Deum'));
+		$this->assertTrue(gb_quality_same_incipit('Gloria laus', 'Gloria Laus'));
+		$this->assertFalse(gb_quality_same_incipit('Exaudi nos Domine', 'Exaudi nos'));
+		$this->assertFalse(gb_quality_same_incipit('Caritas Dei cum Alleluia', 'Caritas Dei sine Alleluia'));
+		// Nothing to compare
+		$this->assertFalse(gb_quality_same_incipit('', null));
+		$this->assertFalse(gb_quality_same_incipit('(I)', '... II'));
+	}
 }
