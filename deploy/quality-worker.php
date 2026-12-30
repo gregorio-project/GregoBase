@@ -25,11 +25,13 @@ require_once($root.'/include/readonly.php');
 require_once($root.'/include/quality.php');
 require_once($root.'/include/search.php');
 
+// Read-only: set in include/config.php, or the READONLY file (checked again at each turn)
+$readonly_forced = GB_READONLY && !is_file($root.'/READONLY');
 $start = time();
 $current = null;
 while(true) {
 	@touch(gb_quality_heartbeat_file());
-	if(GB_READONLY || is_file($root.'/READONLY')) {
+	if($readonly_forced || is_file($root.'/READONLY')) {
 		// Read-only site (maintenance, migration): nothing is written, the refresh waits
 		if($once) break;
 		sleep(10);
