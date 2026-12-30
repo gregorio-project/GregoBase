@@ -19,6 +19,7 @@ require_once(__DIR__.'/gabc.php');
 require_once(__DIR__.'/txt.php');
 require_once(__DIR__.'/template.php');
 require_once(__DIR__.'/language.php');
+require_once(__DIR__.'/first_word.php');
 
 /*
  * The checks, by name (in the address /data-quality/<name>). Each has a title and a description of its rule, and:
@@ -78,6 +79,12 @@ function gb_quality_all_checks() {
 			'description' => 'The incipit of a score in Latin has only ASCII letters, digits, spaces, dots, hyphens, slashes and asterisks: no accents, ligatures (æ, œ), nor other punctuation (, ; !). A dot is for "..." or an abbreviation ("Amen a. d. vobis", "Ps.", "T.P."), not for the end of a sentence ("Venite adoremus."). Anything is allowed inside parentheses (an author, a book), even other parentheses.',
 			'chant' => 'gb_quality_incipit_ascii',
 			'version' => 2,
+		),
+		'first-word' => array(
+			'title' => 'Capitals of the first word',
+			'description' => 'The first word of a score is in lower case, except its first letter, a capital: Dóminus, not DOminus, DÓMINUS nor dóminus. The capitals or small capitals it has in the books are given by the field "First word" of the edit form. When several words are sung on the first notes, only the first letter of each may be a capital.',
+			'chant' => 'gb_quality_first_word',
+			'version' => 1,
 		),
 		'tags' => array(
 			'title' => 'Tags',
@@ -208,6 +215,40 @@ function gb_quality_incipit_ascii($c) {
 		$words[$w] = true;
 	}
 	if($words) $problems[] = 'dot after '.implode(', ', array_map(function($w) { return $w === '' ? 'nothing' : '"'.$w.'"'; }, array_keys($words)));
+	return $problems;
+}
+
+// The first word, as gregorio has it (gb_first_word_syllables): it may hold several words (O Lord), the first of which
+// starts with a capital
+function gb_quality_first_word($c) {
+	$gabcs = gb_quality_gabcs($c);
+	if(!$gabcs) return array();
+	$parts = gb_spelling_split(strtr(reset($gabcs), GB_SPELLING_SP));
+	$words = array();
+	$new = true;
+	foreach(gb_first_word_syllables($parts) as $syllable) {
+		foreach(gb_first_word_pieces($parts, $syllable) as $p) {
+			if(gb_first_word_is_letter($p)) {
+				if($new) $words[] = array();
+				$words[count($words) - 1][] = $p[1];
+				$new = false;
+			} elseif(preg_match('#^<v>\\\\textcolor\{\w+\}\{(\p{L})\}</v>$#u', $p[1], $m)) {
+				// A coloured initial: <v>\textcolor{red}{A}</v>gnes
+				$words[] = array($m[1]);
+				$new = false;
+			} elseif(preg_match('/^(<alt>|\[)/', $p[1])) {
+				continue; // not in the text: a word may go on after it
+			} elseif($p[0] == 'p' || ($p[0] == 'c' && $p[1] != '-')) {
+				$new = true;
+			}
+		}
+	}
+	$problems = array();
+	foreach($words as $i => $letters) {
+		$word = strtr(implode('', $letters), GB_SPELLING_SP_BASE);
+		if($i == 0 && gb_first_word_is_lower($letters[0])) $problems[] = 'no capital at the start of "'.$word.'"';
+		if(array_filter(array_slice($letters, 1), 'gb_spelling_is_upper')) $problems[] = 'capitals after the first letter of "'.$word.'"';
+	}
 	return $problems;
 }
 

@@ -126,6 +126,26 @@ final class QualityTest extends TestCase {
 			gb_quality_tags($this->chant($mgabc, array('gabc_verses' => '<c>a(f)'))));
 	}
 
+	public function testFirstWord(): void {
+		$problems = function($gabc) { return gb_quality_first_word($this->chant($gabc)); };
+		foreach(array('(c4) Dó(f)mi(g)nus(h) DI(g)xit(f)', '(c4) O(f) Sing(g)', "name: X;\n%%\n(c4) Al(f)le(g)", '(c4) <sp>\'Ae</sp>(f)', '(c4) (f) DO(g)',
+			'(c4) O Lord(f)', '(c4) <sp>V/</sp>. Ky(f)ri(g)e', "(c4) L'An(f)ge(g)", '(c4)<v>\textcolor{red}{A}</v>(h)gnes(g)', 'Ἄ(c4f)ξι(g)ον', '') as $gabc) {
+			$this->assertSame(array(), $problems($gabc), $gabc);
+		}
+		$this->assertSame(array('capitals after the first letter of "DOmine"'), $problems('(c4) DO(f)mi(g)ne(h) sal(g)'));
+		$this->assertSame(array('capitals after the first letter of "ALLELÚIA"'), $problems('(c4) AL(f)LE(g)LÚ(h)IA(g)'));
+		$this->assertSame(array('capitals after the first letter of "EGo"'), $problems('(c4) E(f)Go(g) sum(h)'));
+		$this->assertSame(array('capitals after the first letter of "LORD"'), $problems('(c4) O LORD(f)'));
+		$this->assertSame(array('no capital at the start of "dóminus"'), $problems('(c4) dó(f)mi(g)nus(h)'));
+		$this->assertSame(array('no capital at the start of "ætérne"'), $problems('(c4) <sp>ae</sp>(f)tér(g)ne(h)'));
+		$this->assertSame(array('no capital at the start of "dOmine"', 'capitals after the first letter of "dOmine"'), $problems('(c4) dO(f)mi(g)ne(h)'));
+		// A translation doesn't cut the word; the initial in colour is a letter of it
+		$this->assertSame(array('capitals after the first letter of "SIGNUM"'), $problems('(c3) SI[Um sinal](ef)GNUM(f)'));
+		$this->assertSame(array('capitals after the first letter of "AGnes"'), $problems('(c4)<v>\textcolor{red}{A}</v>(h)Gnes(g)'));
+		// Only the first GABC element
+		$this->assertSame(array(), $problems(array(array('tex', 'X', array()), array('gabc', '(c4) Ky(f)', array()), array('gabc', '(c4) CHri(f)', array()))));
+	}
+
 	public function testRunGivesEveryChantCheck(): void {
 		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
 		// 'sources' reads the database, which the tests don't load: it fails to run, and is left out
