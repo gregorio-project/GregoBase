@@ -146,6 +146,82 @@ final class QualityTest extends TestCase {
 		$this->assertSame(array(), $problems(array(array('tex', 'X', array()), array('gabc', '(c4) Ky(f)', array()), array('gabc', '(c4) CHri(f)', array()))));
 	}
 
+	public function testMode(): void {
+		$problems = function($usage, $mode, $gabc) { return gb_quality_mode($this->chant($gabc, array('office-part' => $usage, 'mode' => $mode))); };
+		// Without a mode
+		$this->assertSame(array('no mode'), $problems('an', null, '(c4) A(d)'));
+		$this->assertSame(array('no mode'), $problems('hy', '', ''));
+		foreach(array('ky', 'rb', 'pr', 'va', null) as $usage) $this->assertSame(array(), $problems($usage, null, '(c4) A(d)'));
+		// The last note: the final, or another one accepted for the mode
+		foreach(array(array('1', 'd'), array('1', 'h'), array('4', 'e'), array('4', 'h'), array('4', 'i'), array('6', 'f'), array('6', 'j'), array('8', 'g')) as $ok) {
+			$this->assertSame(array(), $problems('hy', $ok[0], '(c4) A(f) (;) men.('.$ok[1].'.) (::)'), implode(' ', $ok));
+		}
+		$this->assertSame(array('mode 8, but ends on F'), $problems('hy', '8', '(c4) A(g)men.(gf..) (::)'));
+		$this->assertSame(array('mode 7, but ends on F'), $problems('rb', '7', '(c4) A(g)men.(gf) (::)'));
+		$this->assertSame(array(), $problems('ky', '7', '(c4) A(g)men.(gf) (::)'));
+		// The other usages and modes aren't checked, nor a score without notes
+		$this->assertSame(array(), $problems('ps', '8', '(c4) A(g)men.(gf) (::)'));
+		$this->assertSame(array(), $problems('an', 'p', '(c4) A(g)men.(gf) (::)'));
+		$this->assertSame(array(), $problems('an', '8', ''));
+		// A responsory may be transposed, on some notes only with a B flat
+		foreach(array('1g', '8j') as $t) {
+			$this->assertNotSame(array(), $problems('hy', $t[0], '(c4) A(ixi)men.('.$t[1].')'), $t);
+			$this->assertSame(array(), $problems('re', $t[0], '(c4) A(ixi)men.('.$t[1].')'), $t);
+			$this->assertSame(array(), $problems('re', $t[0], '(cb4) A(i)men.('.$t[1].')'), $t);
+		}
+		$this->assertSame(array('mode 1, but ends on G'), $problems('re', '1', '(c4) A(i)men.(g)'));
+		$this->assertSame(array(), $problems('re', '8', '(c4) A(i)men.(j)'));
+		$this->assertSame(array('mode 3, but ends on A'), $problems('re', '3', '(c4) A(i)men.(h)'));
+		$this->assertSame(array(), $problems('re', '3', '(c4) A(ixi)men.(h)'));
+		$this->assertSame(array('mode 3, but ends on B'), $problems('re', '3', '(c4) A(ixi)men.(iyi)'));
+		// Several double bars before V/: the refrain ends at the last one, but not after its cue
+		$re = '(c4) Vir(f)tú(g)te(h) (::) ma(h)gna(g) (;) A(g)pó(h)sto(h)li(i) (::) Te(f)sti(j)um(g) (;) ja.(ged) ';
+		$this->assertSame(array(), $problems('re', '1', $re.'(::) <sp>V/</sp>. Re(h)ple(f)ti(e) (::) Te(f)sti(j) (::)'));
+		$this->assertSame(array(), $problems('re', '1', '(c4) Vir(f)tú(g)te(h) (,) ma(h)gna.(d) (::) Vir(f)tú(g)te.(g) <sp>V/</sp>.(::) Re(h)ple(f)ti(e) (::)'));
+		$this->assertSame(array(), $problems('re', '1', $re.'<sp>V/</sp>.(::) Re(h)ple(f)ti(e) (::)'));
+		// The custos, the brackets, the neumes and <nlba> aren't notes
+		$this->assertSame(array(), $problems('hy', '8', '(c4) A(f)men.(g[ob:1;6mm]|ta) (::) (f+) (z0::c3)'));
+		$this->assertSame(array(), $problems('hy', '8', '(c4) A(f)men.(<nlba>hg</nlba>)'));
+		// The refrain: up to the first verse, psalm or EUOUAE
+		$ant = '(c4) Al(g)le(h)lú(g){ia},(f) (,) al(g)le(h)lú(gh){ia}.(g.) ';
+		foreach(array('(::) <eu>E(h) u(h) o(g) u(f) a(gh) e.</eu>(f.) (::)', '(::) <sp>V/</sp>. Di(f)xit(d) (::)', '<sp>V/</sp>.(::) Di(f)xit(d) (::)',
+			'<i>Ps.</i>(::) Di(f)xit(d) (::)', '(::) 2. Di(f)xit(d) (::)', '(::) <sp>+</sp> <eu> E(h) u(h) o(g) u(f) a(gh) e.</eu>(f.) (::)', '(::) <sp>R/</sp>. Di(f)xit(d) (::)', '(;) E(h) u(h) o(g) u(f) a(gh) e.(f.)') as $verse) {
+			$this->assertSame(array(), $problems('an', '8', $ant.$verse), $verse);
+			$this->assertSame(array('mode 2, but ends on G'), $problems('an', '2', $ant.$verse), $verse);
+		}
+		// A hymn is sung to its end, or its Amen, before the versicle
+		$this->assertSame(array('mode 8, but ends on D'), $problems('hy', '8', $ant.'(::) 2. Di(f)xit(d) (::)'));
+		$this->assertSame(array(), $problems('hy', '8', $ant.'(::) 2. Di(f)xit(g) (::) A(g)men.(g) (::) <sp>V/</sp>. O(h)ra(f) (::) <sp>R/</sp>. Ut(h) di(f) (::)'));
+		$this->assertSame(array(), $problems('hy', '8', $ant.'(::) <sp>V/</sp>. O(h)ra(f) (::) <sp>R/</sp>. Ut(h) di(f) (::)'));
+		// Its end may be in the verses, with the clef of the score
+		$verses = function($gabc, $verses) { return gb_quality_mode($this->chant($gabc, array('office-part' => 'hy', 'mode' => '8', 'gabc_verses' => $verses))); };
+		$this->assertSame(array(), $verses('(c3) Te(e) De(f)um(f) (::)', '2. Non(f) con(f)fun(e)dar(e) (::)'));
+		$this->assertSame(array('mode 8, but ends on A'), $verses('(c4) Te(g) (::)', '2. Non(g) (::) A(g)men.(gh) (::)'));
+		// Unless it has a refrain: before the verse 1, or given again after the verses
+		$this->assertSame(array(), $problems('hy', '8', '(c4) Glo(f)ri(g)a(g) (::) 1. Is(f)ra(h)el(h) (::) 2. Coe(f)tus(h) (::)'));
+		$this->assertSame(array(), $problems('hy', '8', '(c4) Pu(f)er:(h) (::) Gau(f)de(g)a(g)mus(g) om(f)nes.(g) (::) 2. As(f)sump(h)sit(h) (::) Gau(f)de(g)a(f)mus,(f) (::)'));
+		// Not a word sung twice in a row
+		$this->assertSame(array(), $problems('hy', '8', '(c4) San(f)ctus(h) (::) San(f)ctus(h) (::) San(f)ctus(h) De(f)us(g) (::)'));
+		// An antiphon without a verse is sung to its end, as is one given again after each group of verses
+		$this->assertSame(array(), $problems('an', '8', '(c4) Sal(f)ve,(;) Re(g)gi(f)na.(f) (::) Ad(g) te(f) (::) Ei(g)a(h) (::) O(f) cle(f)mens(g) (::)'));
+		$this->assertSame(array(), $problems('an', '8', '(c4) Sal(f)ve,(;) Re(g)gi(f)na.(g) (::) Ad(g) te(f) (::) O(h)re(h)mus(h) (::) A(h)men.(h) (::)'));
+		$ubi = 'U(f)bi(g) (,) ca(h)ri(h)tas.(h) (::) ';
+		$this->assertSame(array(), $problems('an', '8', '(c4) '.$ubi.'<sp>V/</sp>. Con(f)gre(g) (::) <i>Ant.</i> '.$ubi.'<sp>V/</sp>. Si(f)mul(g) (::) <i>Ant.</i> '.$ubi.'<sp>V/</sp>. Sæ(f)cu(g)la(g) (::) A(f)men.(g) (::)'));
+		// The double bar of the intonation, of an asterisk, or inside a sentence
+		foreach(array('(c4) Al(f)le(f)lú(g)ia.(h) (::) (hg) (;) (fg) <sp>V/</sp>.(::) Di(d)', '(c4) Li(f)be(;) ra(h) *(::) me.(g) (::) <sp>V/</sp>. Di(d)',
+			'(c4) Jam(g) (;) hi(f)ems(f) (::) sur(f)ge(g) (::) <sp>V/</sp>. Di(d)', '(c4) Por(g)ta(f) (,) ma(f)nes,(f) (::) Et(f) stel(g)la(g) (::) <sp>V/</sp>. Di(d)',
+			'(c4) Gra(g)tis(f) (;) di(f)xit:(f) (::) Me(g) (::) <sp>V/</sp>. Di(d)', '(c4) Au(g)di(f)te(f) (;) di(f)te(f) (::) * Ec(f)ce(g) (::) <sp>V/</sp>. Di(d)',
+			// An intonation, then the jubilus, without text
+			'(c4) Al(g)le(f) (,) Laus(g) ti(f)bi(f) (::) (gh) (;) (hg) (::) <sp>V/</sp>. Di(d)', '(c4) Al(g)le(f) (,) ia.(f) (::) <i>Repetitur</i>(gh) (;) (hg) (::) <sp>V/</sp>. Di(d)',
+			// R/ with the double bar, the small bars of the Dominican books, <eu> without EUOUAE
+			'(c4) Al(g) (;) le(f) <sp>R/</sp>(::) Al(g)le(g) (::) <sp>V/</sp>. Di(d)', '(c4) Al(g) (;1) le(f) (::) Al(gvFE;4fg)le(g) (;) ia(g) (::) <sp>V/</sp>. Di(d)',
+			'(c4) Al(g) (;) le(g) (::) <eu>Et(f) sic(f) fi(f)ni(f)a(f)tur(f)</eu> (::)') as $gabc) {
+			$this->assertSame(array(), $problems('al', '8', $gabc), $gabc);
+		}
+		// A verse in the next element
+		$this->assertSame(array(), $problems('in', '8', array(array('gabc', $ant.'(::)', array()), array('gabc', '(c4) Di(f)xit(d)', array()))));
+	}
+
 	public function testRunGivesEveryChantCheck(): void {
 		$r = gb_quality_run($this->chant('Ky(f)', array('incipit' => 'Kýrie')));
 		// 'sources' reads the database, which the tests don't load: it fails to run, and is left out
