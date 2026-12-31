@@ -74,6 +74,12 @@ function gb_quality_all_checks() {
 			'chant' => 'gb_quality_usage',
 			'version' => 1,
 		),
+		'mode' => array(
+			'title' => 'Mode',
+			'description' => 'An alleluia, antiphon, communion, gradual, hymn, introit, offertory, responsory, sequence or tract has a mode. In these and in the short responsories, the piece ends on a note of its mode, 1 to 8: D or A in modes 1 and 2, E, A or B in 3 and 4, F or C in 5 and 6, G in 7 and 8. A responsory, often transposed, may also end on C in 7 and 8, and, when it has a B flat, on G in 1 and 2; on A in 3 and 4, only with a B flat, and never on B. The end is the last note, or, for a piece with verses, the last one before the first verse, psalm or EUOUAE; a hymn ends with its refrain, or its Amen.',
+			'chant' => 'gb_quality_mode',
+			'version' => 1,
+		),
 		'incipit-ascii' => array(
 			'title' => 'Incipit in ASCII',
 			'description' => 'The incipit of a score in Latin has only ASCII letters, digits, spaces, dots, hyphens, slashes and asterisks: no accents, ligatures (æ, œ), nor other punctuation (, ; !). A dot is for "..." or an abbreviation ("Amen a. d. vobis", "Ps.", "T.P."), not for the end of a sentence ("Venite adoremus."). Anything is allowed inside parentheses (an author, a book), even other parentheses.',
@@ -196,6 +202,179 @@ function gb_quality_usage($c) {
 	$u = (string)($c['office-part'] ?? '');
 	if($u === '') return array('no usage');
 	return isset($txt['usage'][$u]) ? array() : array('unknown usage "'.$u.'"');
+}
+
+// Usages whose scores all have a mode
+const GB_MODE_USAGES = array('al', 'an', 'co', 'gr', 'hy', 'in', 'of', 're', 'se', 'tr');
+// Usages whose scores may have none (short responsories), but end on a note of their mode when they have one
+const GB_MODE_OPTIONAL_USAGES = array('rb');
+// Usages with verses, after which the first part is sung again: it is the one that ends on a note of the mode
+const GB_MODE_REFRAIN_USAGES = array('al', 'an', 'co', 'gr', 'in', 'of', 'rb', 're');
+// Last notes of the modes: the final, then the other ones accepted. The scores of modes 1 to 8 end on them
+const GB_MODE_FINALS = array(
+	1 => array('D', 'A'), 2 => array('D', 'A'),
+	3 => array('E', 'A', 'B'), 4 => array('E', 'A', 'B'),
+	5 => array('F', 'C'), 6 => array('F', 'C'),
+	7 => array('G'), 8 => array('G'),
+);
+// The same for the responsories, often transposed a fourth or a fifth higher for the sake of their mobile notes. With "b",
+// only when the refrain has a B flat: without it, the intervals above that note aren't those of the mode
+const GB_MODE_FINALS_RESPONSORY = array(
+	1 => array('D', 'A', 'Gb'), 2 => array('D', 'A', 'Gb'),
+	3 => array('E', 'Ab'), 4 => array('E', 'Ab'),
+	5 => array('F', 'C'), 6 => array('F', 'C'),
+	7 => array('G', 'C'), 8 => array('G', 'C'),
+);
+
+function gb_quality_mode($c) {
+	$usage = (string)($c['office-part'] ?? '');
+	$mode = (string)($c['mode'] ?? '');
+	if($mode === '') return in_array($usage, GB_MODE_USAGES, true) ? array('no mode') : array();
+	if(!isset(GB_MODE_FINALS[$mode]) || !in_array($usage, array_merge(GB_MODE_USAGES, GB_MODE_OPTIONAL_USAGES), true)) return array();
+	list($last, $flat) = gb_gabc_last_note(gb_gabc_mode_part($c));
+	$finals = $usage == 're' ? GB_MODE_FINALS_RESPONSORY[$mode] : GB_MODE_FINALS[$mode];
+	if($last === null || in_array($last, $finals, true) || ($flat && in_array($last.'b', $finals, true))) return array();
+	return array('mode '.$mode.', but ends on '.$last);
+}
+
+// The groups of notes (gb_gabc_note_groups) of a score up to the note that ends it in its mode
+function gb_gabc_mode_part($c) {
+	$groups = array();
+	foreach(gb_quality_gabcs($c) as $gabc) $groups = array_merge($groups, gb_gabc_note_groups($gabc));
+	if(in_array($c['office-part'], GB_MODE_REFRAIN_USAGES, true)) {
+		return in_array($c['office-part'], array('an', 'of'), true) && gb_gabc_is_through_composed($groups) ? $groups : gb_gabc_refrain($groups);
+	}
+	// The verses go on with the clef of the last element
+	$groups = array_merge($groups, gb_gabc_note_groups((string)($c['gabc_verses'] ?? '')));
+	return $c['office-part'] == 'tr' ? $groups : gb_gabc_hymn($groups);
+}
+
+// The groups of notes of a GABC, in order: array(text of the syllable, '(notes)')
+function gb_gabc_note_groups($gabc) {
+	$groups = array();
+	$text = '';
+	foreach(gb_spelling_split($gabc) as $p) {
+		if($p[0] == 'text') {
+			$text .= $p[1];
+		} elseif($p[1] > '' && $p[1][0] == '(') {
+			$groups[] = array($text, $p[1]);
+			$text = '';
+		}
+	}
+	return $groups;
+}
+
+// The texts of groups of notes (gb_gabc_note_groups), without tags, TeX nor what isn't sung
+function gb_gabc_group_texts($groups) {
+	return array_map(function($g) { return preg_replace('#<v>.*?</v>|<alt>.*?</alt>|\[[^\]]*\]|</?[a-z]+>#s', '', $g[0]); }, $groups);
+}
+
+// The parts of a score between its double bars, but those without notes: array(text, number of groups up to its end)
+function gb_gabc_sections($groups) {
+	$sections = array();
+	$text = '';
+	$notes = false;
+	$texts = gb_gabc_group_texts($groups);
+	foreach($groups as $i => $g) {
+		$text .= $texts[$i];
+		if(!$notes) $notes = gb_gabc_last_note(array($g), 'c4')[0] !== null;
+		if(strpos($g[1], '::') === false && $i < count($groups) - 1) continue;
+		if($notes) $sections[] = array(trim(preg_replace('/\s+/u', ' ', $text)), $i + 1);
+		$text = '';
+		$notes = false;
+	}
+	return $sections;
+}
+
+// The groups of notes of a hymn or a sequence up to its end: that of its refrain if it has one, else its Amen, before the
+// versicle that may follow. The refrain comes before the verse 1, or its first words are given again after a verse.
+function gb_gabc_hymn($groups) {
+	$sections = gb_gabc_sections($groups);
+	$names = array_map(function($s) { return preg_replace('/[^\p{L}]/u', '', mb_strtolower(preg_replace('#[VR]/#', '', $s[0]))); }, $sections);
+	foreach($names as $j => $refrain) {
+		if(preg_match('/[,;:]$/', $sections[$j][0])) continue; // half a verse
+		// Not the next section: Sanctus, Sanctus
+		foreach(array_slice($names, $j + 2) as $cue) {
+			if(mb_strlen($cue) > 3 && $cue != 'amen' && strpos($refrain, $cue) === 0) return array_slice($groups, 0, $sections[$j][1]);
+		}
+	}
+	// The number or the V/ of a verse may be written with the double bar before it
+	$starts = function($mark, $i) use ($sections) { return preg_match('#^\W*'.$mark.'#u', $sections[$i][0]) || preg_match('#'.$mark.'\W*$#u', $sections[$i - 1][0]); };
+	for($i = 1; $i < count($sections); $i++) if($starts('(?:V/\W*)?\b1\.', $i)) return array_slice($groups, 0, $sections[$i - 1][1]);
+	foreach($names as $i => $name) {
+		if($name == 'amen') return array_slice($groups, 0, $sections[$i][1]);
+		if($i && $starts('V/', $i)) return array_slice($groups, 0, $sections[$i - 1][1]);
+	}
+	return $groups;
+}
+
+// Whether an antiphon is sung to its end, without coming back to a refrain: it is given again several times in full (Ubi
+// caritas, up to its Amen), or has several double bars but no verse (Salve Regina)
+function gb_gabc_is_through_composed($groups) {
+	$sections = gb_gabc_sections($groups);
+	if(count(preg_grep('/^\W*(Ant|Aña)\b/u', array_column($sections, 0))) > 1) return true;
+	if(count($sections) < 4 || preg_match('/^Amen\W*$/u', end($sections)[0])) return false; // Amen: versicles and a prayer
+	$rest = array_slice($groups, $sections[0][1] - 1);
+	return !preg_match('#[VRA]/|℣|\bPs\b|\d|T\. ?P|[*+†‡]|E ?u ?o ?u ?a|Ven[ií]te#iu', implode('', gb_gabc_group_texts($rest)))
+		&& !preg_match('/<eu>|\\\\(greheightstar|gre(alt)?cross|star)\b/', implode('', array_column($rest, 0)));
+}
+
+// The groups of notes (gb_gabc_note_groups) before the first verse: up to the first double bar, V/, Ps. or EUOUAE.
+// A double bar with no other bar before it, with an asterisk or a cross, or inside a sentence (a comma,
+// a semicolon or a colon before it, a lower case letter or an asterisk after it), with R/ or before a melisma without
+// text (the jubilus of an alleluia), isn't the end of the refrain; nor before the last part of the refrain, when V/ follows.
+function gb_gabc_refrain($groups) {
+	$texts = gb_gabc_group_texts($groups);
+	$bar = $notes = false;
+	foreach($groups as $i => $g) {
+		if($notes && (preg_match('#V/|℣|\bPs\.#u', $texts[$i]) || strpos($g[0], '<eu>') !== false
+			|| preg_match('/^euouae/i', preg_replace('/[^a-z]/i', '', implode('', array_slice($texts, $i, 6)))))) return array_slice($groups, 0, $i);
+		if(strpos($g[1], '::') !== false && $bar && !preg_match('/\*|†|\\\\(greheightstar|gre(alt)?cross|star)\b/u', $g[0])
+			&& !preg_match('/^\P{L}*\p{Ll}|^\s*[*†]/u', $texts[$i + 1] ?? '') && strpos($texts[$i], 'R/') === false
+			&& !preg_match('/[,;:]\s*$/', trim($texts[$i]) === '' && $i ? $texts[$i - 1] : $texts[$i])
+			&& !gb_gabc_is_melisma($groups, $i + 1) && !gb_gabc_is_before_verse($groups, $texts, $i + 1)) return array_slice($groups, 0, $i + 1);
+		// The small bars of the Dominican books (;1 to ;8), nor a bar between the notes of a group (gvFE;4gh), don't count
+		if(preg_match('/[,;:]\'?\s*\)$/', $g[1])) $bar = true;
+		if(!$notes) $notes = gb_gabc_last_note(array($g), 'c4')[0] !== null;
+	}
+	return $groups;
+}
+
+// Whether the notes from group $i on are sung without text (a rubric in italics may precede them)
+function gb_gabc_is_melisma($groups, $i) {
+	for(; isset($groups[$i]); $i++) {
+		if(preg_match('/\p{L}|\d/u', preg_replace('#<(v|alt|i)>.*?</\1>|<[^>]*>|\[[^\]]*\]#s', '', $groups[$i][0]))) return false;
+		if(gb_gabc_last_note(array($groups[$i]), 'c4')[0] !== null) return true;
+	}
+	return false;
+}
+
+// Whether the notes from group $i on, up to the next double bar, are a new part of the refrain just before the V/ of the
+// verse, and not the cue of a part already sung (In manus. V/.)
+function gb_gabc_is_before_verse($groups, $texts, $i) {
+	for($end = $i; isset($groups[$end]) && strpos($groups[$end][1], '::') === false; $end++);
+	if(!isset($groups[$end + 1])) return false;
+	$part = implode('', array_slice($texts, $i, $end - $i + 1));
+	if(!preg_match('#(V/|℣)\W*$#u', $part) && !preg_match('#^\W*(V/|℣)#u', $texts[$end + 1])) return false;
+	$letters = function($text) { return preg_replace('/[^\p{L}]/u', '', mb_strtolower(preg_replace('#[VR]/#', '', $text))); };
+	$name = $letters($part);
+	return $name !== '' && strpos($letters(implode('', array_slice($texts, 0, $i))), $name) === false;
+}
+
+// Name of the last note of groups of notes (gb_gabc_note_groups), null without any, and whether they have a B flat
+function gb_gabc_last_note($groups, $clef = null) {
+	$last = null;
+	$flat = false;
+	foreach($groups as $g) {
+		$notes = preg_replace('#</?nlba>|[a-np]\+#', '', $g[1]); // f+ is a custos
+		if(preg_match('/(?<![a-zA-Z])[cf]b[1-5]/', $notes)) $flat = true;
+		foreach(gb_gabc_note_tokens($notes) as $t) {
+			if($t[0] == 'clef') $clef = $t[1];
+			elseif($clef && $t[2] === '') $last = gb_gabc_pitch_name($clef, $t[1]);
+			elseif($clef && $t[2] == 'x' && gb_gabc_pitch_name($clef, $t[1]) == 'B') $flat = true;
+		}
+	}
+	return array($last, $flat);
 }
 
 // Abbreviations of the incipits, whose dot doesn't end a sentence (besides single letters and Roman numerals)
