@@ -3,6 +3,18 @@
 
 Discussions take place on the [GregoBase forum](https://gregobase.discourse.group), and the code is on [GitHub](https://github.com/gregorio-project/gregobase).
 
+### January 2, 2027: advanced search, and the look of the first word
+
+The new [advanced search](search) looks for a text in any field of the chants, in their lyrics, sources and tags, and combines the criteria with AND, OR and parentheses. You can also search by melody, in order to find scores that match a melodic pattern independently of the clef in which they are written.
+
+The appearance of the **first word** of a chant now has its own field: "Solesmes style" (D**O**minus, D**UM**), one uppercase letter after the initial, whole first word in capitals or small capitals. Contributors type the word in lower case, and the style is applied to the score and to the GABC file. Nearly 11,000 scores have been converted. To download all your scores in your preferred style, choose it in the GABC options, and save it in your [account](account#gabc-options).
+
+Also new:
+
+* you can go from the page of a chant to the images of its source using the new "Show in context" link;
+* the usages are sorted into Mass, Office and other uses on the [scores](scores) page;
+* a few new checks have been added to the [data quality](data-quality) system.
+
 ### December 18, 2026: GABC downloads to your liking
 
 The GABC file of a chant can now be downloaded with options, from the "GABC with options" form of its page:
